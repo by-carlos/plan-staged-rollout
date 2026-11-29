@@ -14,7 +14,7 @@ extends = "default"
 max_length = 60
 
 [types]
-allowed = ["Task", "Bug", "Spike"]
+allowed = ["Task", "Bug"]
 default = "Task"
 
 [body]

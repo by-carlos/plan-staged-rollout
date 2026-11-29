@@ -29,8 +29,10 @@ keep_existing_tags = true
 max_length = 80
 no_dates = true
 
+# Only types the tracker ships with. Neither has a Spike: a spike keeps the
+# default type, marked and time-boxed in the ticket itself.
 [types]
-allowed = ["Story", "Task", "Bug", "Spike"]
+allowed = ["Story", "Task", "Bug"]
 default = "Task"
 spike_when = "the work cannot be estimated until something is investigated"
 
@@ -60,6 +62,10 @@ branch = "{type}/{number}-{slug}"
 commit_style = "conventional"
 merge_command = "gh pr merge {pr} --squash --delete-branch"
 merge_ask_header = "Merge?"
+
+# --- GitHub: the issue types GitHub provides by default.
+[per_tracker.github.types]
+allowed = ["Task", "Bug", "Feature"]
 
 # --- Jira: native priority names, story points, and an AI prompt that must
 # name the repository and base branch (a Jira ticket does not map to a repo).

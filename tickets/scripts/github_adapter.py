@@ -479,10 +479,11 @@ def board_value(source: str, t: dict, d: dict) -> tuple[object, str]:
     return value, ""
 
 
-def owner_has_type(owner: str, name: str) -> bool:
-    """Issue types exist only for organizations that enabled them."""
+def owner_has_type(repo: str, name: str) -> bool:
+    """Whether the repo's owner, a user or an organization, offers this issue
+    type. Asked through the repo, the endpoint that answers for both."""
     try:
-        types = gh_api(f"orgs/{owner}/issue-types")
+        types = gh_api(f"repos/{repo}/issue-types")
     except GhError:
         return False
     return any(str(x.get("name", "")).lower() == name.lower()
@@ -512,12 +513,11 @@ def op_build(args) -> int:
     proposal: list[dict] = []
 
     if d.get("type"):
-        owner = repo.split("/", 1)[0]
-        if owner_has_type(owner, d["type"]):
+        if owner_has_type(repo, d["type"]):
             issue["type"] = d["type"]
         else:
             proposal.append({"what": "type", "value": d["type"],
-                             "reason": f"{owner} has no issue type of that name; not applied"})
+                             "reason": f"{repo} offers no issue type of that name; not applied"})
 
     routing = t.get("routing") or {}
     board, why_board = routing_board(routing, repo, args.board)

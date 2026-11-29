@@ -441,11 +441,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   distributions ship a `gh` that has them. Source: by-carlos/workstation#99,
   2026-11-27
 
-- **A spike is the template's default type unless the template allows a
-  `Spike` type: a `[Spike]` title tag, a stated time box and a stated
-  result.** — GitHub's default issue types have no Spike, a Jira site may not
-  either, and a title tag works where creating labels is forbidden.
-  Revisit: if the default trackers gain a Spike type. Source: #330
+- **The default template offers only types the tracker ships with, and a
+  spike keeps the default type unless a template allows a `Spike` type: a
+  `[Spike]` title tag, a stated time box and a stated result.** — neither
+  GitHub nor Jira ships a Spike type, and a title tag works where creating
+  labels is forbidden. Jira's Epic and Subtask stay out because they group or
+  split other tickets. Revisit: if either tracker starts shipping a Spike
+  type. Source: #330
 
 ## Decisions format
 

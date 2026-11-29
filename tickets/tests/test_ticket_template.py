@@ -46,7 +46,7 @@ class ConfigLookup(unittest.TestCase):
         github = self.resolve("github")["template"]["types"]
         self.assertEqual((github["allowed"], github["default"]), (["Task", "Bug", "Feature"], "Task"))
         jira = self.resolve("jira")["template"]["types"]
-        self.assertEqual((jira["allowed"], jira["default"]), (["Story", "Task", "Bug", "Spike"], "Story"))
+        self.assertEqual((jira["allowed"], jira["default"]), (["Story", "Task", "Bug"], "Story"))
 
     def test_string_applies_to_every_tracker(self):
         self.config('ticket_template = "gh.toml"\n')

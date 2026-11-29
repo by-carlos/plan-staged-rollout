@@ -19,12 +19,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
-- **The default template offers GitHub's own issue types on GitHub:** Task
-  (the default), Bug and Feature, in place of Story and Spike. A spike is now
-  a Task whose title starts with `[Spike]` and which states its time box and
-  what it must produce. Jira keeps Story, Task, Bug and Spike. If your GitHub
-  template extends the default and sets `types.default` to Story or Spike
-  without its own `types.allowed`, add that list or it fails validation.
+- **The default template offers only issue types the tracker ships with.** On
+  GitHub that is Task (the default), Bug and Feature, in place of Story and
+  Spike. On Jira it is Story (still the default), Task and Bug, without Spike.
+  A spike now keeps the default type: its title starts with `[Spike]` and it
+  states its time box and what it must produce. If your Jira site has a Spike
+  type, or your template extends the default and sets `types.default` to a
+  removed type, list the types you want in your template's `types.allowed`.
 
 ## [0.19.0] - 2026-11-27
 

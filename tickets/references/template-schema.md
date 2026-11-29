@@ -197,7 +197,7 @@ timezone = "UTC"                    # IANA name or abbreviation used in {tz}
 
 ```toml
 [types]
-allowed = ["Story", "Task", "Bug", "Spike"]
+allowed = ["Story", "Task", "Bug"]
 default = "Story"
 spike_when = "cannot be estimated"   # rubric hint
 
@@ -208,11 +208,13 @@ groups = { area = ["backend", "frontend"] }   # at most one label per group
 always = ["ai-written"]              # added to every ticket; outside the closed list
 ```
 
-The built-in default allows `Story`, `Task`, `Bug` and `Spike` on Jira
-(default `Story`), and GitHub's own `Task`, `Bug` and `Feature` on GitHub
-(default `Task`). A spike under a template that allows no `Spike` type keeps
-the default type: its title starts with a `[Spike]` tag, and the ticket
-states the time box and what the investigation must produce.
+The built-in default allows `Story`, `Task` and `Bug` on Jira (default
+`Story`), and GitHub's own `Task`, `Bug` and `Feature` on GitHub (default
+`Task`). Jira's `Epic` and `Subtask` are left out because they group or split
+other tickets; a team template adds them, or its site's own types. A spike
+under a template that allows no `Spike` type keeps the default type: its
+title starts with a `[Spike]` tag, and the ticket states the time box and
+what the investigation must produce.
 
 ## `[priority]`
 

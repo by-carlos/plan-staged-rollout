@@ -295,8 +295,9 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
 - **Labels are never created.** GitHub creates an unknown label silently
   when an issue is posted with it, so `create` lists the repo's labels
   first and exits 1 if one is missing.
-- **Type** is sent only when the owner has an issue type of that name
-  (`orgs/{owner}/issue-types`); otherwise `build` lists it as a proposal.
+- **Type** is sent only when the repo offers an issue type of that name
+  (`repos/{owner}/{repo}/issue-types`, which answers for user-owned and
+  organization repos alike); otherwise `build` lists it as a proposal.
 - **Links.** `blocks` links use the issue-dependencies endpoint, which works
   on older `gh` releases too: `inward` records the target as blocking this
   issue, `outward` records this issue as blocking the target. The first is

@@ -8,6 +8,24 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **Issues filed on a personal GitHub account now get their type.** The type
+  lookup asked only the organization endpoint, so every user-owned repository
+  was reported as having no such type. It now asks the repository, which
+  answers for users and organizations.
+
+### Changed
+
+- **The default template offers GitHub's own issue types on GitHub:** Task
+  (the default), Bug and Feature, in place of Story and Spike. A spike is now
+  a Task whose title starts with `[Spike]` and which states its time box and
+  what it must produce. Jira keeps Story, Task, Bug and Spike. If your GitHub
+  template extends the default and sets `types.default` to Story or Spike
+  without its own `types.allowed`, add that list or it fails validation.
+
 ## [0.19.0] - 2026-11-27
 
 ### Fixed

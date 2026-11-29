@@ -119,9 +119,10 @@ never rendered or posted.
   single Context bullet; there is no word target in either direction.
 - **Type:** the template's `[types].default`, unless the user named a type
   (a bug report names the template's bug type), the ask rewrites an
-  existing ticket (keep its type) or step 5 proposes a spike. Never pick
-  another by judgement: a type can change which fields the tracker accepts,
-  and a create with a field its screen lacks fails.
+  existing ticket (keep its type) or step 5 proposes a spike the template
+  allows a `Spike` type for. Never pick another by judgement: a type can
+  change which fields the tracker accepts, and a create with a field its
+  screen lacks fails.
 - **Title:** follows `[title]`; a verb first by default; no dates or
   urgency words (urgency goes to priority).
 - **Labels:** only ones that already exist; never create one.
@@ -232,13 +233,19 @@ A short ticket, a simple ask or a clear source is never a reason to skip.
 5. Act on `outcome`:
    - `estimate`: put `{"kind", "value"}` in the draft's `estimate`.
    - `timebox`: the value limits an investigation. Propose the ticket as a
-     spike with that time box.
+     spike with that time box (see **Spikes** below).
    - `split`: do not propose a number. Propose a split into smaller tickets,
      each with a one-line title and the acceptance criteria it takes over.
    - `impossible`: the answers contradict each other. Ask again.
 6. `set` false means the value is a proposal only: it appears in the
    preview, not on a tracker field. `reason` says why. When
    `proposal_only` is true, say the team confirms the estimate.
+
+**Spikes.** A spike takes the `Spike` type when the template allows one.
+Otherwise it keeps the template's default type and its title starts with a
+`[Spike]` tag (a title tag, because labels are never created). Either way
+the ticket states the time box, and an acceptance criterion names what the
+investigation must produce.
 
 ## 6. Approval gate
 

@@ -113,7 +113,7 @@ class AdapterCase(unittest.TestCase):
 
     def build(self, draft=None, template=None, *extra) -> tuple[int, dict]:
         draft_path = str(FIX / "draft-routed.json") if draft is None else self.write("draft.json", draft)
-        self.fake.on("orgs/example-org/issue-types", json.dumps(fixture("issue-types.json")))
+        self.fake.on("repos/example-org/widgets/issue-types", json.dumps(fixture("issue-types.json")))
         return self.run_op("build", "--template", template or self.routed_template(),
                            "--draft", draft_path, *extra)
 
@@ -193,8 +193,8 @@ class BuildTests(AdapterCase):
         self.assertEqual(code, ga.EXIT_INVALID, out)
         self.assertEqual(out["errors"], ["estimate.value: 'L' is above the ceiling ('M'); propose a split instead"])
 
-    def test_owner_without_the_type_leaves_it_out(self):
-        self.fake.on("orgs/example-org/issue-types", rc=1, err="HTTP 404")
+    def test_repo_without_the_type_leaves_it_out(self):
+        self.fake.on("repos/example-org/widgets/issue-types", rc=1, err="HTTP 404")
         code, out = self.run_op("build", "--template", self.routed_template(),
                                 "--draft", str(FIX / "draft-routed.json"))
         self.assertEqual(code, 0, out)
@@ -202,6 +202,16 @@ class BuildTests(AdapterCase):
         self.assertEqual(out["proposal_only"][0]["what"], "type")
         self.assertEqual(out["proposal_only"][0]["value"], "Task")
         self.assertIn("not applied", out["proposal_only"][0]["reason"])
+
+    def test_user_owned_repo_gets_its_type(self):
+        draft = fixture("draft-routed.json")
+        draft["target"]["repo"] = "example-user/widgets"
+        self.fake.on("repos/example-user/widgets/issue-types",
+                     json.dumps([{"name": "Task"}, {"name": "Bug"}, {"name": "Feature"}]))
+        code, out = self.build(draft, None, "--board", "12")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["issue"]["type"], "Task")
+        self.assertNotIn("type", [p["what"] for p in out["proposal_only"]])
 
     def test_repo_without_routing_stops_and_asks(self):
         draft = fixture("draft-routed.json")
@@ -215,6 +225,7 @@ class BuildTests(AdapterCase):
     def test_repo_routed_to_none_proposes_everything(self):
         draft = fixture("draft-routed.json")
         draft["target"]["repo"] = "example-org/scratch"
+        self.fake.on("repos/example-org/scratch/issue-types", json.dumps(fixture("issue-types.json")))
         code, out = self.build(draft)
         self.assertEqual(code, 0, out)
         self.assertIsNone(out["board"])

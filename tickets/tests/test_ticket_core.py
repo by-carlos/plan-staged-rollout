@@ -144,7 +144,7 @@ class EstimateCeiling(unittest.TestCase):
     """The ceiling is checked here, so every tracker's draft is held to it."""
 
     def errors(self, t: dict, value) -> list[str]:
-        draft = dict(DRAFT, tracker=t["tracker"], sections=dict(DRAFT["sections"], **{"In plain terms": "Why."}),
+        draft = dict(DRAFT, tracker=t["tracker"], type=t["types"]["default"], sections=dict(DRAFT["sections"], **{"In plain terms": "Why."}),
                      estimate={"kind": t["estimate"]["kind"], "value": value})
         return ticket_core.check_draft(t, draft)[0]
 

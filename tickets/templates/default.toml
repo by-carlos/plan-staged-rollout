@@ -61,6 +61,11 @@ commit_style = "conventional"
 merge_command = "gh pr merge {pr} --squash --delete-branch"
 merge_ask_header = "Merge?"
 
+# --- GitHub: the issue types GitHub provides by default. A spike is a Task
+# here, marked and time-boxed in the ticket itself.
+[per_tracker.github.types]
+allowed = ["Task", "Bug", "Feature"]
+
 # --- Jira: native priority names, story points, and an AI prompt that must
 # name the repository and base branch (a Jira ticket does not map to a repo).
 [per_tracker.jira.types]

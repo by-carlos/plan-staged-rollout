@@ -10,4 +10,4 @@ Nothing here is real: the owner, repo, board numbers and ids are placeholders.
 | `issue-view.json` | The shape `gh issue view --json ...` returns, with CRLF bodies as GitHub stores them. |
 | `graphql-board.json` | The board-field read-back query's response, with items on two boards. |
 | `project-field-list.json` | `gh project field-list --format json`. |
-| `issue-types.json` | `orgs/{owner}/issue-types`. |
+| `issue-types.json` | `repos/{owner}/{repo}/issue-types`. |

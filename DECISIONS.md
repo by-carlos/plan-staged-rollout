@@ -441,6 +441,12 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   distributions ship a `gh` that has them. Source: by-carlos/workstation#99,
   2026-11-27
 
+- **A spike is the template's default type unless the template allows a
+  `Spike` type: a `[Spike]` title tag, a stated time box and a stated
+  result.** — GitHub's default issue types have no Spike, a Jira site may not
+  either, and a title tag works where creating labels is forbidden.
+  Revisit: if the default trackers gain a Spike type. Source: #330
+
 ## Decisions format
 
 Paths: `skills/staged-rollout/references/decisions-format.md`

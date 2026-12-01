@@ -16,6 +16,8 @@ neither is used here:
     github_adapter.py duplicates --repo OWNER/NAME --title TEXT [--source-ref TEXT]
     github_adapter.py create     --payload P.json --confirm
     github_adapter.py update     --payload P.json --number N --confirm
+    github_adapter.py post       --template T.json --draft D.json [--repo OWNER/NAME] [--board N]
+                                 [--comment-file F] --confirm
     github_adapter.py set-fields --payload P.json --number N --confirm
     github_adapter.py link       --payload P.json --number N --confirm
     github_adapter.py comment    --repo OWNER/NAME --number N --body-file F --confirm
@@ -42,6 +44,13 @@ first and stops if one is missing.
 and links are left alone), reads the result back, and makes one repair like
 `create`. It refuses a pull request.
 
+`post` is the whole write sequence for one new ticket in one call: `detect`,
+`build` (saved as payload.json beside the draft), `create`, `set-fields`,
+`link` when the draft has links or a parent, and `comment` when
+`--comment-file` is given. It runs each op exactly as its own subcommand does,
+stops at the first step that does not verify, and reports every step. A failed
+create is never retried.
+
 `gather` reads every issue a run needs (bodies, labels, comments), plus each
 repo's label list, in one invocation and writes them to one markdown file, so
 drafting subagents ground on that file instead of re-reading GitHub.
@@ -55,6 +64,8 @@ payload it would send and posts nothing (exit 0).
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -680,6 +691,85 @@ def op_update(args) -> int:
     return finish(result(status, args.number, url, fields, message))
 
 
+def call_op(func, **kwargs) -> tuple[int, dict]:
+    """Run one op in this process and return (exit code, its JSON answer), so a
+    composite op can chain ops without a process per step."""
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            code = func(argparse.Namespace(**kwargs))
+    except AdapterExit as exc:
+        return exc.code, exc.body
+    except GhError as exc:
+        return EXIT_TRACKER, {"ok": False, "error": exc.stderr.strip()[:300]}
+    text = buf.getvalue()
+    return code, (json.loads(text) if text.strip() else {})
+
+
+def step_summary(op: str, code: int, out: dict) -> dict:
+    status = out.get("status") or ("OK" if code == EXIT_OK else "FAILED")
+    summary = {"op": op, "status": status, "exit": code}
+    for key in ("message", "error", "errors", "fields", "warnings", "proposal_only", "unset"):
+        if out.get(key):
+            summary[key] = out[key]
+    return summary
+
+
+def op_post(args) -> int:
+    """detect, build, create, set-fields, link, comment for one ticket, in order.
+    Stops at the first step that fails or does not verify."""
+    write_guard(args)
+    draft = Path(args.draft).resolve()
+    steps: list[dict] = []
+    state: dict = {"key": None, "url": None}
+
+    def finish_post(code: int, remaining: list[str], message: str) -> int:
+        failed = any(s["status"] == "FAILED" or s["exit"] != EXIT_OK for s in steps)
+        repaired = any(s["status"] == "REPAIRED" for s in steps)
+        status = "FAILED" if failed else ("REPAIRED" if repaired else "VERIFIED")
+        emit({"status": status, "key": state["key"], "url": state["url"], "steps": steps,
+              "payload": state.get("payload"), "remaining": remaining, "message": message})
+        return code if code != EXIT_OK else (EXIT_TRACKER if failed else EXIT_OK)
+
+    code, built = call_op(op_build, template=args.template, draft=str(draft),
+                          repo=args.repo, board=args.board)
+    steps.append(step_summary("build", code, built))
+    if code != EXIT_OK:
+        return finish_post(code, ["create", "set-fields", "link", "comment"],
+                           "The draft did not build; nothing was posted.")
+    payload_path = draft.parent / "payload.json"
+    payload_path.write_text(json.dumps(built, ensure_ascii=True), encoding="utf-8")
+    state["payload"] = str(payload_path)
+    repo = built["repo"]
+
+    code, out = call_op(op_detect, repo=repo)
+    steps.append(step_summary("detect", code, out))
+    if code != EXIT_OK:
+        return finish_post(code, ["create", "set-fields", "link", "comment"],
+                           "GitHub is not ready for this repo; nothing was posted.")
+
+    code, out = call_op(op_create, payload=str(payload_path), confirm=True)
+    steps.append(step_summary("create", code, out))
+    if code != EXIT_OK or out.get("status") not in ("VERIFIED", "REPAIRED"):
+        return finish_post(code or EXIT_TRACKER, ["set-fields", "link", "comment"],
+                           out.get("message") or out.get("error") or "The create did not verify.")
+    state["key"], state["url"] = out["key"], out["url"]
+
+    plan = [("set-fields", op_set_fields, {})]
+    if built.get("links") or built.get("parent"):
+        plan.append(("link", op_link, {}))
+    if args.comment_file:
+        plan.append(("comment", op_comment, {"repo": repo, "body_file": args.comment_file}))
+    for index, (name, func, extra) in enumerate(plan):
+        kw = {"payload": str(payload_path), "number": state["key"], "confirm": True, **extra}
+        code, out = call_op(func, **kw)
+        steps.append(step_summary(name, code, out))
+        if code != EXIT_OK or out.get("status") not in ("VERIFIED", "REPAIRED"):
+            return finish_post(code or EXIT_TRACKER, [n for n, _, _ in plan[index + 1:]],
+                               f"Created #{state['key']} but `{name}` did not verify; see its step.")
+    return finish_post(EXIT_OK, [], f"Posted #{state['key']}: every step verified.")
+
+
 def op_set_fields(args) -> int:
     write_guard(args)
     payload = load_payload(args.payload)
@@ -1180,17 +1270,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--head", required=True, help="branch carrying the change")
     p.add_argument("--title", required=True)
     p.add_argument("--body-file", required=True, help="UTF-8 text file; the adapter reads it, not gh")
+    p = add("post", op_post, confirm=True)
+    p.add_argument("--template", required=True)
+    p.add_argument("--draft", required=True)
+    p.add_argument("--repo")
+    p.add_argument("--board", type=int, help="board number, when the template cannot decide")
+    p.add_argument("--comment-file", help="UTF-8 file posted as the estimate comment, when there is one")
     p = add("fetch", op_fetch, repo=True, number=True)
     p.add_argument("--template")
     p.add_argument("--with-board", action="store_true")
     p = add("gather", op_gather)
     p.add_argument("--out", required=True, help="markdown file to write, in the run's work folder")
-    p.add_argument("--repo", action="append", default=[], metavar="OWNER/NAME",
-                   help="repo to read; repeat for several")
-    p.add_argument("--issue", action="append", default=[], metavar="REF",
-                   help="issue to read: N, #N, owner/name#N or an issue URL; repeatable")
-    p.add_argument("--search", action="append", default=[], metavar="QUERY",
-                   help="GitHub search terms, run in every --repo; repeatable")
+    p.add_argument("--repo", action="extend", nargs="+", default=[], metavar="OWNER/NAME",
+                   help="repo(s) to read; several values or repeat the flag")
+    p.add_argument("--issue", action="extend", nargs="+", default=[], metavar="REF",
+                   help="issue(s) to read: N, #N, owner/name#N or an issue URL")
+    p.add_argument("--search", action="extend", nargs="+", default=[], metavar="QUERY",
+                   help="GitHub search terms, each run in every --repo; quote a phrase")
     p.add_argument("--limit", type=int, default=GATHER_SEARCH_LIMIT,
                    help=f"most issues one search returns per repo (default {GATHER_SEARCH_LIMIT})")
     add("readback", op_readback, payload=True, number=True)

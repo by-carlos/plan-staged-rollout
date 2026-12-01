@@ -1,4 +1,4 @@
-"""Tests for the GitHub adapter's `gather` and `update` ops.
+"""Tests for the GitHub adapter's `gather`, `update` and `post` ops.
 
 No network and no real `gh`: the fake `gh` and the adapter test case come from
 tickets/tests/test_github_adapter.py. Run from the repo root:
@@ -24,7 +24,7 @@ _spec = importlib.util.spec_from_file_location("github_adapter_cases",
                                                HERE.parent.parent / "tests" / "test_github_adapter.py")
 _cases = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_cases)
-REPO, AdapterCase = _cases.REPO, _cases.AdapterCase
+REPO, AdapterCase, FIX, fixture = _cases.REPO, _cases.AdapterCase, _cases.FIX, _cases.fixture
 
 
 def issue_json(number: int, title: str, body: str = "body", labels=("bug",), state="open", **over) -> dict:
@@ -123,6 +123,12 @@ class GatherTests(AdapterCase):
         self.gather("--repo", REPO, "--issue", "7")
         self.assertEqual(self.fake.seen("POST") + self.fake.seen("PATCH"), [])
 
+    def test_several_search_terms_follow_one_flag(self):
+        self.fake.on("search/issues", {"items": []})
+        code, out, _ = self.gather("--repo", REPO, "--issue", "7", "--search", "first term", "second", "third")
+        self.assertEqual((code, out["issues"]), (0, 1), out)
+        self.assertEqual(len(self.fake.seen("search/issues")), 3)
+
     def test_a_failed_search_is_a_note_not_a_stop(self):
         self.fake.on("search/issues", rc=1, err="HTTP 422: validation failed")
         code, out, text = self.gather("--repo", REPO, "--issue", "7", "--search", "x")
@@ -201,3 +207,128 @@ class UpdateTests(AdapterCase):
         self.assertEqual(code, 2)
         self.assertIn("Updating", out["error"])
         self.assertEqual(self.patches(), [])
+
+
+class PostTests(AdapterCase):
+    """`post` runs detect, build, create, set-fields, link and comment in order."""
+
+    def setUp(self):
+        super().setUp()
+        self.template = self.routed_template()
+        self.draft = self.write("draft.json", fixture("draft-routed.json"))
+        self.issue = json.loads(Path(self.payload()).read_text(encoding="utf-8"))["issue"]
+        f = self.fake
+        f.on("repos/example-org/widgets/issue-types", json.dumps(fixture("issue-types.json")))
+        f.on("--paginate", "bug\ndocs\n")
+        f.on("issues --method POST", self.api_response(self.issue))
+        f.on("project field-list", fixture("project-field-list.json"))
+        f.on("project view", {"id": "PVT_placeholder"})
+        f.on("project item-add", {"id": "ITEM1"})
+        f.on("project item-edit", "")
+        f.on("api graphql", fixture("graphql-board.json"))
+        f.on("auth status", "ok")
+
+    def routes_for_detect(self):
+        # Last on purpose: its needle is a prefix of every repo call.
+        self.fake.on("repos/example-org/widgets", {"visibility": "private", "has_issues": True,
+                                                    "permissions": {"push": True}})
+
+    def post(self, *extra, confirm=True):
+        argv = ["post", "--template", self.template, "--draft", self.draft, *extra]
+        return self.run_op(*argv, *(["--confirm"] if confirm else []))
+
+    def ops(self, out):
+        return [step["op"] for step in out["steps"]]
+
+    def test_every_step_runs_once_in_order_and_the_payload_is_saved(self):
+        self.routes_for_detect()
+        code, out = self.post()
+        self.assertEqual((code, out["status"], out["key"]), (0, "VERIFIED", 42), out)
+        self.assertEqual(self.ops(out), ["build", "detect", "create", "set-fields"])
+        self.assertEqual(out["remaining"], [])
+        self.assertTrue(Path(out["payload"]).is_file())
+        self.assertEqual(len(self.fake.seen("issues --method POST")), 1)
+        self.assertEqual(len(self.fake.seen("project item-edit")), 3)
+
+    def test_set_fields_names_every_board_field_it_left_blank(self):
+        self.routes_for_detect()
+        data = fixture("draft-routed.json")
+        data["fields"] = {}
+        self.draft = self.write("draft.json", data)
+        code, out = self.post()
+        self.assertEqual(code, 0, out)
+        message = next(s for s in out["steps"] if s["op"] == "set-fields")["message"]
+        self.assertIn("Left blank on the board", message)
+
+    def test_links_and_the_estimate_comment_run_when_the_draft_has_them(self):
+        self.routes_for_detect()
+        data = fixture("draft-routed.json")
+        data["links"] = [{"kind": "blocks", "direction": "inward", "target": "41"}]
+        self.draft = self.write("draft.json", data)
+        comment = self.tmp / "estimate.md"
+        comment.write_text("Estimate set by a person.\n", encoding="utf-8")
+        f = self.fake
+        f.routes.insert(0, ["issues/42/comments --method POST", {
+            "id": 9, "html_url": "https://github.com/example-org/widgets/issues/42#c9",
+            "body": "Estimate set by a person.\n"}, 0, ""])
+        listed = json.dumps([{"number": 41, "repository_url": f"https://api.github.com/repos/{REPO}"}])
+        f.routes.insert(1, ["dependencies/blocked_by --method POST", {}, 0, ""])
+        f.routes.insert(2, ["issues/42/dependencies/blocked_by", listed, 0, ""])
+        f.routes.insert(3, [f"repos/{REPO}/issues/41", {"id": 1041, "number": 41}, 0, ""])
+        code, out = self.post("--comment-file", str(comment))
+        self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+        self.assertEqual(self.ops(out), ["build", "detect", "create", "set-fields", "link", "comment"])
+
+    def test_a_failed_create_stops_there_and_is_never_retried(self):
+        self.routes_for_detect()
+        self.fake.routes.insert(0, ["issues --method POST", "", 1, "connection reset"])
+        code, out = self.post()
+        self.assertEqual((code, out["status"]), (2, "FAILED"), out)
+        self.assertEqual(self.ops(out), ["build", "detect", "create"])
+        self.assertEqual(out["remaining"], ["set-fields", "link", "comment"])
+        self.assertEqual(len(self.fake.seen("issues --method POST")), 1)
+        self.assertEqual(self.fake.seen("project item-edit"), [])
+        self.assertIn("duplicates", out["steps"][-1]["error"])
+
+    def test_a_mangled_body_is_repaired_and_the_rest_still_runs(self):
+        self.routes_for_detect()
+        mangled = self.api_response(self.issue, body="@C:/scratch/body.md")
+        self.fake.routes.insert(0, ["issues --method POST", mangled, 0, ""])
+        self.fake.routes.insert(1, ["issues/42 --method PATCH", self.api_response(self.issue), 0, ""])
+        code, out = self.post()
+        self.assertEqual((code, out["status"]), (0, "REPAIRED"), out)
+        self.assertEqual(self.ops(out)[-2:], ["create", "set-fields"])
+
+    def test_an_invalid_draft_sends_nothing(self):
+        self.routes_for_detect()
+        data = fixture("draft-routed.json")
+        data["sections"] = {}
+        self.draft = self.write("draft.json", data)
+        self.fake.calls.clear()
+        code, out = self.post()
+        self.assertEqual((code, out["status"]), (1, "FAILED"), out)
+        self.assertEqual(self.ops(out), ["build"])
+        self.assertEqual(self.fake.seen("--method POST"), [])
+        self.assertIn("create", out["remaining"])
+
+    def test_a_repo_without_issues_stops_before_the_create(self):
+        self.fake.routes.insert(0, ["auth status", "ok", 0, ""])
+        self.fake.on("repos/example-org/widgets", {"visibility": "private", "has_issues": False})
+        code, out = self.post()
+        self.assertEqual(code, 4, out)
+        self.assertEqual(self.ops(out), ["build", "detect"])
+        self.assertEqual(self.fake.seen("--method POST"), [])
+
+    def test_a_denied_create_exits_3(self):
+        self.routes_for_detect()
+        self.fake.routes.insert(0, ["issues --method POST", "", 1,
+                                    "gh: Resource not accessible by integration (HTTP 403)"])
+        code, out = self.post()
+        self.assertEqual(code, 3, out)
+        self.assertEqual(self.ops(out), ["build", "detect", "create"])
+
+    def test_no_write_without_confirm(self):
+        self.fake.calls.clear()
+        code, _ = self.post(confirm=False)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.fake.calls, [])

@@ -26,7 +26,7 @@ one a step names when that step needs more than this file says.
   `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/ticket_core.py"` and `tmpl` means
   `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/ticket_template.py"`.
 - **Work folder:** one per run, holding `template.json`, `draft.json`,
-  `source.md`, `siblings.txt`, `review-prompt.md`, `review.json`,
+  `source.md`, `siblings.txt`, `context.md`, `review-prompt.md`, `review.json`,
   `review-filtered.json` (or `review-skipped.json`), `answers.json`,
   `estimate.json` and `body.md`. Use the session scratchpad when the harness provides one,
   otherwise a new temporary directory. Never the repo working tree.
@@ -68,6 +68,17 @@ one a step names when that step needs more than this file says.
   search finds it. For a
   split, also write the other tickets' titles, one per line, to
   `siblings.txt`, so the review can tell moved content from dropped.
+- **Context pack (GitHub).** When a run drafts or edits several tickets, or
+  hands drafting to a subagent, read GitHub once, before any draft: list
+  every issue the run touches (the ones being rewritten or split, their
+  siblings and parent, anything the drafts link to) and a search for the
+  backlog the drafts must not repeat, then run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/github_adapter.py" gather --out <work folder>/context.md --repo <owner/name> [--repo <owner/name> ...] [--issue <ref> ...] [--search <terms> ...]`.
+  It writes every body, label and comment, and each repo's existing labels,
+  to one file. Read issues from it, never one at a time with `gh api`; go
+  back to GitHub only for a fact it lacks, and run `gather` again, whole,
+  when the set of issues changes. A single ticket drafted in this session
+  needs no pack. Jira reads stay on the connector.
 - **Intake-form tickets.** When the ask is a one-liner followed by
   `Key: value` lines, map each key through the template's
   `[intake].footer_keys`.
@@ -131,8 +142,12 @@ never rendered or posted.
 - **What was read:** list in `draft_notes.read` every file, path or system
   actually read to ground the draft. A non-empty list counts as the
   investigation for Size and every `set_only_if` field.
-- **Delegated drafting:** when a subagent drafts, its brief tells it to fill
-  `draft_notes.read` with what it read and to propose a value for every
+- **Delegated drafting:** when a subagent drafts, its brief gives the
+  absolute path of `context.md` (when the run built one) and tells it to
+  ground the draft on that file, record it in `draft_notes.read`, and read
+  further only for a fact the file lacks; it must not re-explore the repos
+  or the backlog. The brief also tells it to fill
+  `draft_notes.read` with everything it read and to propose a value for every
   `set_only_if` field (step 5) in `fields`. Never hard-code `investigated`
   or `read` in the brief, and never tell it to leave proposed fields out:
   that is how a run loses Size and Effort.
@@ -293,7 +308,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally
 
 Only after "Post it". Through the tracker's adapter
 (`${CLAUDE_PLUGIN_ROOT}/tickets/scripts/<tracker>_adapter.py`), in this order:
-`detect`, `build`, `create --confirm`, then as needed `set-fields
+`detect`, `build`, `create --confirm` (a **rewrite** of an existing GitHub
+issue, and the existing issue's share of a **split**, use `update --payload
+<payload> --number <N> --confirm` in place of `create`: it rewrites the title
+and body only and ends in the same read-back and diff; Jira's own `update`
+does the same job there; the other tickets of a split are created as
+usual), then as needed `set-fields
 --confirm`, `link --confirm` and `comment --confirm` (the estimate comment,
 only when `estimate.json` has `set` true and a `comment`). `build` takes the
 work folder's `draft.json` and `template.json`, never copies elsewhere.
@@ -324,8 +344,9 @@ already made its one repair, so do not repair again.
   because the ticket is small, the ask is clear or the steps look heavy. If
   a step looks unnecessary, say so and ask; never skip one silently. Any
   step that did not run is named in the preview and in the final report.
-- A tracker create goes through the adapter only. Never call
-  `createJiraIssue`, `gh issue create` or a REST endpoint by hand, and never
+- A tracker create or edit goes through the adapter only. Never call
+  `createJiraIssue`, `gh issue create`, a `PATCH` of an existing issue or a
+  REST endpoint by hand, and never
   run a duplicate search of your own in place of the adapter's.
 - Another document that describes how to file tickets (a team reference, a
   `CLAUDE.md`) supplies conventions the template should already carry. It

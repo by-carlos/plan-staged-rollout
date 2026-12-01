@@ -449,6 +449,16 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   split other tickets. Revisit: if either tracker starts shipping a Spike
   type. Source: #330
 
+- **A multi-ticket `create-issue` run reads GitHub once, into one context pack
+  that every drafting subagent is handed, and edits an existing issue through
+  the adapter's `update` op.** — the main session and each drafter used to
+  fetch the same issues with many separate `gh api` calls, each re-reading a
+  growing conversation, and rewrites were hand-made PATCHes with no
+  read-back. A script is enough; an MCP server was rejected because its
+  tool definitions would load into every session, and the gap review stays on
+  a Sonnet-tier subagent. Revisit: if a measured multi-ticket run does not
+  cut cache-read tokens by about 30%. Source: #333
+
 ## Decisions format
 
 Paths: `skills/staged-rollout/references/decisions-format.md`

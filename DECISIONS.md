@@ -458,8 +458,11 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   every background finish, each turn re-reading a growing conversation;
   rewrites were hand-made PATCHes with no read-back. A script is enough; an MCP server was rejected because its
   tool definitions would load into every session, and the gap review stays on
-  a Sonnet-tier subagent. Revisit: if a measured multi-ticket run does not
-  cut cache-read tokens by about 30%. Source: #333
+  a Sonnet-tier subagent. Measured on a three-ticket run against a lab repo:
+  total cache reads fell 45% (5.06M to 2.80M) and the main session 32%
+  (2.92M to 1.98M), with each subagent finishing in about a third of the
+  time. Revisit: if a measured multi-ticket run does not cut cache-read
+  tokens by about 30%. Source: #333
 
 ## Decisions format
 

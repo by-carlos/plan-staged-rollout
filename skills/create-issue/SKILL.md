@@ -26,7 +26,7 @@ one a step names when that step needs more than this file says.
   `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/ticket_core.py"` and `tmpl` means
   `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/ticket_template.py"`.
 - **Work folder:** one per run, holding `template.json`, `draft.json`,
-  `source.md`, `siblings.txt`, `context.md`, `review-prompt.md`, `review.json`,
+  `source.md`, `siblings.txt`, `context.md`, `estimate-comment.md`, `payload.json`, `review-prompt.md`, `review.json`,
   `review-filtered.json` (or `review-skipped.json`), `answers.json`,
   `estimate.json` and `body.md`. Use the session scratchpad when the harness provides one,
   otherwise a new temporary directory. Never the repo working tree.
@@ -142,6 +142,11 @@ never rendered or posted.
 - **What was read:** list in `draft_notes.read` every file, path or system
   actually read to ground the draft. A non-empty list counts as the
   investigation for Size and every `set_only_if` field.
+- **Subagent launch (drafters and reviewers):** send every drafter of a run
+  in one message, in the foreground, with `model: "sonnet"` and
+  `effort: "low"`; never `run_in_background`. A background subagent wakes
+  this session on each finish, and every wake re-reads the whole
+  conversation. The same applies to the reviewers in step 4.
 - **Delegated drafting:** when a subagent drafts, its brief gives the
   absolute path of `context.md` (when the run built one) and tells it to
   ground the draft on that file, record it in `draft_notes.read`, and read
@@ -175,8 +180,10 @@ the skip with `core review-skip --work <folder> --reason "<the rule>"`.
 A short ticket, a simple ask or a clear source is never a reason to skip.
 
 1. `core prepare` (after it passes `check`), or `core review-prompt --template template.json draft.json [--duplicates dupes.json] [--source source.md] [--siblings siblings.txt] > review-prompt.md`
-2. Dispatch **one** subagent on the **Sonnet** tier (`model: "sonnet"`),
-   never a Haiku-tier one, and never review the draft in this session.
+2. Dispatch **one** subagent on the **Sonnet** tier (`model: "sonnet"`,
+   `effort: "low"`, foreground), never a Haiku-tier one, and never review the
+   draft in this session. A run with several drafts dispatches all its
+   reviewers in one message.
    Prompt: "Read `<absolute path to review-prompt.md>` and do exactly what
    it says. Write only the JSON array to `<absolute path to review.json>`,
    then reply with one line: written, or why not." The reviewer writes the
@@ -306,9 +313,22 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally
 
 ## 7. Post
 
-Only after "Post it". Through the tracker's adapter
-(`${CLAUDE_PLUGIN_ROOT}/tickets/scripts/<tracker>_adapter.py`), in this order:
-`detect`, `build`, `create --confirm` (a **rewrite** of an existing GitHub
+Only after "Post it".
+
+**A new GitHub ticket is one call:**
+`python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/github_adapter.py" post --template <work folder>/template.json --draft <work folder>/draft.json [--board N] [--comment-file <work folder>/estimate-comment.md] --confirm`.
+It runs `detect`, `build`, `create`, `set-fields`, `link` (only when the draft
+has links or a parent) and `comment` (only with `--comment-file`: write
+`estimate.json`'s `comment` to that file when `set` is true) in that order,
+stops at the first step that does not verify, and reports every step; its
+`remaining` names what did not run. Report from its steps as step 8 says.
+After a stop that follows the create, run the `remaining` ops one at a time
+with `--payload <work folder>/payload.json --number <key> --confirm`. Never
+retry the create (see **Outcome unknown**).
+
+**Any other write** (Jira, a rewrite, a split) goes through the tracker's
+adapter (`${CLAUDE_PLUGIN_ROOT}/tickets/scripts/<tracker>_adapter.py`), in this
+order: `detect`, `build`, `create --confirm` (a **rewrite** of an existing GitHub
 issue, and the existing issue's share of a **split**, use `update --payload
 <payload> --number <N> --confirm` in place of `create`: it rewrites the title
 and body only and ends in the same read-back and diff; Jira's own `update`

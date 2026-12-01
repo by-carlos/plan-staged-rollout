@@ -121,6 +121,7 @@ Input comes as a JSON file path or on stdin; output goes to stdout as JSON.
 | `build` | no | Takes a draft Ticket and the resolved template, and returns the create payload: a call spec for relay, or the exact `gh api` input for direct. Returns every validation error at once: a missing required section, a value outside a scale, an unknown field, or a guarded value with no recorded confirmation. |
 | `duplicates` | no | Returns a search for likely duplicates (same title words, same source ticket, same external reference). Jira searches children first, then the draft's `source_key` in the key and text fields, then the title's keywords: every word longer than three letters that is not a common stop word, combined with OR. Hits come back with `words_matched` and are ranked source key first, then by words matched. The skill shows the hits and asks before creating. |
 | `create` | **yes** | Posts the built payload. It needs `--confirm`, which the skill passes only after the user's yes. |
+| `post` | **yes** | GitHub only. A new ticket's whole write sequence in one call: `detect`, `build` (saved as `payload.json` beside the draft), `create`, `set-fields`, `link` when the draft has links or a parent, and `comment` when `--comment-file` is given. It takes `--template`, `--draft`, optional `--repo`, `--board` and `--comment-file`, and `--confirm`. Each step is the same op as its own subcommand, so each ends in its own read-back and diff. It stops at the first step that fails or does not verify and reports every step, with `remaining` naming the ops that did not run. |
 | `update` | **yes** | GitHub: rewrites an existing issue's title and body from a `build` payload (`--payload`, `--number`, `--confirm`), reads it back, diffs title and body and makes at most one repair, like `create`. Labels, type, board fields and links are not touched. Jira has its own `update` (see below). |
 | `set-fields` | **yes** | Sets fields that the create call cannot carry: GitHub Projects board fields, or Jira fields that are not on the create screen. |
 | `link` | **yes** | Creates links and the parent. It creates the first link, reads it back to confirm the direction, and only then creates the rest. |
@@ -283,6 +284,15 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   response, and makes the one repair PATCH for whichever differs. It is how a
   rewrite or a split reuses an existing issue; the other tickets of a split
   go through `create`. Result and exit codes match `create`.
+- **`post`** exists so a multi-ticket run pays one session turn per ticket
+  for the write instead of one per op: every turn of the session re-reads the
+  whole conversation. Its answer is `status` (`VERIFIED`, `REPAIRED` or
+  `FAILED`), the new issue's `key` and `url`, a `steps` list (op, status,
+  exit code and that op's message, fields and board notes) and `remaining`.
+  A failed or unverified `create` stops the run and is never retried; its
+  message points at `duplicates`. Exit codes are those of the step that
+  stopped it. After a stop that follows the create, the `remaining` ops are
+  run one by one against the saved `payload.json`.
 - **`gather`** makes one pass for a multi-ticket run. `--issue` takes a
   number, `#N`, `owner/name#N` or an issue URL (a bare number needs exactly
   one `--repo`); `--search` runs the terms in every `--repo`, `--limit` hits

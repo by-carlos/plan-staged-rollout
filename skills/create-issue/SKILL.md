@@ -144,7 +144,7 @@ never rendered or posted.
   investigation for Size and every `set_only_if` field.
 - **Subagent launch (drafters and reviewers):** send every drafter of a run
   in one message, in the foreground, with `model: "sonnet"` and
-  `effort: "low"`; never `run_in_background`. A background subagent wakes
+  `effort: "medium"`; never `run_in_background`. A background subagent wakes
   this session on each finish, and every wake re-reads the whole
   conversation. The same applies to the reviewers in step 4.
 - **Delegated drafting:** when a subagent drafts, its brief gives the
@@ -181,7 +181,7 @@ A short ticket, a simple ask or a clear source is never a reason to skip.
 
 1. `core prepare` (after it passes `check`), or `core review-prompt --template template.json draft.json [--duplicates dupes.json] [--source source.md] [--siblings siblings.txt] > review-prompt.md`
 2. Dispatch **one** subagent on the **Sonnet** tier (`model: "sonnet"`,
-   `effort: "low"`, foreground), never a Haiku-tier one, and never review the
+   `effort: "medium"`, foreground), never a Haiku-tier one, and never review the
    draft in this session. A run with several drafts dispatches all its
    reviewers in one message.
    Prompt: "Read `<absolute path to review-prompt.md>` and do exactly what

@@ -22,8 +22,8 @@ elsewhere. See 0.4.0 for the split.
   comment) and stops at the first step that does not verify, instead of the
   session making one call per step and re-reading the whole conversation each
   time.
-- **`create-issue` launches its subagents in the foreground, at low effort.**
-  Drafters and reviewers are sent together, on Sonnet at low effort, and are
+- **`create-issue` launches its subagents in the foreground, at medium effort.**
+  Drafters and reviewers are sent together, on Sonnet at medium effort, and are
   never run in the background, because each background finish woke the main
   session to re-read its whole context.
 - **Existing GitHub issues can be rewritten through the adapter.** A new

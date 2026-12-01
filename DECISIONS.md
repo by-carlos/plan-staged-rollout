@@ -451,18 +451,22 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
 
 - **A multi-ticket `create-issue` run reads GitHub once, into one context pack
   that every drafting subagent is handed, writes each new ticket with one
-  `post` call, launches its subagents in the foreground at low effort, and
+  `post` call, launches its subagents in the foreground at medium effort, and
   edits an existing issue through the adapter's `update` op.** — the main
   session and each drafter used to fetch the same issues with many separate
   `gh api` calls, and the main session spent a turn per write op and woke on
   every background finish, each turn re-reading a growing conversation;
-  rewrites were hand-made PATCHes with no read-back. A script is enough; an MCP server was rejected because its
-  tool definitions would load into every session, and the gap review stays on
-  a Sonnet-tier subagent. Measured on a three-ticket run against a lab repo:
-  total cache reads fell 45% (5.06M to 2.80M) and the main session 32%
-  (2.92M to 1.98M), with each subagent finishing in about a third of the
-  time. Revisit: if a measured multi-ticket run does not cut cache-read
-  tokens by about 30%. Source: #333
+  rewrites were hand-made PATCHes with no read-back. A script is enough; an
+  MCP server was rejected because its tool definitions would load into every
+  session, and the gap review stays on a Sonnet-tier subagent. Measured on a
+  three-ticket run against a lab repo: at low effort total cache reads fell
+  45% (5.06M to 2.80M) and the main session 32% (2.92M to 1.98M), with each
+  subagent finishing in about a third of the time, but the tickets were
+  thinner (less repo grounding, one decision ticket with no AI prompt). At
+  medium effort the total cut was 42% (2.92M) and a blind grader found no
+  wrong claim in any ticket and ranked them between the low-effort and the
+  earlier background-run tickets. Revisit: if a measured multi-ticket run does
+  not cut cache-read tokens by about 30%. Source: #333
 
 ## Decisions format
 

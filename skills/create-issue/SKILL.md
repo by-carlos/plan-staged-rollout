@@ -84,7 +84,9 @@ one a step names when that step needs more than this file says.
   `[intake].footer_keys`.
 - **Duplicates.** With an adapter present, run its `duplicates` op on the
   working title. Show any likely match and let the user decide whether to
-  continue. Without one, say the search did not run.
+  continue. Without one, say the search did not run. The context pack's
+  search does not replace this step; a run with several tickets runs the
+  op for each title in one Bash call.
 
 ## 2. Floor test
 

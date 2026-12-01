@@ -8,6 +8,29 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **`create-issue` reads GitHub once for a multi-ticket run.** A new `gather`
+  op in the GitHub adapter reads every issue, its comments and each repo's
+  labels in one call and writes them to one file. The skill builds that file
+  once and hands its path to every drafting subagent, which grounds its draft
+  on it instead of re-reading the repos and backlog on its own.
+- **A new GitHub ticket is written in one adapter call.** A new `post` op
+  runs the whole sequence (check access, build, create, set board fields, link,
+  comment) and stops at the first step that does not verify, instead of the
+  session making one call per step and re-reading the whole conversation each
+  time.
+- **`create-issue` launches its subagents in the foreground, at medium effort.**
+  Drafters and reviewers are sent together, on Sonnet at medium effort, and are
+  never run in the background, because each background finish woke the main
+  session to re-read its whole context.
+- **Existing GitHub issues can be rewritten through the adapter.** A new
+  `update` op replaces an issue's title and body from a built payload and ends
+  in the same read-back, diff and single repair as `create`. The skill routes
+  rewrites and splits through it instead of hand-made edits.
+
 ## [0.19.1] - 2026-11-29
 
 ### Fixed

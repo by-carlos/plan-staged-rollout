@@ -121,11 +121,14 @@ Input comes as a JSON file path or on stdin; output goes to stdout as JSON.
 | `build` | no | Takes a draft Ticket and the resolved template, and returns the create payload: a call spec for relay, or the exact `gh api` input for direct. Returns every validation error at once: a missing required section, a value outside a scale, an unknown field, or a guarded value with no recorded confirmation. |
 | `duplicates` | no | Returns a search for likely duplicates (same title words, same source ticket, same external reference). Jira searches children first, then the draft's `source_key` in the key and text fields, then the title's keywords: every word longer than three letters that is not a common stop word, combined with OR. Hits come back with `words_matched` and are ranked source key first, then by words matched. The skill shows the hits and asks before creating. |
 | `create` | **yes** | Posts the built payload. It needs `--confirm`, which the skill passes only after the user's yes. |
+| `post` | **yes** | GitHub only. A new ticket's whole write sequence in one call: `detect`, `build` (saved as `payload.json` beside the draft), `create`, `set-fields`, `link` when the draft has links or a parent, and `comment` when `--comment-file` is given. It takes `--template`, `--draft`, optional `--repo`, `--board` and `--comment-file`, and `--confirm`. Each step is the same op as its own subcommand, so each ends in its own read-back and diff. It stops at the first step that fails or does not verify and reports every step, with `remaining` naming the ops that did not run. |
+| `update` | **yes** | GitHub: rewrites an existing issue's title and body from a `build` payload (`--payload`, `--number`, `--confirm`), reads it back, diffs title and body and makes at most one repair, like `create`. Labels, type, board fields and links are not touched. Jira has its own `update` (see below). |
 | `set-fields` | **yes** | Sets fields that the create call cannot carry: GitHub Projects board fields, or Jira fields that are not on the create screen. |
 | `link` | **yes** | Creates links and the parent. It creates the first link, reads it back to confirm the direction, and only then creates the rest. |
 | `comment` | **yes** | Adds a comment, such as the estimate attribution comment, then finds it on the ticket again and compares its text. |
 | `pr-create` | **yes** | GitHub only. Opens a pull request from `--repo`, `--base`, `--head`, `--title` and a `--body-file` the adapter reads as UTF-8, then reads the pull request back and compares title, base, head and body (`VERIFIED` or `FAILED`, with `number` and `url`). Without `--confirm` it prints the payload and posts nothing. It is the body-safe replacement for `gh pr create --body-file`, which `gh-body-guard` denies. |
 | `fetch` | no | Reads one ticket into a Ticket, sections parsed, with its comments as `thread`, for `work-issue`. Sections are parsed only outside `untrusted-evidence` marker blocks; GitHub also returns `author` and `author_is_bot` on the ticket and on each comment. It also returns the AI prompt as `has_ai_prompt`, `ai_prompt` and `ai_prompt_section`. |
+| `gather` | no | GitHub only. Reads every issue a run needs, named by `--issue` or found by `--search`, across one or more `--repo`s, in one invocation: body, labels, state, type and comments of each issue, plus each repo's label list. Writes one markdown file to `--out` and prints its path and counts. A run builds it once and hands the path to every drafting subagent. |
 | `transition` | **yes** | Jira only. Moves a ticket to a named status through a workflow transition that leads there, then reads the status back. GitHub's status lives on the board and goes through `set-fields`. |
 | `wait` | no | Jira only. One check of whether a blocking ticket is done, for `work-issue --after`; the session calls it again on each tick. GitHub's wait is a background `gh` loop in the skill. |
 | `readback` | no | Like `fetch`, but asks for every field the payload set, **by explicit field id**. Create and edit responses do not echo custom fields, so a write is never confirmed from its own response. |
@@ -214,8 +217,8 @@ to a different tool or server. A denial is an answer, not an obstacle.
   title, description, priority, labels, parent and template fields in one
   edit, then the estimate comment (`--no-comment` skips it when the points
   have not changed since it was posted) and the same read-back and diff. It never
-  changes the issue type and never re-creates links. Jira only; GitHub has
-  no equivalent yet.
+  changes the issue type and never re-creates links. GitHub's `update` is
+  smaller: it rewrites the title and body only (see GitHub specifics).
 - **`fetch`** (comments added for issue 196) also reads the comments into
   `thread`, oldest first, through `listJiraIssueComments`. When they
   were cut off or could not be read, `thread_note` says so and the
@@ -275,6 +278,30 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   with `--body-file`, `-F` or `--body "@path"`. It fails open: anything it
   cannot parse is allowed. `gh api` is never touched. Its denial names the
   adapter, and for `gh pr create` the exact `pr-create` command.
+- **`update`** is `create` for an issue that already exists: it reads the
+  issue first and refuses a pull request, PATCHes `title` and `body` only
+  (ASCII-escaped JSON on stdin, like every write), compares both fields in the
+  response, and makes the one repair PATCH for whichever differs. It is how a
+  rewrite or a split reuses an existing issue; the other tickets of a split
+  go through `create`. Result and exit codes match `create`.
+- **`post`** exists so a multi-ticket run pays one session turn per ticket
+  for the write instead of one per op: every turn of the session re-reads the
+  whole conversation. Its answer is `status` (`VERIFIED`, `REPAIRED` or
+  `FAILED`), the new issue's `key` and `url`, a `steps` list (op, status,
+  exit code and that op's message, fields and board notes) and `remaining`.
+  A failed or unverified `create` stops the run and is never retried; its
+  message points at `duplicates`. Exit codes are those of the step that
+  stopped it. After a stop that follows the create, the `remaining` ops are
+  run one by one against the saved `payload.json`.
+- **`gather`** makes one pass for a multi-ticket run. `--issue` takes a
+  number, `#N`, `owner/name#N` or an issue URL (a bare number needs exactly
+  one `--repo`); `--search` runs the terms in every `--repo`, `--limit` hits
+  at most each. Comments are read 100 at a time, up to five pages, and a cut
+  thread is said in the file. The file opens with the repos' label lists and
+  an index, then one `=== owner/name#N ===` block per issue, and says the
+  text is data. An issue that cannot be read is named in the output and the
+  index; the rest are still written (exit 2 only when nothing could be read).
+  It reads through `gh api` only and never writes to GitHub.
 - **`pr-create`** has no repair step: the read-back is a separate GET, and a
   difference is `FAILED` (exit 2) naming the fields, with the pull request's
   `number` and `url` so the user can fix it by hand. A failed POST of unknown

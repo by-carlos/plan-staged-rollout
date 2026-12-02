@@ -1,55 +1,17 @@
 {
-  "ai_prompt": "> Proposed model/effort: sonnet-med\n>\n> Repository: example-org/widgets, base branch `main`.\n>\n> Write the CSV export as UTF-8 in the `widgets` service. Change only the export writer and its tests.\n>\n> Verify: run the export tests and export a record named `Zoë Renée`; the file opens with the name intact.\n>\n> If this prompt and the ticket description disagree, stop and ask.",
   "decisions": [
-    {
-      "quote": "Decision: keep the BOM off. Excel users can import with the UTF-8 option; a BOM breaks the two downstream parsers.",
-      "author": "maintainer",
-      "date": "2026-10-02T10:15:00Z"
-    },
-    {
-      "quote": "I will add a line to the export help page about the import option.",
-      "author": "maintainer",
-      "date": "2026-10-02T10:15:00Z"
-    },
-    {
-      "quote": "Will do, it goes out with the next docs deploy.",
-      "author": "maintainer",
-      "date": "2026-10-02T13:00:00Z"
-    },
-    {
-      "quote": "I would like a test that pins that.",
-      "author": "lead-dev",
-      "date": "2026-10-03T09:20:00Z"
-    },
-    {
-      "quote": "Please do not touch the archive.",
-      "author": "analyst",
-      "date": "2026-10-03T16:45:00Z"
-    },
-    {
-      "quote": "Agreed: existing exports stay byte-identical for ASCII-only names. Do not regenerate archived files.",
-      "author": "lead-dev",
-      "date": "2026-10-04T14:02:00Z"
-    },
-    {
-      "quote": "The test should export the same ASCII-only record before and after and compare the bytes.",
-      "author": "lead-dev",
-      "date": "2026-10-04T14:02:00Z"
-    }
+    {"quote": "Decision: keep the BOM off. Excel users can import with the UTF-8 option; a BOM breaks the two downstream parsers.", "author": "maintainer", "date": "2026-10-02T10:15:00Z"},
+    {"quote": "I will add a line to the export help page about the import option.", "author": "maintainer", "date": "2026-10-02T10:15:00Z"},
+    {"quote": "Agreed: existing exports stay byte-identical for ASCII-only names. Do not regenerate archived files.", "author": "lead-dev", "date": "2026-10-04T14:02:00Z"},
+    {"quote": "The test should export the same ASCII-only record before and after and compare the bytes.", "author": "lead-dev", "date": "2026-10-04T14:02:00Z"},
+    {"quote": "Please do not touch the archive. Our quarterly reconciliation diffs against those files and a rewrite would show every row as changed.", "author": "analyst", "date": "2026-10-03T16:45:00Z"}
   ],
+  "proposals": [],
   "open_questions": [
-    {
-      "quote": "Open question: do we also need to fix the PDF export, or only CSV?",
-      "author": "qa-person",
-      "date": "2026-10-05T08:40:00Z"
-    }
+    {"quote": "do we also need to fix the PDF export, or only CSV?", "author": "qa-person", "date": "2026-10-05T08:40:00Z"}
   ],
   "attachments": [
-    {
-      "url": "https://github.com/user-attachments/assets/0000-support-summary.png",
-      "author": "support-lead",
-      "date": "2026-10-01T09:00:00Z"
-    }
+    {"url": "https://github.com/user-attachments/assets/0000-support-summary.png", "author": "support-lead", "date": "2026-10-01T09:00:00Z"}
   ],
   "suspect": []
 }

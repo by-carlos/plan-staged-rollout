@@ -467,18 +467,24 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   wrong claim in any ticket and ranked them between the low-effort and the
   earlier background-run tickets. Revisit: if a measured multi-ticket run does
   not cut cache-read tokens by about 30%. Source: #333
-- **`work-issue` reads a ticket's thread through a Sonnet-tier subagent that
-  returns only the AI prompt, decisions and open questions as verbatim quotes,
-  checked word for word by `work_core.py thread-check`; resume still reads the
-  thread whole.** — a thread loaded into the main session is re-read on every
-  later turn, and quotes (never paraphrase) plus a script check are what keep
-  a constraint from being dropped or reworded. A script extractor was
-  rejected because spotting a decision or an open question is judgement.
-  Resume keeps the whole read because the earlier session's stop comment is
-  neither a decision nor a question. Measured on the long-thread fixture: the
-  thread read fell from about 884 to about 429 estimated tokens. Revisit: if a
-  real run shows a decision missing from a digest, or the saving on real
-  threads is negligible. Source: #342
+- **`work-issue` reads a thread of 16,000 characters or more through a
+  Sonnet-tier subagent that returns decisions, unsettled proposals (marked
+  when against the AI prompt) and open questions as verbatim quotes, checked
+  word for word by `work_core.py thread-check`; a shorter thread, and resume,
+  read it whole.** — a thread loaded into the main session is re-read on
+  every later turn, and quotes (never paraphrase) plus a script check are
+  what keep a constraint from being dropped or reworded. An objection is not
+  a decision: issue 344's single comment ("I'm not convinced …") was filed as
+  one by the first brief, which would have let a session quietly narrow the
+  AI prompt's scope. The digest does not repeat the AI prompt, which the main
+  session already holds; on issue 344 the copy made the digest ten times the
+  thread. The size threshold is assumed, not measured: each digest run cost
+  about 80,000 subagent tokens against a 1-comment thread of about 56. A
+  script extractor was rejected because spotting a decision or an open
+  question is judgement. Resume keeps the whole read because the earlier
+  session's stop comment is neither a decision nor a question. Revisit: if a
+  real run shows a point missing or misfiled in a digest, or effort-log data
+  puts the break-even somewhere else. Source: #342
 
 ## Decisions format
 

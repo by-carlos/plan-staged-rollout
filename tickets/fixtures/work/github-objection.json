@@ -1,0 +1,58 @@
+{
+  "tracker": "github",
+  "target": {
+    "repo": "example-org/widgets"
+  },
+  "key": "61",
+  "url": "https://github.com/example-org/widgets/issues/61",
+  "type": null,
+  "title": "Make the run, plan and close commands typed-only",
+  "body": "## In plain terms\n\nThe model can start three commands on its own. They should start only when someone types them.\n\n## AI prompt\n\n> Proposed model/effort: sonnet-med\n>\n> Repository: example-org/widgets, base branch `main`.\n>\n> Add `disable-model-invocation: true` to the frontmatter of `commands/run.md`, `commands/plan.md` and `commands/close.md`, and update the README's command table to name only the typed forms.\n>\n> Verify: in a fresh session the three are absent from the skill listing and still start when typed.\n>\n> If this prompt and the ticket description disagree, stop and ask.",
+  "sections": {
+    "In plain terms": "The model can start three commands on its own. They should start only when someone types them.",
+    "AI prompt": "> Proposed model/effort: sonnet-med\n>\n> Repository: example-org/widgets, base branch `main`.\n>\n> Add `disable-model-invocation: true` to the frontmatter of `commands/run.md`, `commands/plan.md` and `commands/close.md`, and update the README's command table to name only the typed forms.\n>\n> Verify: in a fresh session the three are absent from the skill listing and still start when typed.\n>\n> If this prompt and the ticket description disagree, stop and ask."
+  },
+  "labels": [],
+  "priority": null,
+  "estimate": null,
+  "fields": {},
+  "parent": null,
+  "links": [],
+  "state": "open",
+  "assignee": null,
+  "author": "maintainer",
+  "author_is_bot": false,
+  "thread": [
+    {
+      "author": "reviewer",
+      "author_is_bot": false,
+      "created_at": "2026-11-02T09:10:00Z",
+      "body": "Should the README keep the old trigger phrases as a footnote, for people who learned them?"
+    },
+    {
+      "author": "maintainer",
+      "author_is_bot": false,
+      "created_at": "2026-11-02T10:30:00Z",
+      "body": "No footnote: drop the old phrases from the README entirely. The changelog entry is enough of a pointer."
+    },
+    {
+      "author": "maintainer",
+      "author_is_bot": false,
+      "created_at": "2026-11-03T12:07:45Z",
+      "body": "I'm not convinced `run` should be typed-only as it has cards and suggestions. Can we keep it invocable by the model itself?"
+    },
+    {
+      "author": "reviewer",
+      "author_is_bot": false,
+      "created_at": "2026-11-03T15:20:00Z",
+      "body": "Does the listing size need to be reported per command or only as a total?"
+    }
+  ],
+  "has_ai_prompt": true,
+  "ai_prompt": "> Proposed model/effort: sonnet-med\n>\n> Repository: example-org/widgets, base branch `main`.\n>\n> Add `disable-model-invocation: true` to the frontmatter of `commands/run.md`, `commands/plan.md` and `commands/close.md`, and update the README's command table to name only the typed forms.\n>\n> Verify: in a fresh session the three are absent from the skill listing and still start when typed.\n>\n> If this prompt and the ticket description disagree, stop and ask.",
+  "ai_prompt_section": "AI prompt",
+  "board": {
+    "Status": "Backlog",
+    "Effort": "sonnet-med"
+  }
+}

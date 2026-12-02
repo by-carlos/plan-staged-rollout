@@ -122,16 +122,18 @@ through the Atlassian tools you have connected yourself.
 
 ## Commands and skills
 
-All commands start with `/plan-staged-rollout:`. Each also starts from plain
-language once the plugin is installed.
+All commands start with `/plan-staged-rollout:`. Four of them (`plan-stages`,
+`plan-run-local`, `plan-run-cloud` and `plan-close`) start only when you type
+the command, so they do not add to the skill list every session loads; the
+others also start from plain language once the plugin is installed.
 
 | To… | Command | Or say |
 |---|---|---|
-| Split a project into stages | `plan-stages <idea>` | "break this project into stages" |
+| Split a project into stages | `plan-stages <idea>` | Type the command only |
 | Run one stage in this session | `stage-run <N>` | "run stage 2", "run the next stage" |
-| Run every remaining stage as fresh sessions on this machine, instead of one by one | `plan-run-local` | "run the plan" |
-| Run every remaining stage in the cloud instead (the plan needs `merge: auto`) | `plan-run-cloud` | "run the plan in the cloud" |
-| Finish the plan and propose the final PR | `plan-close` | "close the plan" |
+| Run every remaining stage as fresh sessions on this machine, instead of one by one | `plan-run-local` | Type the command only |
+| Run every remaining stage in the cloud instead (the plan needs `merge: auto`) | `plan-run-cloud` | Type the command only |
+| Finish the plan and propose the final PR | `plan-close` | Type the command only |
 | Write one ticket | `create-issue` | "create an issue for …" |
 | Have Claude work one ticket | `work-issue <ticket>` | "work issue 124" |
 

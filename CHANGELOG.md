@@ -32,6 +32,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`plan-stages`, `plan-run-local`, `plan-run-cloud` and `plan-close` start
+  only when typed.** Each sets `disable-model-invocation: true`, so their
+  descriptions leave the skill list every session loads, and a plain request
+  such as "run the plan" or "close the plan" no longer starts them: type
+  `/plan-staged-rollout:<name>` (or the short form). `stage-run` and
+  `work-issue` stay model-invocable, because the cards and chips that start
+  them from the desktop app launch them through the model. The README command
+  table and the messages that pointed at "close out the plan" or "bootstrap a
+  plan for …" now name the typed commands. No command's behaviour, arguments
+  or name changed.
 - **`create-issue` drafts settle repo facts with one search instead of
   writing them as unknown.** Before a draft calls a fact the target repo can
   answer "unknown" or "not checked", the drafter runs the one cheap search

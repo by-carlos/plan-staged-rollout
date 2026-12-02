@@ -1,5 +1,6 @@
 ---
 description: Close out a finished staged-rollout `.plan/` and propose the final PR to main. Use when the user says "close the plan" or "the plan is done".
+disable-model-invocation: true
 argument-hint: [--unattended]
 ---
 
@@ -49,9 +50,8 @@ Work through these steps **in order**:
    clone**, on the plan branch — never inside a stage worktree.
    Only when no plan branch exists
    anywhere, stop and tell the user there is nothing to close (or that they
-   may want to bootstrap one — "bootstrap a plan for \<idea>", or the
-   explicit command `/plan-staged-rollout:plan-stages <idea>` — if they meant
-   to start one).
+   may want to bootstrap one with the typed command
+   `/plan-staged-rollout:plan-stages <idea>` if they meant to start one).
 
    **Unattended:** the checkout is the declared default when there is exactly
    one candidate — a single `plan-*` branch, local or remote — so check it out

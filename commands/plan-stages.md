@@ -1,5 +1,6 @@
 ---
 description: Turn a project idea into a committed staged-rollout `.plan/` scaffold. Use when the user says "bootstrap a plan for X" or "break this project into stages".
+disable-model-invocation: true
 argument-hint: <project idea>
 ---
 

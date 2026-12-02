@@ -42,7 +42,8 @@ status or touching any branch:
 
 If `origin/<plan-branch>` does not exist, stop — there is no plan to run.
 Confirm `.plan/PLAN.md` and `.plan/LEDGER.md` are present, then read
-`.plan/PLAN.md`.
+`.plan/PLAN.md`. Read `.plan/PLAN.md` whole; read the ledger through its
+slice (§3), not whole.
 
 ## 3. Follow `.plan/PLAN.md`'s operating protocol for your stage
 
@@ -52,8 +53,20 @@ finish protocol, and "Recording a block". Follow it as written. This file
 does not restate it and does not override it, except where a rule below says
 so explicitly.
 
-Two steps run whether or not `.plan/PLAN.md` spells them out — a plan
+Three steps run whether or not `.plan/PLAN.md` spells them out — a plan
 scaffolded before them does not — once each, where the protocol places them:
+
+- **Ledger slice** — at the end of preflight, after the sync, and as the
+  read scope's ledger: run `python3 .plan/ledger_slice.py --stage <stage
+  id>` from the repository root and read its output in place of
+  `.plan/LEDGER.md`. It prints first, verbatim, every block on this stage
+  or a stage it `depends` on — a `blocked` row with its runbook, or a
+  `### S<N>` section of `.plan/BLOCKED.md` — then the whole status table,
+  this stage's and its dependencies' notes blocks, and everything
+  plan-wide. A block it prints is acted on exactly as the protocol says for
+  a block found any other way. Ledger writes still edit `.plan/LEDGER.md`.
+  No `.plan/ledger_slice.py`, or no Python to run it: read the status
+  table, those notes blocks and `.plan/BLOCKED.md` from the files instead.
 
 - **Brief stamp** — after the preflight sync, in the clone on the plan
   branch: if `.plan/BRIEF.md` exists, compare its line-1 stamp

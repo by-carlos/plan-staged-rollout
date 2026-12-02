@@ -70,6 +70,12 @@ one) once filled. -->
 - `decisions-format.md` — a copy of the portable decisions-document spec. The
   final review stage reads it first, and a cloud session has no plugin to
   read it from.
+- `ledger_slice.py` — a copy of the plugin's script that prints the part of
+  `LEDGER.md` one stage reads (`python3 .plan/ledger_slice.py --stage S3`):
+  any block on the stage or a stage it depends on first, then the status
+  table, its own and its dependencies' notes blocks, and the plan-wide
+  parts. A stage reads this in place of the whole ledger; writes still go to
+  `LEDGER.md`.
 - `BLOCKED.md` — only present once a stage has been blocked outside the
   ledger: by an unattended driver that ran out of attempts, or by a stage
   session that blocked after its stage branch existed (`PLAN.md`, *Recording

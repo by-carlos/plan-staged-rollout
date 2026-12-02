@@ -22,6 +22,21 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **A stage session reads a slice of the ledger, not the whole file.** A new
+  standard-library script, `skills/staged-rollout/scripts/ledger_slice.py`,
+  prints what one stage needs from `LEDGER.md`: every block on the stage or a
+  stage it depends on first and verbatim (a `blocked` row with its runbook,
+  or a `### S<N>` section of `.plan/BLOCKED.md`), then the whole status
+  table, the stage's own and its dependencies' notes blocks, and the
+  plan-wide parts (the ledger's own text, S0's *Starting state*, every
+  `Added by` line, other stages' `BLOCKED.md` sections). The `PLAN.md`
+  template's preflight and read scope, `/stage-run` and the `RUNNER.md`
+  template read it in place of the ledger, and `plan-stages` copies it into
+  `.plan/` so a cloud run reads the same slice. The final review stage still
+  reads the whole ledger, `PLAN.md` is still read whole, and ledger writes
+  are unchanged. A plan scaffolded earlier, with no `.plan/ledger_slice.py`,
+  falls back to the plugin's copy, or to the old reads.
+
 - **`work-issue` no longer loads a long comment thread into the session.**
   `work_core.py thread-size` decides from the thread's size: a thread of
   16,000 characters or more goes to a Sonnet-tier subagent that writes a

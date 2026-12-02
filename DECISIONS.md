@@ -195,7 +195,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`
 
 - **A runner fires a stage only when its `gate` is `auto` or absent, and the
   local runner (`/plan-run-local`) also `local`; `human`, `live` and any
@@ -416,6 +416,18 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   session, so the implementer and the final review are different sessions by
   construction. Revisit: if a stage starts doing its own review pass.
   Source: #301
+- **A stage reads the ledger through `ledger_slice.py`, copied into each
+  plan as `.plan/ledger_slice.py`; `PLAN.md` stays read whole.** — on a real
+  plan most of the ledger is other stages' notes blocks. The slice keeps
+  everything a stage or its preflight acts on: blocks first and verbatim
+  (both a `blocked` row and a `BLOCKED.md` section), the whole status table,
+  its own and its dependencies' notes blocks, S0's *Starting state*, every
+  `Added by` line and the plan-wide text. A script, not a subagent summary,
+  so nothing is paraphrased; the copy in `.plan/` is what a cloud run with no
+  plugin runs. The final review stage still reads the whole ledger.
+  Splitting the Frozen decisions out of `PLAN.md` was rejected: every stage
+  needs them. Revisit: if a stage needs a ledger entry the slice leaves out.
+  Source: #341
 
 ## Tickets
 

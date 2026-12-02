@@ -406,7 +406,13 @@ one never does, so most sessions never meet it.
       teardown — report its path and offer removal; never remove it unasked,
       and never assume it is empty.
 
-      Finally, read `.plan/BLOCKED.md` if it exists. A `### S<N>` section there
+      Finally, print the **ledger slice** (step 1) — after this sync, so it
+      shows the plan branch as it now stands — and read its block section
+      first. That section names every block on this stage or a stage it
+      `depends` on, from either place a block is recorded: a `blocked` row,
+      or a `### S<N>` section of `.plan/BLOCKED.md`; the slice's plan-wide
+      part lists the other stages' sections. (No slice — see step 1 — means
+      reading `.plan/BLOCKED.md` itself, if it exists.) A section there
       records a stage a previous session or an unattended runner marked
       `blocked` while its `LEDGER.md` row still reads `todo` or `doing` — so
       the row alone will not tell you. List each one in the preflight report,
@@ -435,12 +441,30 @@ one never does, so most sessions never meet it.
       reconcile, stop with an accurate report of the state and what would fix
       it — no auto-stash, no reset, no branch deletion, no `git worktree
       remove --force`, and no automatic `git worktree prune`.
-1. **Read only:** this file + the target stage file + the `LEDGER.md` status
-   table + the notes blocks of the stages this one `depends` on + any docs the
-   stage file names + the **decisions in force** covering this stage's files
-   (below). Do NOT scan the rest of the repo. (Exception: the final review
-   stage reads the *entire* ledger on its first pass; a redo after a fix reads
-   only what the stage file's header lists.)
+1. **Read only:** this file + the target stage file + the **ledger slice**
+   (below), in place of `LEDGER.md` + any docs the stage file names + the
+   **decisions in force** covering this stage's files (below). Do NOT scan the
+   rest of the repo. (Exception: the final review stage reads the *entire*
+   ledger on its first pass — its slice prints the blocks and then the whole
+   ledger; a redo after a fix reads only what the stage file's header lists.)
+
+   **Ledger slice.** From the repository root, run `python3
+   .plan/ledger_slice.py --stage <id>` (`python` where that is the
+   interpreter's name). It prints the part of `LEDGER.md` this stage needs,
+   verbatim: first, every block on this stage or a stage it `depends` on;
+   then the whole status table; this stage's notes block and those of the
+   stages it `depends` on; and everything plan-wide — the ledger's own text
+   and guidance, any other `##` section, S0's *Starting state*, every
+   `Added by` line, and the other stages' `.plan/BLOCKED.md` sections. Its
+   last line names the notes blocks it left out. It only reads: every ledger
+   write still edits `LEDGER.md`, and the slice prints the line numbers of
+   this stage's row and notes heading so that edit needs no whole-file read.
+   If `.plan/ledger_slice.py` is missing (a plan scaffolded before it
+   existed) or will not run, read the `LEDGER.md` status table, the notes
+   blocks of the stages this one `depends` on, and `.plan/BLOCKED.md` from
+   the files instead. If the stage turns out to need an entry the slice left
+   out, read that entry from `LEDGER.md` and say so in the stage's notes
+   block.
 
    **Decisions in force.** The repository's decisions document is the one
    the Frozen decisions above record as adopted (bootstrap records it as a

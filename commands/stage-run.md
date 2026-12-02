@@ -205,10 +205,17 @@ Work through these steps **in order**:
    prerequisite is not satisfied, stop and say exactly which one and why — do
    not start the stage.
 
-5. **Resume support.** Check the stage's ledger status in `.plan/LEDGER.md` —
-   and, because a mid-stage block never changes that row on the plan branch,
-   the `### S<N>` sections of `.plan/BLOCKED.md` too (preflight step 0.5 reads
-   both). A `doing` row with a section there is a stage that stopped at a gate:
+5. **Resume support.** Check the stage's status and blocks in the **ledger
+   slice** — the protocol's read scope, which a stage reads in place of
+   `.plan/LEDGER.md`. It prints any block on the stage or a stage it
+   `depends` on first: a `blocked` row, or, because a mid-stage block never
+   changes that row on the plan branch, a `### S<N>` section of
+   `.plan/BLOCKED.md` (preflight step 0.5 prints the slice). When the plan
+   has no `.plan/ledger_slice.py` (scaffolded before it existed), run the
+   plugin's copy instead — `python3
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/ledger_slice.py"
+   --plan-dir .plan --stage <id>` — rather than reading the whole ledger.
+   A `doing` row with a section there is a stage that stopped at a gate:
    its runbook is on the stage branch and its PR, so read those before picking
    the stage back up, and leave the section for the operator to delete. If
    it is already `doing`, this is a resume: enter that stage's existing

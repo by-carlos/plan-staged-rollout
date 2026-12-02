@@ -320,7 +320,7 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    stage PRs are **squash-merged** into the plan branch (merged branch
    deleted), and the final PR from the plan branch into `main` is a **normal
    (non-squash) merge** so each stage keeps its own commit on `main` — or a
-   **squash merge** when the repository does not allow a merge commit (the
+   **squash merge** when the repository settings or a branch rule allow no merge commit (the
    **`final-merge` flag**, written below). Do
    **not** create any *stage* branch
    here — stage branches (`plan-<slug>-s<N>`) are proposed and created at
@@ -362,8 +362,8 @@ ask with the brief (step 8) — plus the commit OK (step 9).
       a `pull_request` rule's `allowed_merge_methods` narrows the settings.
    3. `final_merge.py decide --repo-json <file> --rules-json <file>` prints
       the word to record: `merge` when a merge commit is allowed (each stage
-      keeps its own commit on the default branch), `squash` when it is not
-      (the stage history then stays in the merged stage PRs, and the Git
+      keeps its own commit on the default branch), `squash` when the settings
+      themselves allow none (the stage history then stays in the merged stage PRs, and the Git
       strategy entry says so), `squash-rule` when the settings allow a merge
       commit but a branch rule restricts the default branch to squash (the
       Git strategy entry says a normal merge needs the rule's bypass),

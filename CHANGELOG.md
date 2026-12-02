@@ -22,6 +22,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`create-issue` drafts settle repo facts with one search instead of
+  writing them as unknown.** Before a draft calls a fact the target repo can
+  answer "unknown" or "not checked", the drafter runs the one cheap search
+  that settles it (at most one per open question), writes the result once,
+  and puts the command in the AI prompt's verification step. A
+  documentation ticket names the file that describes the practice. The rule
+  applies to drafts written in the main session and to delegated ones; the
+  gap reviewer still sees only the draft.
 - **`work-issue` no longer loads a long comment thread into the session.**
   `work_core.py thread-size` decides from the thread's size: a thread of
   16,000 characters or more goes to a Sonnet-tier subagent that writes a

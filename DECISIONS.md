@@ -475,6 +475,35 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   wrong claim in any ticket and ranked them between the low-effort and the
   earlier background-run tickets. Revisit: if a measured multi-ticket run does
   not cut cache-read tokens by about 30%. Source: #333
+- **Every `create-issue` draft, in the main session or delegated, runs the one
+  cheap search (a count, a list, a grep) that settles a repo fact before
+  writing it as unknown, at most one search per open question, and puts that
+  command in the AI prompt's verification step; a documentation ticket names
+  the file that describes the practice. The gap reviewer stays blind to the
+  repo.** — drafts left questions a one-line search settles as "unknown", so
+  their verification steps could not be run as written. Measured on two dry
+  runs of the same three asks against this repo (one run per arm): the
+  rule's drafts were ranked better on all three by a blind grader, left 1
+  such unknown against 5, had no wrong claim against 1, and were 34% shorter.
+  Drafter cache reads rose 37% (1.77M to 2.43M), reviewers were flat, and the
+  main session is untouched by the rule. Projected onto the multi-ticket run
+  above, the cut stays at about 37% when scaled, or about 29% when the
+  increase is added flat; the scaled figure was accepted because this
+  environment re-reads more context per drafter turn. Drafters did not keep
+  the "one tool call" part of the budget. Rejected: the rule in the
+  delegated brief only (single-ticket runs keep the failure; assumed);
+  letting the reviewer read the repo (reads on every ticket; the only wrong
+  claim graded so far was in a draft written without the rule; verified); a
+  cheapest-tier reader subagent (an extra subagent and a second drafting
+  pass to save one cheap search; assumed); the main session searching once
+  into the context pack (moves reads into the costliest context; assumed);
+  higher drafter effort (dearer turns, no rule to search; assumed); a rubric
+  check asking whether a search would settle an unknown (a user question per
+  finding; assumed); leaving it as is (verified: the failures repeated).
+  Revisit: if a measured multi-ticket run cuts cache reads by less than
+  about 30%, if a blind grader finds a wrong claim (then the reviewer
+  option), or if drafters still leave answerable unknowns. Single-ticket cost
+  is not measured. Source: #340
 - **`work-issue` reads a thread of 16,000 characters or more through a
   Sonnet-tier subagent that returns decisions, unsettled proposals (marked
   when against the AI prompt) and open questions as verbatim quotes, checked

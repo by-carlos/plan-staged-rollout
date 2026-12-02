@@ -41,7 +41,8 @@ elsewhere. See 0.4.0 for the split.
   them from the desktop app launch them through the model. The README command
   table and the messages that pointed at "close out the plan" or "bootstrap a
   plan for …" now name the typed commands. No command's behaviour, arguments
-  or name changed.
+  or name changed. Their descriptions no longer carry a "Use when the user
+  says …" trigger, which can no longer fire.
 - **`create-issue` drafts settle repo facts with one search instead of
   writing them as unknown.** Before a draft calls a fact the target repo can
   answer "unknown" or "not checked", the drafter runs the one cheap search

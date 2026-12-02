@@ -1,5 +1,5 @@
 ---
-description: Drive every remaining stage of a staged-rollout .plan/ to completion, firing each one as a cloud session. Use when the user says "run the plan in the cloud", "drive the rest of the stages in the cloud", or "fire off the remaining stages as cloud sessions".
+description: Drive every remaining stage of a staged-rollout .plan/ to completion, firing each one as a cloud session. Typed command only.
 disable-model-invocation: true
 argument-hint: (no arguments — drives the plan's current runnable set, and keeps going)
 ---

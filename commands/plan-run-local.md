@@ -1,5 +1,5 @@
 ---
-description: Drive every remaining stage of a staged-rollout .plan/ to completion, running each one as a fresh session on this machine. Use when the user says "run the plan", "run the plan locally", "drive the rest of the stages", or "fire off the remaining stages".
+description: Drive every remaining stage of a staged-rollout .plan/ to completion, running each one as a fresh session on this machine. Typed command only.
 disable-model-invocation: true
 argument-hint: (no arguments — drives the plan's runnable stages until a person is needed)
 ---

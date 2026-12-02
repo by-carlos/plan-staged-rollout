@@ -693,7 +693,9 @@ def thread_check(ticket: dict, digest: dict) -> dict:
 
     status `OK`        the AI prompt matches and every quote is found, verbatim
                        (up to line wrapping), in a comment by that author at
-                       that time.
+                       that time; decisions and open questions only outside
+                       untrusted-evidence blocks; every attachment link in
+                       its comment, so no invented link is ever fetched.
     status `MISMATCH`  `problems` names each failure; the digest is not used.
     `size` compares what the main session would read for the thread whole
     (the `thread` list as JSON) with the digest (as JSON); tokens are chars / 4.
@@ -712,30 +714,40 @@ def thread_check(ticket: dict, digest: dict) -> dict:
     if "ai_prompt" in digest and _flat(want or "") != _flat(got or ""):
         problems.append("`ai_prompt` is not the ticket's AI prompt word for word")
     thread = ticket.get("thread") or []
-    posts = [(str(c.get("author") or ""), str(c.get("created_at") or ""), _flat(c.get("body") or ""))
-             for c in thread]
-    for key in QUOTED_LISTS:
+    # (author, timestamp, raw body, body with its untrusted-evidence blocks removed)
+    posts = [(str(c.get("author") or ""), str(c.get("created_at") or ""), _flat(c.get("body") or ""),
+              _flat(core.strip_evidence(c.get("body") or "")[0])) for c in thread]
+    for key in (*QUOTED_LISTS, "attachments"):
         items = digest.get(key) if isinstance(digest.get(key), list) else []
+        field = "url" if key == "attachments" else "quote"
         for i, item in enumerate(items, 1):
             where = f"{key}[{i}]"
             if not isinstance(item, dict):
                 problems.append(f"{where} is not an object")
                 continue
-            quote = _flat(item.get("quote") or "")
+            text = _flat(item.get(field) or "")
             author = str(item.get("author") or "")
             date = str(item.get("date") or "")
-            if not quote:
-                problems.append(f"{where} has an empty quote")
+            if not text:
+                problems.append(f"{where} has an empty {field}")
                 continue
             if not date:
                 problems.append(f"{where} has no date")
                 continue
             # A bare date (2026-12-02) matches a timestamp on that day; a full one must match exactly.
-            same = [body for a, ts, body in posts if a == author and (ts == date or ts.startswith(date))]
+            same = [(raw, clean) for a, ts, raw, clean in posts
+                    if a == author and (ts == date or ts.startswith(date))]
             if not same:
                 problems.append(f"{where}: no comment by `{author}` at `{date}`")
-            elif not any(quote in body for body in same):
-                problems.append(f"{where}: quote is not word for word in `{author}`'s comment at `{date}`")
+            elif key in ("decisions", "open_questions"):
+                # Never from machine-written evidence: match only outside its blocks.
+                if not any(text in clean for _, clean in same):
+                    inside = any(text in raw for raw, _ in same)
+                    problems.append(f"{where}: quote is inside an untrusted-evidence block" if inside else
+                                    f"{where}: quote is not word for word in `{author}`'s comment at `{date}`")
+            elif not any(text in raw for raw, _ in same):
+                what = "link" if key == "attachments" else "quote"
+                problems.append(f"{where}: {what} is not word for word in `{author}`'s comment at `{date}`")
     thread_chars = len(json.dumps(thread, ensure_ascii=False))
     digest_chars = len(json.dumps(digest, ensure_ascii=False))
     return {

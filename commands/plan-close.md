@@ -1,5 +1,5 @@
 ---
-description: Close out a finished staged-rollout `.plan/` and propose the final PR to main. Use when the user says "close the plan" or "the plan is done".
+description: Close out a finished staged-rollout `.plan/` and propose the final PR to main. Typed command only.
 disable-model-invocation: true
 argument-hint: [--unattended]
 ---

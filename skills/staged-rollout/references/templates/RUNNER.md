@@ -42,8 +42,7 @@ status or touching any branch:
 
 If `origin/<plan-branch>` does not exist, stop — there is no plan to run.
 Confirm `.plan/PLAN.md` and `.plan/LEDGER.md` are present, then read
-`.plan/PLAN.md`. Read `.plan/PLAN.md` whole; read the ledger through its
-slice (§3), not whole.
+`.plan/PLAN.md` whole; read the ledger through its slice (§3), not whole.
 
 ## 3. Follow `.plan/PLAN.md`'s operating protocol for your stage
 

@@ -450,7 +450,10 @@ one never does, so most sessions never meet it.
    **decisions in force** covering this stage's files (below). Do NOT scan the
    rest of the repo. (Exception: the final review stage reads the *entire*
    ledger on its first pass — its slice prints the blocks and then the whole
-   ledger; a redo after a fix reads only what the stage file's header lists.)
+   ledger; a redo after a fix reads only what the stage file's header lists.
+   The decision-carry stage, when the plan has one, also reads the whole
+   `LEDGER.md`, because amendments to frozen decisions can sit in any stage's
+   notes.)
 
    **Ledger slice.** From the repository root, run `python3
    .plan/ledger_slice.py --stage <id>` (`python` where that is the

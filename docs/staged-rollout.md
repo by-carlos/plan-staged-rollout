@@ -598,7 +598,7 @@ Locally, that means your clone plus one sibling folder per running stage:
 
 | Setting | Value | Why |
 |---|---|---|
-| Allowed merge types | Both squash merging and merge commits | Stage PRs are squashed; the final PR is a merge commit. A repository that allows only squash merging still works: `/plan-stages` records `final-merge: squash`, and the stage history then stays in the merged stage PRs. |
+| Allowed merge types | Both squash merging and merge commits | Stage PRs are squashed; the final PR is a merge commit. A repository that allows only squash merging still works: `/plan-stages` records `final-merge: squash`, and the stage history then stays in the merged stage PRs. Where the settings allow merge commits but a branch rule restricts the default branch to squash, it records `final-merge: squash-rule`: the final PR says so and shows `gh pr merge <PR> --merge --delete-branch --admin` as a command a person holding the rule's bypass can try. |
 | **Default merge button** | **"Create a merge commit"** | No session performs the final merge, so nothing else stops a default "Squash and merge" from collapsing every stage into one commit on `main`. Easiest to hit from a phone, where the dropdown is never opened. |
 | Squash message | "Pull request title and commit details" | |
 | Merge-commit message | "Pull request title and description" | The final PR body lands in the merge commit on `main`. |

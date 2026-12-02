@@ -233,14 +233,20 @@ Work through these steps **in order**:
    in the **`final-merge`** entry on `PLAN.md`'s plan flags line: `merge` (a
    **normal, non-squash merge**, so each stage's squashed commit lands on
    `main` as its own distinct commit and the as-built history survives),
-   `squash` (the repository does not allow a merge commit, so the PR lands as
-   one commit and the stage history stays in the merged stage PRs), or
+   `squash` (the repository settings allow no merge commit, so the PR lands as
+   one commit and the stage history stays in the merged stage PRs),
+   `squash-rule` (the settings allow a merge commit but the default branch's
+   rule restricts it to squash, so a normal merge needs the rule's bypass), or
    `unchecked`. An absent entry, or an absent flags line, reads as `unchecked`,
    which is the normal merge with a note that the repository's allowed methods
    were not checked. **Say the method in the PR body, in its own line near the
    top**, using the sentence `scripts/final_merge.py line --method <value>`
    (in the `staged-rollout` skill) prints for the recorded value — never worded
-   by hand. The merge is performed by a person using whatever the repo's
+   by hand. Under `squash-rule`, follow that sentence with the exact command
+   `gh pr merge <PR> --merge --delete-branch --admin`, with the real PR number,
+   worded as what a person holding the rule's bypass can try; GitHub refuses it
+   for anyone else. The session never runs it, and the body does not say the
+   flag exercises a bypass unless it was run against a real repository. The merge is performed by a person using whatever the repo's
    default merge button offers, and under `merge` a default of "Squash and
    merge" silently discards the per-stage history while still producing a
    merged PR that looks correct. The body is the last place that can warn them.

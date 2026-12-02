@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **The final plan PR says when a normal merge needs a branch-rule bypass.**
+  `scripts/final_merge.py decide` prints the new `squash-rule` word when the
+  repository settings allow a merge commit but a branch rule restricts the
+  default branch to squash, and `line --method squash-rule` words that case
+  instead of saying the repository does not allow a merge commit. `/plan-close`
+  follows the line with `gh pr merge <PR> --merge --delete-branch --admin` as a
+  command a person holding the bypass can try; the session never runs it.
+  `squash` now means the settings themselves allow no merge commit; the other
+  outcomes keep their words.
+
 - **A follow-up issue is linked to the issue it came from.** The GitHub
   adapter's `link` op accepts a `relates` link (no direction): it resolves both
   issues' node ids, calls `addRelatesTo` (the target may be in another

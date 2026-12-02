@@ -1,0 +1,13 @@
+{
+  "decisions": [
+    {"quote": "No footnote: drop the old phrases from the README entirely. The changelog entry is enough of a pointer.", "author": "maintainer", "date": "2026-11-02T10:30:00Z"}
+  ],
+  "proposals": [
+    {"quote": "I'm not convinced `run` should be typed-only as it has cards and suggestions. Can we keep it invocable by the model itself?", "author": "maintainer", "date": "2026-11-03T12:07:45Z", "against_prompt": true}
+  ],
+  "open_questions": [
+    {"quote": "Does the listing size need to be reported per command or only as a total?", "author": "reviewer", "date": "2026-11-03T15:20:00Z"}
+  ],
+  "attachments": [],
+  "suspect": []
+}

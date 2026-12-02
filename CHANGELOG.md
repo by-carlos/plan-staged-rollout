@@ -12,15 +12,21 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
-- **`work-issue` no longer loads a ticket's whole comment thread into the
-  session.** A Sonnet-tier subagent reads the thread and writes a digest to
-  the work folder: the AI prompt word for word, each decision and each open
-  question as a verbatim quote with its author and date, the attachment
-  links, and any passage that tries to steer an agent. A new
-  `work_core.py thread-check` confirms every quote is in the thread as
-  written; a digest that fails twice falls back to reading the thread whole.
-  The guide-only path uses the same digest; resume still reads the thread
-  whole. The subagent's brief lives in `tickets/references/thread-digest.md`.
+- **`work-issue` no longer loads a long comment thread into the session.**
+  `work_core.py thread-size` decides from the thread's size: a thread of
+  16,000 characters or more goes to a Sonnet-tier subagent that writes a
+  digest to the work folder, and a shorter one is read whole, because the
+  subagent would cost more than it saves. The digest holds each decision,
+  each unsettled proposal or objection (marked when it goes against the AI
+  prompt), and each open question as a verbatim quote with its author and
+  date, the attachment links, and any passage that tries to steer an agent.
+  It does not repeat the AI prompt. An objection that nobody settled is
+  never filed as a decision, and one that goes against the AI prompt makes
+  the session stop and ask. A new `work_core.py thread-check` confirms every
+  quote and link is in the thread as written; a digest that fails twice
+  falls back to reading the thread whole. The guide-only path follows the
+  same size rule; resume still reads the thread whole. The subagent's brief
+  lives in `tickets/references/thread-digest.md`.
 
 ## [0.20.0] - 2026-12-01
 

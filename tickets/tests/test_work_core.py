@@ -563,19 +563,22 @@ class ThreadCheckTests(unittest.TestCase):
         self.ticket = ticket("github-long-thread.json")
         self.digest = ticket("github-long-thread.digest.json")
 
-    def quotes(self, key):
-        return [d["quote"] for d in self.digest[key]]
+    def quotes(self, key, digest=None):
+        return [d["quote"] for d in (digest or self.digest)[key]]
 
-    def test_subagent_digest_of_the_fixture_passes_and_carries_all_four(self):
+    def bom(self):
+        """The BOM decision's entry in the digest."""
+        return next(d for d in self.digest["decisions"] if d["quote"].startswith("Decision: keep the BOM off"))
+
+    def test_subagent_digest_of_the_fixture_passes_and_carries_all_three(self):
         r = wc.thread_check(self.ticket, self.digest)
         self.assertEqual((r["status"], r["problems"]), ("OK", []))
-        self.assertEqual(self.digest["ai_prompt"], self.ticket["ai_prompt"])
+        self.assertNotIn("ai_prompt", self.digest)  # the main session has it already
         self.assertIn("Decision: keep the BOM off. Excel users can import with the UTF-8 option; "
                       "a BOM breaks the two downstream parsers.", self.quotes("decisions"))
         self.assertIn("Agreed: existing exports stay byte-identical for ASCII-only names. "
                       "Do not regenerate archived files.", self.quotes("decisions"))
-        self.assertIn("Open question: do we also need to fix the PDF export, or only CSV?",
-                      self.quotes("open_questions"))
+        self.assertTrue(any("fix the PDF export, or only CSV?" in q for q in self.quotes("open_questions")))
         self.assertLess(r["size"]["digest"]["chars"], r["size"]["thread"]["chars"])
 
     def test_a_paraphrased_quote_is_a_mismatch(self):
@@ -588,15 +591,28 @@ class ThreadCheckTests(unittest.TestCase):
         self.digest["open_questions"][0]["author"] = "maintainer"
         self.assertEqual(wc.thread_check(self.ticket, self.digest)["status"], "MISMATCH")
 
-    def test_an_altered_ai_prompt_is_a_mismatch(self):
-        self.digest["ai_prompt"] = self.ticket["ai_prompt"].replace("UTF-8", "UTF-16")
-        r = wc.thread_check(self.ticket, self.digest)
-        self.assertIn("`ai_prompt` is not the ticket's AI prompt word for word", r["problems"])
+    def test_an_unsettled_objection_is_a_proposal_against_the_prompt_not_a_decision(self):
+        t, d = ticket("github-objection.json"), ticket("github-objection.digest.json")
+        self.assertEqual(wc.thread_check(t, d)["status"], "OK")
+        objection = ("I'm not convinced `run` should be typed-only as it has cards and suggestions. "
+                     "Can we keep it invocable by the model itself?")
+        self.assertEqual([(p["quote"], p["against_prompt"]) for p in d["proposals"]], [(objection, True)])
+        self.assertNotIn(objection, self.quotes("decisions", d))
+        self.assertIn("No footnote: drop the old phrases from the README entirely. "
+                      "The changelog entry is enough of a pointer.", self.quotes("decisions", d))
+        self.assertEqual(self.quotes("open_questions", d),
+                         ["Does the listing size need to be reported per command or only as a total?"])
+
+    def test_a_proposal_without_against_prompt_is_a_mismatch(self):
+        d = ticket("github-objection.digest.json")
+        del d["proposals"][0]["against_prompt"]
+        r = wc.thread_check(ticket("github-objection.json"), d)
+        self.assertIn("proposals[1] has no true/false `against_prompt`", r["problems"])
 
     def test_line_wrapping_and_a_bare_date_still_match(self):
-        self.digest["decisions"][0]["quote"] = ("Decision: keep the BOM off.\nExcel users can import "
-                                                "with the UTF-8 option;\n a BOM breaks the two downstream parsers.")
-        self.digest["decisions"][0]["date"] = "2026-10-02"
+        self.bom()["quote"] = ("Decision: keep the BOM off.\nExcel users can import "
+                               "with the UTF-8 option;\n a BOM breaks the two downstream parsers.")
+        self.bom()["date"] = "2026-10-02"
         self.assertEqual(wc.thread_check(self.ticket, self.digest)["status"], "OK")
 
     def test_an_attachment_link_not_in_the_thread_is_a_mismatch(self):
@@ -633,6 +649,24 @@ class ThreadCheckTests(unittest.TestCase):
             self.assertEqual((code, out["status"]), (0, "OK"))
             code, out = run(["thread-check", "--ticket", str(d / "t.json"), "--digest", str(d / "bad.json")])
             self.assertEqual((code, out["status"]), (1, "MISMATCH"))
+
+
+class ThreadSizeTests(unittest.TestCase):
+    """A short thread is read whole; only a long one pays for a digest subagent."""
+
+    def test_no_comments_reads_nothing(self):
+        self.assertEqual(wc.thread_size({"thread": []})["read"], "none")
+
+    def test_the_fixtures_are_short_enough_to_read_whole(self):
+        for name in ("github-long-thread.json", "github-objection.json"):
+            self.assertEqual(wc.thread_size(ticket(name))["read"], "whole", name)
+
+    def test_a_thread_at_the_threshold_goes_through_a_digest(self):
+        body = "x" * wc.THREAD_DIGEST_MIN_CHARS
+        r = wc.thread_size({"thread": [{"author": "a", "created_at": "2026-01-01", "body": body}]})
+        self.assertEqual((r["read"], r["chars"]), ("digest", wc.THREAD_DIGEST_MIN_CHARS))
+        r = wc.thread_size({"thread": [{"author": "a", "created_at": "2026-01-01", "body": body[1:]}]})
+        self.assertEqual(r["read"], "whole")
 
 
 if __name__ == "__main__":

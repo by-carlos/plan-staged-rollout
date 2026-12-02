@@ -20,9 +20,11 @@ that must not drift between runs:
                  and effort -> match | mismatch | ask, with the one-line stop
   unblocked      after a merge: the tickets it blocked whose blockers are all
                  done now, each with its tier and the command to work it
-  thread-check   a subagent's thread digest against the ticket's thread: the
-                 AI prompt and every quote verbatim, with the right author
-                 and date; and the size of the thread versus the digest
+  thread-size    whether the thread is read whole, through a digest, or not
+                 at all (no comments), from its size
+  thread-check   a subagent's thread digest against the ticket's thread:
+                 every quote verbatim, with the right author and date; and
+                 the size of the thread versus the digest
 
 It never calls a tracker or git itself, and it never runs the merge: the
 model runs the printed command as its own visible tool call, so a permission
@@ -675,8 +677,21 @@ def stage_status(stage_file: str, when: str, plan: str, origin: str, *,
 # thread-check: a subagent's thread digest against the thread itself
 # --------------------------------------------------------------------------
 
-DIGEST_LISTS = ("decisions", "open_questions", "attachments", "suspect")
-QUOTED_LISTS = ("decisions", "open_questions", "suspect")
+DIGEST_LISTS = ("decisions", "proposals", "open_questions", "attachments", "suspect")
+QUOTED_LISTS = ("decisions", "proposals", "open_questions", "suspect")
+TRUSTED_ONLY = ("decisions", "proposals", "open_questions")  # never quoted from an evidence block
+# Below this many characters of comments the thread is read whole: a digest
+# subagent costs a fixed overhead that a short thread never pays back.
+# Assumed, not measured: about 4,000 tokens at chars / 4.
+THREAD_DIGEST_MIN_CHARS = 16_000
+
+
+def thread_size(ticket: dict) -> dict:
+    """How big the thread is, and whether to read it whole or through a digest."""
+    thread = ticket.get("thread") or []
+    chars = sum(len(str(c.get("body") or "")) for c in thread)
+    return {"comments": len(thread), **_size(chars), "threshold_chars": THREAD_DIGEST_MIN_CHARS,
+            "read": "none" if not thread else ("digest" if chars >= THREAD_DIGEST_MIN_CHARS else "whole")}
 
 
 def _flat(text: str) -> str:
@@ -691,28 +706,28 @@ def _size(chars: int) -> dict:
 def thread_check(ticket: dict, digest: dict) -> dict:
     """Is every quote in `digest` really in `ticket`'s thread, as `ticket.json` holds it?
 
-    status `OK`        the AI prompt matches and every quote is found, verbatim
-                       (up to line wrapping), in a comment by that author at
-                       that time; decisions and open questions only outside
+    status `OK`        every quote is found, verbatim (up to line wrapping),
+                       in a comment by that author at that time; decisions,
+                       proposals and open questions only outside
                        untrusted-evidence blocks; every attachment link in
-                       its comment, so no invented link is ever fetched.
+                       its comment, so no invented link is ever fetched; and
+                       every proposal says whether it is `against_prompt`.
     status `MISMATCH`  `problems` names each failure; the digest is not used.
     `size` compares what the main session would read for the thread whole
     (the `thread` list as JSON) with the digest (as JSON); tokens are chars / 4.
+    The digest never repeats the AI prompt: the main session has it already.
     """
     if not isinstance(digest, dict):
         raise Invalid("the digest must be a JSON object")
     problems: list[str] = []
-    for key in ("ai_prompt", *DIGEST_LISTS):
+    for key in DIGEST_LISTS:
         if key not in digest:
             problems.append(f"missing key `{key}`")
-    for key in DIGEST_LISTS:
-        if key in digest and not isinstance(digest[key], list):
+        elif not isinstance(digest[key], list):
             problems.append(f"`{key}` is not a list")
-    want = ticket.get("ai_prompt")
-    got = digest.get("ai_prompt")
-    if "ai_prompt" in digest and _flat(want or "") != _flat(got or ""):
-        problems.append("`ai_prompt` is not the ticket's AI prompt word for word")
+    for i, item in enumerate(digest.get("proposals") if isinstance(digest.get("proposals"), list) else [], 1):
+        if isinstance(item, dict) and not isinstance(item.get("against_prompt"), bool):
+            problems.append(f"proposals[{i}] has no true/false `against_prompt`")
     thread = ticket.get("thread") or []
     # (author, timestamp, raw body, body with its untrusted-evidence blocks removed)
     posts = [(str(c.get("author") or ""), str(c.get("created_at") or ""), _flat(c.get("body") or ""),
@@ -739,7 +754,7 @@ def thread_check(ticket: dict, digest: dict) -> dict:
                     if a == author and (ts == date or ts.startswith(date))]
             if not same:
                 problems.append(f"{where}: no comment by `{author}` at `{date}`")
-            elif key in ("decisions", "open_questions"):
+            elif key in TRUSTED_ONLY:
                 # Never from machine-written evidence: match only outside its blocks.
                 if not any(text in clean for _, clean in same):
                     inside = any(text in raw for raw, _ in same)
@@ -833,12 +848,18 @@ def main(argv: list[str] | None = None) -> int:
                    help="JSON list of fetched tickets: each one it blocks and each one's other blockers")
     p.add_argument("--template", required=True)
 
+    p = sub.add_parser("thread-size", help="read the thread whole, through a digest, or not at all")
+    p.add_argument("--ticket", required=True, help="the adapter's `fetch` output")
+
     p = sub.add_parser("thread-check", help="a thread digest's quotes against the ticket's thread")
     p.add_argument("--ticket", required=True, help="the adapter's `fetch` output the digest was made from")
     p.add_argument("--digest", required=True, help="the digest the thread-reading subagent wrote")
 
     args = ap.parse_args(argv)
     try:
+        if args.op == "thread-size":
+            emit(thread_size(load(args.ticket)))
+            return EXIT_OK
         if args.op == "thread-check":
             result = thread_check(load(args.ticket), load(args.digest))
             emit(result)

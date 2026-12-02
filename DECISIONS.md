@@ -441,6 +441,14 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   distributions ship a `gh` that has them. Source: by-carlos/workstation#99,
   2026-11-27
 
+- **A follow-up issue is linked to the issue it came from with a GitHub
+  `relates` link, made by the adapter's `link` op through GraphQL
+  (`addRelatesTo`) and read back through `relatesTo`.** — GitHub has no REST
+  endpoint for "relates to", and a link made by hand is the one that gets
+  forgotten, so the history of why the follow-up exists was lost. It follows
+  the `gh api` rule above. Revisit: if GitHub adds a REST route for it. Source:
+  #343
+
 - **The default template offers only types the tracker ships with, and a
   spike keeps the default type unless a template allows a `Spike` type: a
   `[Spike]` title tag, a stated time box and a stated result.** — neither

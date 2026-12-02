@@ -101,6 +101,7 @@ rather than re-implementing them. That includes the estimate's `ceiling` and
 
 A link's `direction` is from this ticket's side: `outward` means "this
 ticket blocks the target", `inward` means "the target blocks this ticket".
+A `relates` link has no direction: it is symmetric, and the draft may omit it.
 
 **Result** comes from every write operation:
 
@@ -329,7 +330,11 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   on older `gh` releases too: `inward` records the target as blocking this
   issue, `outward` records this issue as blocking the target. The first is
   read back before the rest. A target is a number, `#N`, `owner/name#N` or
-  an issue URL. A parent uses the sub-issues endpoint. Other kinds exit 1.
+  an issue URL. A `relates` link takes no direction: it goes through the
+  GraphQL `addRelatesTo` mutation (both issues' node ids are read first, and
+  the target may be in another repository) and is read back through the
+  issue's `relatesTo` connection; the first one is verified before the rest.
+  A parent uses the sub-issues endpoint. Other kinds exit 1.
 - **`fetch`** returns the Ticket plus `thread` (the comments). Pass
   `--with-board` to include board fields. On a `gh` too old for the type,
   parent and dependency fields, they are read through REST.

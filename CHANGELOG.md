@@ -10,6 +10,16 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A follow-up issue is linked to the issue it came from.** The GitHub
+  adapter's `link` op accepts a `relates` link (no direction): it resolves both
+  issues' node ids, calls `addRelatesTo` (the target may be in another
+  repository) and reads the first one back through `relatesTo`. `work-issue`'s
+  "Create a follow-up" hands `create-issue` the worked ticket as a `relates`
+  link, and the default Jira template declares a `Relates` link type.
+  `blocks` and parent links are unchanged.
+
 ### Changed
 
 - **`work-issue` no longer loads a long comment thread into the session.**

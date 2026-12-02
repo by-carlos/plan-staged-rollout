@@ -68,6 +68,11 @@ one a step names when that step needs more than this file says.
   search finds it. For a
   split, also write the other tickets' titles, one per line, to
   `siblings.txt`, so the review can tell moved content from dropped.
+- **Links handed in.** A caller such as `work-issue` may hand in a link, for
+  example `{"kind": "relates", "target": "<ticket>"}` for the ticket a
+  follow-up came from. It goes into the draft's `links` and appears in the
+  preview. A `relates` link takes no direction. A split or rewrite of a
+  source ticket adds a `relates` link from each new ticket to the source.
 - **Context pack (GitHub).** When a run drafts or edits several tickets, or
   hands drafting to a subagent, read GitHub once, before any draft: list
   every issue the run touches (the ones being rewritten or split, their

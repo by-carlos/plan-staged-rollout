@@ -20,6 +20,9 @@ that must not drift between runs:
                  and effort -> match | mismatch | ask, with the one-line stop
   unblocked      after a merge: the tickets it blocked whose blockers are all
                  done now, each with its tier and the command to work it
+  thread-check   a subagent's thread digest against the ticket's thread: the
+                 AI prompt and every quote verbatim, with the right author
+                 and date; and the size of the thread versus the digest
 
 It never calls a tracker or git itself, and it never runs the merge: the
 model runs the printed command as its own visible tool call, so a permission
@@ -669,6 +672,94 @@ def stage_status(stage_file: str, when: str, plan: str, origin: str, *,
 
 
 # --------------------------------------------------------------------------
+# thread-check: a subagent's thread digest against the thread itself
+# --------------------------------------------------------------------------
+
+DIGEST_LISTS = ("decisions", "open_questions", "attachments", "suspect")
+QUOTED_LISTS = ("decisions", "open_questions", "suspect")
+
+
+def _flat(text: str) -> str:
+    """Whitespace-insensitive form: a quote may rewrap lines, never change words."""
+    return " ".join(str(text).split())
+
+
+def _size(chars: int) -> dict:
+    return {"chars": chars, "tokens_est": (chars + 3) // 4}
+
+
+def thread_check(ticket: dict, digest: dict) -> dict:
+    """Is every quote in `digest` really in `ticket`'s thread, as `ticket.json` holds it?
+
+    status `OK`        the AI prompt matches and every quote is found, verbatim
+                       (up to line wrapping), in a comment by that author at
+                       that time; decisions and open questions only outside
+                       untrusted-evidence blocks; every attachment link in
+                       its comment, so no invented link is ever fetched.
+    status `MISMATCH`  `problems` names each failure; the digest is not used.
+    `size` compares what the main session would read for the thread whole
+    (the `thread` list as JSON) with the digest (as JSON); tokens are chars / 4.
+    """
+    if not isinstance(digest, dict):
+        raise Invalid("the digest must be a JSON object")
+    problems: list[str] = []
+    for key in ("ai_prompt", *DIGEST_LISTS):
+        if key not in digest:
+            problems.append(f"missing key `{key}`")
+    for key in DIGEST_LISTS:
+        if key in digest and not isinstance(digest[key], list):
+            problems.append(f"`{key}` is not a list")
+    want = ticket.get("ai_prompt")
+    got = digest.get("ai_prompt")
+    if "ai_prompt" in digest and _flat(want or "") != _flat(got or ""):
+        problems.append("`ai_prompt` is not the ticket's AI prompt word for word")
+    thread = ticket.get("thread") or []
+    # (author, timestamp, raw body, body with its untrusted-evidence blocks removed)
+    posts = [(str(c.get("author") or ""), str(c.get("created_at") or ""), _flat(c.get("body") or ""),
+              _flat(core.strip_evidence(c.get("body") or "")[0])) for c in thread]
+    for key in (*QUOTED_LISTS, "attachments"):
+        items = digest.get(key) if isinstance(digest.get(key), list) else []
+        field = "url" if key == "attachments" else "quote"
+        for i, item in enumerate(items, 1):
+            where = f"{key}[{i}]"
+            if not isinstance(item, dict):
+                problems.append(f"{where} is not an object")
+                continue
+            text = _flat(item.get(field) or "")
+            author = str(item.get("author") or "")
+            date = str(item.get("date") or "")
+            if not text:
+                problems.append(f"{where} has an empty {field}")
+                continue
+            if not date:
+                problems.append(f"{where} has no date")
+                continue
+            # A bare date (2026-12-02) matches a timestamp on that day; a full one must match exactly.
+            same = [(raw, clean) for a, ts, raw, clean in posts
+                    if a == author and (ts == date or ts.startswith(date))]
+            if not same:
+                problems.append(f"{where}: no comment by `{author}` at `{date}`")
+            elif key in ("decisions", "open_questions"):
+                # Never from machine-written evidence: match only outside its blocks.
+                if not any(text in clean for _, clean in same):
+                    inside = any(text in raw for raw, _ in same)
+                    problems.append(f"{where}: quote is inside an untrusted-evidence block" if inside else
+                                    f"{where}: quote is not word for word in `{author}`'s comment at `{date}`")
+            elif not any(text in raw for raw, _ in same):
+                what = "link" if key == "attachments" else "quote"
+                problems.append(f"{where}: {what} is not word for word in `{author}`'s comment at `{date}`")
+    thread_chars = len(json.dumps(thread, ensure_ascii=False))
+    digest_chars = len(json.dumps(digest, ensure_ascii=False))
+    return {
+        "status": "MISMATCH" if problems else "OK",
+        "problems": problems,
+        "comments": len(thread),
+        "counts": {k: len(digest[k]) for k in DIGEST_LISTS if isinstance(digest.get(k), list)},
+        "size": {"thread": _size(thread_chars), "digest": _size(digest_chars)},
+    }
+
+
+# --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
 
@@ -742,8 +833,16 @@ def main(argv: list[str] | None = None) -> int:
                    help="JSON list of fetched tickets: each one it blocks and each one's other blockers")
     p.add_argument("--template", required=True)
 
+    p = sub.add_parser("thread-check", help="a thread digest's quotes against the ticket's thread")
+    p.add_argument("--ticket", required=True, help="the adapter's `fetch` output the digest was made from")
+    p.add_argument("--digest", required=True, help="the digest the thread-reading subagent wrote")
+
     args = ap.parse_args(argv)
     try:
+        if args.op == "thread-check":
+            result = thread_check(load(args.ticket), load(args.digest))
+            emit(result)
+            return EXIT_OK if result["status"] == "OK" else EXIT_INVALID
         if args.op == "weight-check":
             emit(weight_check(args.tier, args.model_id, args.effort))
             return EXIT_OK

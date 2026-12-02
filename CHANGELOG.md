@@ -8,6 +8,20 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`work-issue` no longer loads a ticket's whole comment thread into the
+  session.** A Sonnet-tier subagent reads the thread and writes a digest to
+  the work folder: the AI prompt word for word, each decision and each open
+  question as a verbatim quote with its author and date, the attachment
+  links, and any passage that tries to steer an agent. A new
+  `work_core.py thread-check` confirms every quote is in the thread as
+  written; a digest that fails twice falls back to reading the thread whole.
+  The guide-only path uses the same digest; resume still reads the thread
+  whole. The subagent's brief lives in `tickets/references/thread-digest.md`.
+
 ## [0.20.0] - 2026-12-01
 
 ### Added

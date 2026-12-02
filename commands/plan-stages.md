@@ -349,7 +349,7 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    bootstrap question buys nothing.
 
    **The `final-merge` flag — looked up, not asked.** The same line carries
-   `final-merge: merge` \| `squash` \| `unchecked`, the method the final PR
+   `final-merge: merge` \| `squash` \| `squash-rule` \| `unchecked`, the method the final PR
    into the default branch will be merged with, read from what the repository
    allows so closeout never words it from a fixed rule. Look it up once, with
    `gh` and the `staged-rollout` skill's `scripts/final_merge.py` (temp files
@@ -364,7 +364,10 @@ ask with the brief (step 8) — plus the commit OK (step 9).
       the word to record: `merge` when a merge commit is allowed (each stage
       keeps its own commit on the default branch), `squash` when it is not
       (the stage history then stays in the merged stage PRs, and the Git
-      strategy entry says so), `unchecked` when either call failed or the
+      strategy entry says so), `squash-rule` when the settings allow a merge
+      commit but a branch rule restricts the default branch to squash (the
+      Git strategy entry says a normal merge needs the rule's bypass),
+      `unchecked` when either call failed or the
       answer could not be read (today's wording stands, and the Git strategy
       entry says the method was not checked), or `ask`.
    4. On **`ask`** — only rebase merges, or none, are allowed — **stop and

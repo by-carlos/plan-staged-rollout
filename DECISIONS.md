@@ -145,8 +145,14 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 - **The final plan PR's merge method is looked up once at bootstrap and
   recorded as the `final-merge` plan flag; closeout words the PR body from
   the record and never from a fixed rule.** — `merge` when the default
-  branch allows a merge commit, else `squash` (the stage history then stays
-  in the merged stage PRs), `unchecked` (today's wording, said to be
+  branch allows a merge commit, else `squash` (the settings themselves allow
+  none; the stage history then stays in the merged stage PRs),
+  `squash-rule` (the settings allow a merge commit but a branch rule
+  restricts the default branch to squash: the PR body says a normal merge
+  needs the rule's bypass and shows `gh pr merge <PR> --merge
+  --delete-branch --admin` as a command a person holding the bypass can try,
+  never run by the session, and no extra API call or read of bypass actors
+  is made), `unchecked` (today's wording, said to be
   unchecked) when a lookup failed or the flag is absent, and a stop-and-ask
   when only rebase is allowed. Stage PRs stay squash and `merge: auto` stays
   stage-only. Rejected: a note in the docs (every squash-only repository

@@ -9,7 +9,7 @@ that offers neither a merge commit nor a squash is a question for the person.
 Usage:
 
     python3 <path>/final_merge.py decide --repo-json <file> --rules-json <file>
-    python3 <path>/final_merge.py line --method merge|squash|unchecked
+    python3 <path>/final_merge.py line --method merge|squash|squash-rule|unchecked
 
 `--repo-json` is the output of `gh api repos/<owner>/<repo>` (the three
 `allow_*_merge` booleans). `--rules-json` is the output of
@@ -22,7 +22,10 @@ a readable `[]`.
 `decide` prints one word and exits 0:
 
     merge       a merge commit is allowed, so each stage keeps its own commit
-    squash      only squash (no merge commit): the history stays in stage PRs
+    squash-rule the settings allow a merge commit but a branch rule restricts the
+                default branch to squash: a normal merge needs the rule's bypass
+    squash      the settings themselves allow no merge commit: the stage history
+                stays in the merged stage PRs
     ask         only rebase, or nothing, is allowed: stop and ask the person
     unchecked   a file was missing or unreadable, or the settings lack the keys
 
@@ -58,6 +61,13 @@ LINES = {
         "**Merge method: squash merge.** This repository does not allow a merge "
         "commit into its default branch, so the final PR lands as one commit and "
         "the stage history stays in the merged stage PRs."
+    ),
+    "squash-rule": (
+        "**Merge method: squash merge, by the branch rule.** The default "
+        "branch's rule allows only squash, although the repository settings "
+        "allow a merge commit, so a normal merge needs the rule's bypass; "
+        "otherwise the final PR lands as one commit and the stage history stays "
+        "in the merged stage PRs."
     ),
     "unchecked": (
         "**Merge method: normal merge (merge commit), not squash.** Each stage's "
@@ -106,14 +116,16 @@ def decide(settings, rules) -> str:
     if "merge" in allowed:
         return "merge"
     if "squash" in allowed:
-        return "squash"
+        # A rule removed the merge commit the settings allow: say so, so the
+        # PR does not claim the repository forbids a merge commit.
+        return "squash-rule" if settings["allow_merge_commit"] else "squash"
     return "ask"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    d = sub.add_parser("decide", help="print merge, squash, ask or unchecked")
+    d = sub.add_parser("decide", help="print merge, squash, squash-rule, ask or unchecked")
     d.add_argument("--repo-json", required=True)
     d.add_argument("--rules-json")
     ln = sub.add_parser("line", help="print the PR body's merge line")

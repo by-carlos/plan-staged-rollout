@@ -12,7 +12,8 @@ when the stage starts and when its PR opens. `/plan-close` writes `Closes <ref>`
 optional; a stage without it runs unchanged. -->
 
 > First read `.plan/PLAN.md` (Requirements › Outcome and Out of scope, Frozen
-> decisions, Operating protocol) and `.plan/LEDGER.md`. Follow the protocol,
+> decisions, Operating protocol) and this stage's ledger slice
+> (`python3 .plan/ledger_slice.py --stage <N>`). Follow the protocol,
 > including the finish protocol: this stage ends when its Acceptance passes.
 > <List any extra docs to read for THIS stage, or delete this line.>
 

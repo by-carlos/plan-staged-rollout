@@ -434,8 +434,11 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/templates/"*.md
    <repo>/.plan/`, then `cp
    "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/decisions-format.md"
+   <repo>/.plan/`, then `cp
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/ledger_slice.py"
    <repo>/.plan/` — the final review stage reads `.plan/decisions-format.md`
-   first, and a cloud session has no plugin to fall back on. Give the subagent **only `<repo>/.plan/`** — never the
+   first, every stage reads its ledger through `.plan/ledger_slice.py`, and
+   a cloud session has no plugin to fall back on. Give the subagent **only `<repo>/.plan/`** — never the
    plugin's templates path — and tell it to edit those working copies with
    the Edit and Write tools, no shell text substitution. The plugin cache
    sits under the Claude config directory, outside the repo: a shell command

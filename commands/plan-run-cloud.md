@@ -1,5 +1,6 @@
 ---
 description: Drive every remaining stage of a staged-rollout .plan/ to completion, firing each one as a cloud session. Use when the user says "run the plan in the cloud", "drive the rest of the stages in the cloud", or "fire off the remaining stages as cloud sessions".
+disable-model-invocation: true
 argument-hint: (no arguments — drives the plan's current runnable set, and keeps going)
 ---
 
@@ -55,9 +56,8 @@ Work through these steps **in order**, after the notice above is confirmed:
    appear) and continue from there — the clone then **stays** on the plan
    branch for the rest of this run, exactly as `/stage-run` requires. Two or
    more matches is a hard stop: there is no way to guess which plan was meant.
-   If none exists anywhere, stop and tell the user to bootstrap one —
-   "bootstrap a plan for \<idea>", or the explicit command
-   `/plan-staged-rollout:plan-stages <idea>`.
+   If none exists anywhere, stop and tell the user to bootstrap one with the
+   typed command `/plan-staged-rollout:plan-stages <idea>`.
 
 2. **Refuse a protected branch.** If the checked-out branch is `main`,
    `master`, `release`, `trunk`, `develop`, or the repository's default, stop —
@@ -171,7 +171,7 @@ Work through these steps **in order**, after the notice above is confirmed:
      `auto` (`human`, `local`, `live` or an unknown value, named as written),
      each with the `/stage-run <N>` a person needs to run.
    - If every stage is now `done` or `skipped`, say so and point at closeout —
-     **"close out the plan"** or **`/plan-staged-rollout:plan-close`** — with
+     the typed command **`/plan-staged-rollout:plan-close`** — with
      the launch hint `plan-close.md` defines (*Launch hint*: recommended model
      and effort).
    - Otherwise, exactly what is left runnable, blocked, or gated, so a rerun of

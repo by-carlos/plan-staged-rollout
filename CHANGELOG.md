@@ -22,6 +22,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`plan-stages`, `plan-run-local`, `plan-run-cloud` and `plan-close` start
+  only when typed.** Each sets `disable-model-invocation: true`, so their
+  descriptions leave the skill list every session loads, and a plain request
+  such as "run the plan" or "close the plan" no longer starts them: type
+  `/plan-staged-rollout:<name>` (or the short form). `stage-run` and
+  `work-issue` stay model-invocable, because the cards and chips that start
+  them from the desktop app launch them through the model. The README command
+  table and the messages that pointed at "close out the plan" or "bootstrap a
+  plan for …" now name the typed commands. No command's behaviour, arguments
+  or name changed.
 - **`work-issue` no longer loads a long comment thread into the session.**
   `work_core.py thread-size` decides from the thread's size: a thread of
   16,000 characters or more goes to a Sonnet-tier subagent that writes a

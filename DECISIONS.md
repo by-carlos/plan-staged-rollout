@@ -419,7 +419,7 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`
+Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -467,6 +467,18 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   wrong claim in any ticket and ranked them between the low-effort and the
   earlier background-run tickets. Revisit: if a measured multi-ticket run does
   not cut cache-read tokens by about 30%. Source: #333
+- **`work-issue` reads a ticket's thread through a Sonnet-tier subagent that
+  returns only the AI prompt, decisions and open questions as verbatim quotes,
+  checked word for word by `work_core.py thread-check`; resume still reads the
+  thread whole.** — a thread loaded into the main session is re-read on every
+  later turn, and quotes (never paraphrase) plus a script check are what keep
+  a constraint from being dropped or reworded. A script extractor was
+  rejected because spotting a decision or an open question is judgement.
+  Resume keeps the whole read because the earlier session's stop comment is
+  neither a decision nor a question. Measured on the long-thread fixture: the
+  thread read fell from about 884 to about 429 estimated tokens. Revisit: if a
+  real run shows a decision missing from a digest, or the saving on real
+  threads is negligible. Source: #342
 
 ## Decisions format
 

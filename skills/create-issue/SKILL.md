@@ -108,7 +108,8 @@ Two questions, before any draft exists:
    `estimate.matrix.questions` the ask leaves open. Never invent an answer;
    what stays unknown stays unknown in the draft. Ask nothing else here: a
    detail the draft can mention as unknown (where an old script lives, who
-   holds a document) is written as unknown, not asked.
+   holds a document) is written as unknown, not asked, unless one search of
+   the target repo settles it (step 3, grounding).
 
 ## 3. Draft
 
@@ -149,16 +150,33 @@ never rendered or posted.
 - **What was read:** list in `draft_notes.read` every file, path or system
   actually read to ground the draft. A non-empty list counts as the
   investigation for Size and every `set_only_if` field.
+- **Grounding in the target repo:** before a draft writes "unknown", "not
+  checked" or the like about something a clone of the target repo can
+  answer (how many files break a rule, where a practice is described,
+  whether a setting exists), run the one cheap search that settles it: a
+  count, a file list or a grep. Budget: one search per open question, all of
+  a draft's searches in one tool call, since every extra turn re-reads the
+  whole context. Write the result once, where it belongs, and put the
+  command that produced it in the AI prompt's verification step, so whoever
+  does the work re-runs it rather than trusting a count that may have
+  changed. A documentation ticket names the repo file that already describes
+  the practice, not the repo's general instruction files (`CLAUDE.md`,
+  `README.md`). Every verification step the draft states must run as
+  written. Record each file and search in `draft_notes.read`. What no search
+  settles (an owner, a date, a decision) stays unknown, as step 2 says, and
+  with no clone readable the draft says the repo was not searched.
 - **Subagent launch (drafters and reviewers):** send every drafter of a run
   in one message, in the foreground, with `model: "sonnet"` and
   `effort: "medium"`; never `run_in_background`. A background subagent wakes
   this session on each finish, and every wake re-reads the whole
   conversation. The same applies to the reviewers in step 4.
 - **Delegated drafting:** when a subagent drafts, its brief gives the
-  absolute path of `context.md` (when the run built one) and tells it to
-  ground the draft on that file, record it in `draft_notes.read`, and read
-  further only for a fact the file lacks; it must not re-explore the repos
-  or the backlog. The brief also tells it to fill
+  absolute path of `context.md` (when the run built one) and of the target
+  repo's clone, and tells it to ground the draft on that file, record it in
+  `draft_notes.read`, and read further only for a fact the file lacks; it
+  must not re-explore the repos or the backlog. The brief repeats the
+  grounding rule above in full, since a subagent sees nothing of this
+  skill: those searches are its only repo reads. The brief also tells it to fill
   `draft_notes.read` with everything it read and to propose a value for every
   `set_only_if` field (step 5) in `fields`. Never hard-code `investigated`
   or `read` in the brief, and never tell it to leave proposed fields out:

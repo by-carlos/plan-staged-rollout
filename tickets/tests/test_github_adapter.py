@@ -580,9 +580,61 @@ class LinkCommentDetectTests(AdapterCase):
     def test_unsupported_link_kind_is_a_validation_error(self):
         path = self.payload()
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        data["links"] = [{"kind": "relates", "direction": "outward", "target": "1"}]
+        data["links"] = [{"kind": "duplicates", "direction": "outward", "target": "1"}]
         code, _ = self.run_op("link", "--payload", self.write("p.json", data), "--number", 42, "--confirm")
         self.assertEqual(code, 1)
+
+    def relates_routes(self, related):
+        """The routes a `relates` link uses: node ids from REST, then GraphQL.
+        `related` is what the read-back returns for issue 42."""
+        self.fake.on("addRelatesTo", {"data": {"addRelatesTo": {"clientMutationId": None}}})
+        self.fake.on("relatesTo(first", {"data": {"repository": {"issue": {"relatesTo": {"nodes": related}}}}})
+        self.fake.on(f"repos/{REPO}/issues/42", {"id": 1042, "number": 42, "node_id": "I_42"})
+        self.fake.on(f"repos/{REPO}/issues/41", {"id": 1041, "number": 41, "node_id": "I_41"})
+        self.fake.on("repos/example-org/other/issues/7", {"id": 9007, "number": 7, "node_id": "I_other7"})
+
+    def graphql_calls(self):
+        """(operation, variables) of every GraphQL call, in order."""
+        out = []
+        for args, _ in self.fake.seen("api graphql"):
+            variables = {a.split("=", 1)[0]: a.split("=", 1)[1]
+                         for a in args if "=" in a and not a.startswith("query=")}
+            query = next(a for a in args if a.startswith("query="))
+            out.append(("mutation" if "addRelatesTo" in query else "read", variables))
+        return out
+
+    def test_a_relates_link_is_created_and_read_back(self):
+        for target, other_repo, node in (("41", REPO, "I_41"),
+                                         ("example-org/other#7", "example-org/other", "I_other7")):
+            with self.subTest(target=target):
+                self.fake.routes.clear()
+                self.fake.calls.clear()
+                self.relates_routes([{"number": int(target.rsplit("#", 1)[-1]),
+                                      "repository": {"nameWithOwner": other_repo}}])
+                data = json.loads(Path(self.payload()).read_text(encoding="utf-8"))
+                data["links"] = [{"kind": "relates", "target": target}]
+                code, out = self.run_op("link", "--payload", self.write("p.json", data),
+                                        "--number", 42, "--confirm")
+                self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+                self.assertEqual(self.graphql_calls(), [
+                    ("mutation", {"issueId": "I_42", "relatedIssueId": node}),
+                    ("read", {"owner": REPO.split("/")[0], "name": REPO.split("/")[1]})])
+                self.assertEqual(self.fake.seen("--method POST"), [])
+
+    def test_a_draft_with_a_relates_link_builds_without_a_direction(self):
+        draft = json.loads((FIX / "draft-routed.json").read_text(encoding="utf-8"))
+        draft["links"] = [{"kind": "relates", "target": "example-org/widgets#41"}]
+        code, built = self.build(draft)
+        self.assertEqual(code, 0, built)
+        self.assertEqual(built["links"], [{"kind": "relates", "target": "example-org/widgets#41"}])
+
+    def test_a_relates_link_that_does_not_read_back_fails(self):
+        self.relates_routes([])
+        data = json.loads(Path(self.payload()).read_text(encoding="utf-8"))
+        data["links"] = [{"kind": "relates", "target": "41"}, {"kind": "relates", "target": "example-org/other#7"}]
+        code, out = self.run_op("link", "--payload", self.write("p.json", data), "--number", 42, "--confirm")
+        self.assertEqual((code, out["status"]), (2, "FAILED"))
+        self.assertEqual([op for op, _ in self.graphql_calls()], ["mutation", "read"])
 
     def test_comment_is_verified_and_the_adapter_reads_the_file(self):
         body = self.tmp / "c.md"

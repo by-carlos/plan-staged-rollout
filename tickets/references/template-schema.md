@@ -334,7 +334,9 @@ parent = "native"                    # "native" parent field, or a [fields] key
 ```
 
 Link direction is declared, never guessed. The adapter creates one link,
-reads it back, and only then creates the rest.
+reads it back, and only then creates the rest. `relates` is the exception:
+it is symmetric and takes no direction. The GitHub adapter needs no `[links]`
+entry for it (the default Jira template declares one, `Relates`).
 
 `name` is the link type's name as the tracker shows it. The Jira MCP's link
 operation takes the name, not the id, so the Jira adapter rejects a link kind

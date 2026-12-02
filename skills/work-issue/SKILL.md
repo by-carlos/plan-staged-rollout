@@ -244,7 +244,9 @@ Then run `assess` again with `--repo` and `--base` and continue from its new
      Then set `on_pr` the same way as the claim. A finding that exposes a
      gap ends on its next action: ask, header `Next step?`, with "Fix it
      now" first only when the fix is mechanical and already located, and
-     "Create a follow-up" (through `create-issue`) otherwise. Never close the
+     "Create a follow-up" (through `create-issue`, handing it the worked
+     ticket as a `relates` link: `{"kind": "relates", "target": "<this
+     ticket>"}`, so the follow-up points back to its origin) otherwise. Never close the
      ticket without a separate yes (header `Close?`). A Jira ticket is moved
      only to the template's `[work].status` names, never to a done status.
    - **Otherwise:** state a one-to-three-line plan and continue.

@@ -828,6 +828,35 @@ def add_blocked_by(blocked: tuple[str, str], blocker: tuple[str, str]) -> None:
            method="POST", payload={"issue_id": blocker_id})
 
 
+# "Relates to" has no REST endpoint; it is a GraphQL mutation and connection.
+RELATES_ADD = ("mutation($issueId: ID!, $relatedIssueId: ID!) "
+               "{ addRelatesTo(input: {issueId: $issueId, relatedIssueId: $relatedIssueId}) "
+               "{ clientMutationId } }")
+RELATES_READ = ("query($owner: String!, $name: String!) "
+                "{ repository(owner: $owner, name: $name) { issue(number: %s) "
+                "{ relatesTo(first: 100) { nodes { number repository { nameWithOwner } } } } } }")
+
+
+def issue_node_id(ref: tuple[str, str]) -> str:
+    return gh_api(f"repos/{ref[0]}/issues/{ref[1]}")["node_id"]
+
+
+def add_relates_to(this: tuple[str, str], other: tuple[str, str]) -> None:
+    gh_api("graphql", fields={"query": RELATES_ADD, "issueId": issue_node_id(this),
+                              "relatedIssueId": issue_node_id(other)})
+
+
+def related_issues(ref: tuple[str, str]) -> list[dict]:
+    """The issues in `relatesTo` of one issue."""
+    owner, name = ref[0].split("/", 1)
+    # `-f` sends strings and the number must be an Int, so it goes into the
+    # query text; issue_ref has already matched it as digits only.
+    data = gh_api("graphql", fields={"query": RELATES_READ % int(ref[1]),
+                                     "owner": owner, "name": name})
+    issue = ((data.get("data") or {}).get("repository") or {}).get("issue") or {}
+    return nodes(issue.get("relatesTo"))
+
+
 def op_link(args) -> int:
     write_guard(args)
     payload = load_payload(args.payload)
@@ -835,15 +864,33 @@ def op_link(args) -> int:
     if not links and not payload.get("parent"):
         emit(result("VERIFIED", args.number, None, [], "No links to create."))
         return EXIT_OK
-    unsupported = [lk for lk in links if lk.get("kind") != "blocks"]
+    unsupported = [lk for lk in links if lk.get("kind") not in ("blocks", "relates")]
     if unsupported:
-        raise fail(EXIT_INVALID, "GitHub supports only `blocks` links and a parent; "
+        raise fail(EXIT_INVALID, "GitHub supports only `blocks` and `relates` links and a parent; "
                                  f"got {[lk.get('kind') for lk in unsupported]}.")
     fields: list[dict] = []
     kinds = {"inward": "blocked_by", "outward": "blocking"}
     this = (repo, str(args.number))
+    read_back: set[str] = set()
     try:
         for index, link in enumerate(links):
+            if link["kind"] == "relates":
+                other = issue_ref(link["target"], repo)
+                add_relates_to(this, other)
+                if "relates" not in read_back:
+                    read_back.add("relates")
+                    ok = any(str(x.get("number")) == other[1] and
+                             str((x.get("repository") or {}).get("nameWithOwner", "")).lower() == other[0].lower()
+                             for x in related_issues(this))
+                    fields.append(field_result("link.relates", other[1], other[1] if ok else None))
+                    if not ok:
+                        return finish(result("FAILED", args.number, None, fields,
+                                             "The first relates link did not read back; "
+                                             "no further links were created."))
+                else:
+                    fields.append(field_result("link.relates", str(link["target"]),
+                                               str(link["target"])))
+                continue
             if link.get("direction") not in kinds:
                 raise fail(EXIT_INVALID, f"links[{index}]: direction must be inward or outward")
             other = issue_ref(link["target"], repo)
@@ -851,7 +898,8 @@ def op_link(args) -> int:
                 add_blocked_by(this, other)
             else:
                 add_blocked_by(other, this)
-            if index == 0:
+            if "blocks" not in read_back:
+                read_back.add("blocks")
                 # One link first, read back, then the rest: direction is verified, not assumed.
                 seen = dependencies(repo, args.number, kinds[link["direction"]])
                 tail = other[1]

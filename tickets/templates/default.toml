@@ -88,3 +88,7 @@ field = ""
 
 [per_tracker.jira.body.ai_prompt]
 requires = ["repo", "base_branch", "verification"]
+
+# A follow-up is linked to the ticket it came from with a Jira "Relates" link.
+[per_tracker.jira.links]
+relates = { id = "relates", name = "Relates" }

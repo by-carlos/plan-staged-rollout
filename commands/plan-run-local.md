@@ -1,5 +1,6 @@
 ---
 description: Drive every remaining stage of a staged-rollout .plan/ to completion, running each one as a fresh session on this machine. Use when the user says "run the plan", "run the plan locally", "drive the rest of the stages", or "fire off the remaining stages".
+disable-model-invocation: true
 argument-hint: (no arguments — drives the plan's runnable stages until a person is needed)
 ---
 
@@ -228,7 +229,7 @@ only. Work through these steps **in order**:
    every stage left and why (gated, blocked, waiting, or not reached), and
    the exact command for each: `/stage-run <N>` for one stage, a fresh
    `/plan-run-local` to carry on. When every stage is `done` or `skipped`,
-   say so and point at closeout — **"close out the plan"** or
+   say so and point at closeout — the typed command
    **`/plan-staged-rollout:plan-close`** — with the launch hint `plan-close.md`
    defines (*Launch hint*: recommended model and effort); this command does
    not run closeout itself. It never opens or merges the plan→main pull

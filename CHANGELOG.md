@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **The final plan PR says when a normal merge needs a branch-rule bypass.**
+  `scripts/final_merge.py decide` prints the new `squash-rule` word when the
+  repository settings allow a merge commit but a branch rule restricts the
+  default branch to squash, and `line --method squash-rule` words that case
+  instead of saying the repository does not allow a merge commit. `/plan-close`
+  follows the line with `gh pr merge <PR> --merge --delete-branch --admin` as a
+  command a person holding the bypass can try; the session never runs it.
+  `squash` now means the settings themselves allow no merge commit; the other
+  outcomes keep their words.
+
 - **A follow-up issue is linked to the issue it came from.** The GitHub
   adapter's `link` op accepts a `relates` link (no direction): it resolves both
   issues' node ids, calls `addRelatesTo` (the target may be in another
@@ -36,7 +46,24 @@ elsewhere. See 0.4.0 for the split.
   reads the whole ledger, `PLAN.md` is still read whole, and ledger writes
   are unchanged. A plan scaffolded earlier, with no `.plan/ledger_slice.py`,
   falls back to the plugin's copy, or to the old reads.
-
+- **`plan-stages`, `plan-run-local`, `plan-run-cloud` and `plan-close` start
+  only when typed.** Each sets `disable-model-invocation: true`, so their
+  descriptions leave the skill list every session loads, and a plain request
+  such as "run the plan" or "close the plan" no longer starts them: type
+  `/plan-staged-rollout:<name>` (or the short form). `stage-run` and
+  `work-issue` stay model-invocable, because the cards and chips that start
+  them from the desktop app launch them through the model. The README command
+  table and the messages that pointed at "close out the plan" or "bootstrap a
+  plan for …" now name the typed commands. No command's behaviour, arguments
+  or name changed.
+- **`create-issue` drafts settle repo facts with one search instead of
+  writing them as unknown.** Before a draft calls a fact the target repo can
+  answer "unknown" or "not checked", the drafter runs the one cheap search
+  that settles it (at most one per open question), writes the result once,
+  and puts the command in the AI prompt's verification step. A
+  documentation ticket names the file that describes the practice. The rule
+  applies to drafts written in the main session and to delegated ones; the
+  gap reviewer still sees only the draft.
 - **`work-issue` no longer loads a long comment thread into the session.**
   `work_core.py thread-size` decides from the thread's size: a thread of
   16,000 characters or more goes to a Sonnet-tier subagent that writes a

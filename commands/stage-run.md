@@ -54,8 +54,8 @@ Work through these steps **in order**:
    plan branch for the life of the plan, because stage work happens in
    per-stage worktrees, never in the clone (`PLAN.md`, protocol step 4).
    Only when no plan branch exists
-   anywhere, stop and tell the user to bootstrap one — "bootstrap a plan for
-   \<idea>", or the explicit command `/plan-staged-rollout:plan-stages <idea>`.
+   anywhere, stop and tell the user to bootstrap one with the typed command
+   `/plan-staged-rollout:plan-stages <idea>`.
    **Unattended**, the checkout is the declared default when exactly one
    `plan-*` branch matches, so take it without asking; two or more is a hard
    stop, because there is no way to guess which plan was meant.
@@ -413,7 +413,7 @@ Work through these steps **in order**:
      never a replacement, because nothing outside the desktop app sees it.
 
    - If no stages remain runnable (all `done`/`skipped`), point the user at
-     closeout — **"close out the plan"** or **`/plan-staged-rollout:plan-close`**
+     closeout — the typed command **`/plan-staged-rollout:plan-close`**
      — instead, with the launch hint `plan-close.md` defines (*Launch hint*:
      recommended model and effort). Under `--unattended`, name it as
      **`/plan-staged-rollout:plan-close --unattended`**: closeout runs

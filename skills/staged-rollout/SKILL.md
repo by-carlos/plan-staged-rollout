@@ -560,7 +560,7 @@ main
       ├── plan-<slug>-s0 → PR → plan-<slug>   (squash merge)
       ├── plan-<slug>-s1 → PR → plan-<slug>   (squash merge)
       └── ...
-plan-<slug> → final PR → main         ← at closeout (normal merge; squash if the repo allows no merge commit)
+plan-<slug> → final PR → main         ← at closeout (normal merge; squash if the repo settings or a branch rule allow no merge commit)
 ```
 
 **`.plan/` must be tracked, and the plan branch must have an upstream.** Both
@@ -602,8 +602,11 @@ Seven frozen semantics:
    commit and the as-built history survives — **when the repository allows a
    merge commit**. Bootstrap reads that from the repository's settings and
    branch rules (`scripts/final_merge.py`) and records it as the plan flag
-   `final-merge: merge` \| `squash` \| `unchecked`: `squash` where no merge
-   commit is allowed (the stage history then stays in the merged stage PRs),
+   `final-merge: merge` \| `squash` \| `squash-rule` \| `unchecked`: `squash` where the
+   settings allow no merge commit (the stage history then stays in the merged
+   stage PRs), `squash-rule` where the settings allow one but a branch rule
+   restricts the default branch to squash (a normal merge needs the rule's
+   bypass),
    `unchecked` where the lookup failed (today's wording, with a note that the
    method was not checked). A repository allowing only rebase merges, or none,
    is a stop: bootstrap asks the person rather than guessing. Closeout words

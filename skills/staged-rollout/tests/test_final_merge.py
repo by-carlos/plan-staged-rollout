@@ -49,13 +49,20 @@ class Decide(unittest.TestCase):
     def test_squash_only_settings_give_squash(self):
         self.assertEqual(fm.decide(settings(merge=False, rebase=False), []), "squash")
 
-    def test_ruleset_narrows_the_settings(self):
+    def test_squash_only_rule_over_settings_allowing_merge_is_squash_rule(self):
         rules = [pr_rule("squash")]
-        self.assertEqual(fm.decide(settings(), rules), "squash")
+        self.assertEqual(fm.decide(settings(), rules), "squash-rule")
+
+    def test_settings_allowing_only_squash_with_no_rules_stay_squash(self):
+        self.assertEqual(fm.decide(settings(merge=False, rebase=False), []), "squash")
+
+    def test_rule_does_not_hide_a_settings_ban_on_merge_commits(self):
+        rules = [pr_rule("squash")]
+        self.assertEqual(fm.decide(settings(merge=False), rules), "squash")
 
     def test_every_pull_request_rule_must_allow_the_method(self):
         rules = [pr_rule("merge", "squash"), pr_rule("squash")]
-        self.assertEqual(fm.decide(settings(), rules), "squash")
+        self.assertEqual(fm.decide(settings(), rules), "squash-rule")
 
     def test_ruleset_cannot_widen_the_settings(self):
         rules = [pr_rule("merge", "squash", "rebase")]
@@ -121,6 +128,22 @@ class Cli(unittest.TestCase):
         _, line, _ = run(["line", "--method", "unchecked"])
         self.assertIn("normal merge (merge commit), not squash", line)
         self.assertIn("were not checked", line)
+
+    def test_squash_rule_line_names_the_rule_and_the_bypass(self):
+        code, line, _ = run(["line", "--method", "squash-rule"])
+        self.assertEqual(code, 0)
+        self.assertIn("rule allows only squash", line)
+        self.assertIn("settings allow a merge commit", line)
+        self.assertIn("needs the rule's bypass", line)
+        self.assertNotIn("does not allow a merge commit", line)
+
+    def test_squash_rule_repository_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self.write(tmp, "repo.json", settings())
+            rules = self.write(tmp, "rules.json", [pr_rule("squash")])
+            code, word, _ = run(["decide", "--repo-json", repo, "--rules-json", rules])
+            self.assertEqual((code, word), (0, "squash-rule"))
+            self.assertEqual(run(["line", "--method", word])[0], 0)
 
     def test_unknown_method_is_refused(self):
         code, out, err = run(["line", "--method", "ask"])

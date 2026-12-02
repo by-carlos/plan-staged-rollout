@@ -60,7 +60,10 @@ same commit; feedback on the brief is applied here, never to the brief.
   (non-squash) merge** so each stage keeps its own commit on `main` —
   <or, when bootstrap found no merge commit allowed on the default branch,
   replace this clause with: a **squash merge**, so the stage history stays in
-  the merged stage PRs; or, when the lookup failed: a normal merge, **not
+  the merged stage PRs; or, when a branch rule restricts the default branch to
+  squash although the settings allow a merge commit: a **squash merge by the
+  branch rule**, where a normal merge needs the rule's bypass; or, when the
+  lookup failed: a normal merge, **not
   checked** against the repository's allowed methods>. The recorded method is
   the `final-merge` entry on the plan flags line; closeout words the final PR
   from it. Commits on a stage branch are compulsory
@@ -119,7 +122,7 @@ outcomes are defined in the `staged-rollout` skill's
 | ... | ... | ... | ... | ... | ... | ... | ... | ... |
 | SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h |
 
-Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: <merge | squash | unchecked>`
+Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
 
 Plan estimate: summed <lo>–<hi>h · elapsed <lo>–<hi>h
 
@@ -178,9 +181,10 @@ is the skill's `references/estimates.md`);
 branch once checks are green, or offer it for your OK?); `plan-dir` =
 `delete` \| `keep` (at closeout, is `.plan/` removed as the last commit on the
 plan branch, or left in place because the plan doubles as documentation?);
-`final-merge` = `merge` \| `squash` \| `unchecked` (how the final plan→main PR
+`final-merge` = `merge` \| `squash` \| `squash-rule` \| `unchecked` (how the final plan→main PR
 is merged: a normal merge so each stage keeps its commit, a squash where the
-repository allows no merge commit, or a normal merge whose allowed methods
+settings allow no merge commit, a squash by a branch rule where the settings
+allow one (a normal merge needs the rule's bypass), or a normal merge whose allowed methods
 bootstrap could not check; absent reads as `unchecked`).
 Defaults stay cheap where cheap is safe, and preserve the fully-manual flow — `direct`,
 `inline`, a model sized to finish the stage, `gate: auto`, `merge: manual`,

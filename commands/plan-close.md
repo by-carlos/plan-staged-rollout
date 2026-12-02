@@ -1,5 +1,6 @@
 ---
 description: Close out a finished staged-rollout `.plan/` and propose the final PR to main. Use when the user says "close the plan" or "the plan is done".
+disable-model-invocation: true
 argument-hint: [--unattended]
 ---
 
@@ -49,9 +50,8 @@ Work through these steps **in order**:
    clone**, on the plan branch — never inside a stage worktree.
    Only when no plan branch exists
    anywhere, stop and tell the user there is nothing to close (or that they
-   may want to bootstrap one — "bootstrap a plan for \<idea>", or the
-   explicit command `/plan-staged-rollout:plan-stages <idea>` — if they meant
-   to start one).
+   may want to bootstrap one with the typed command
+   `/plan-staged-rollout:plan-stages <idea>` if they meant to start one).
 
    **Unattended:** the checkout is the declared default when there is exactly
    one candidate — a single `plan-*` branch, local or remote — so check it out
@@ -233,14 +233,20 @@ Work through these steps **in order**:
    in the **`final-merge`** entry on `PLAN.md`'s plan flags line: `merge` (a
    **normal, non-squash merge**, so each stage's squashed commit lands on
    `main` as its own distinct commit and the as-built history survives),
-   `squash` (the repository does not allow a merge commit, so the PR lands as
-   one commit and the stage history stays in the merged stage PRs), or
+   `squash` (the repository settings allow no merge commit, so the PR lands as
+   one commit and the stage history stays in the merged stage PRs),
+   `squash-rule` (the settings allow a merge commit but the default branch's
+   rule restricts it to squash, so a normal merge needs the rule's bypass), or
    `unchecked`. An absent entry, or an absent flags line, reads as `unchecked`,
    which is the normal merge with a note that the repository's allowed methods
    were not checked. **Say the method in the PR body, in its own line near the
    top**, using the sentence `scripts/final_merge.py line --method <value>`
    (in the `staged-rollout` skill) prints for the recorded value — never worded
-   by hand. The merge is performed by a person using whatever the repo's
+   by hand. Under `squash-rule`, follow that sentence with the exact command
+   `gh pr merge <PR> --merge --delete-branch --admin`, with the real PR number,
+   worded as what a person holding the rule's bypass can try; GitHub refuses it
+   for anyone else. The session never runs it, and the body does not say the
+   flag exercises a bypass unless it was run against a real repository. The merge is performed by a person using whatever the repo's
    default merge button offers, and under `merge` a default of "Squash and
    merge" silently discards the per-stage history while still producing a
    merged PR that looks correct. The body is the last place that can warn them.

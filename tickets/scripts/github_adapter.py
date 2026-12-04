@@ -1045,6 +1045,16 @@ def rest_relations(repo: str, number) -> dict:
             "blocking": dependencies(repo, number, "blocking")}
 
 
+def link_target(issue: dict, repo: str) -> str:
+    """A fetched link's target: the bare number for an issue of `repo`,
+    `owner/name#N` for one elsewhere. The web address is `html_url` through
+    REST and `url` through `gh issue view --json`."""
+    m = ISSUE_REF_RE.match(str(issue.get("html_url") or issue.get("url") or ""))
+    other = m.group(2) if m else None
+    number = str(issue.get("number"))
+    return f"{other}#{number}" if other and other.lower() != repo.lower() else number
+
+
 def op_fetch(args) -> int:
     try:
         try:
@@ -1064,9 +1074,9 @@ def op_fetch(args) -> int:
     # must never become the ticket's summary or AI prompt.
     sections = parse_sections(core.strip_evidence(data.get("body"))[0], level)
     ai_section, ai_prompt = core.ai_prompt_of(t, sections)
-    links = [{"kind": "blocks", "direction": "inward", "target": str(x.get("number"))}
+    links = [{"kind": "blocks", "direction": "inward", "target": link_target(x, args.repo)}
              for x in nodes(data.get("blockedBy"))]
-    links += [{"kind": "blocks", "direction": "outward", "target": str(x.get("number"))}
+    links += [{"kind": "blocks", "direction": "outward", "target": link_target(x, args.repo)}
               for x in nodes(data.get("blocking"))]
     issue_type = data.get("issueType")
     parent = data.get("parent")

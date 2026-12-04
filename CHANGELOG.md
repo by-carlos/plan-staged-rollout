@@ -16,6 +16,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **The command `work-issue` prints for a ticket freed by a merge now runs, and
+  names the right issue.** It is `/plan-staged-rollout:work-issue`, not
+  `/tickets:work-issue`. A GitHub issue in another repository is printed as
+  `owner/repo#N`: a fetched ticket's blocking links now keep that repository,
+  and two issues with the same number in different repositories are no longer
+  mistaken for each other.
 - **A `create-issue` run writes one accurate tally line, also when it files
   several issues.** The skill asked for the effort-log line at the first
   approval answer, before posting had returned a key, so it could read

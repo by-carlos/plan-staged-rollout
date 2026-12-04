@@ -29,7 +29,9 @@ one a step names when that step needs more than this file says.
   `source.md`, `siblings.txt`, `context.md`, `estimate-comment.md`, `payload.json`, `review-prompt.md`, `review.json`,
   `review-filtered.json` (or `review-skipped.json`), `answers.json`,
   `estimate.json` and `body.md`. Use the session scratchpad when the harness provides one,
-  otherwise a new temporary directory. Never the repo working tree.
+  otherwise a new temporary directory. Never the repo working tree. A run
+  with several drafts gives each draft its own subfolder, since the file names
+  are fixed.
 - **`core prepare --work <folder> --tracker <github|jira>`** does the
   mechanical steps in one call: the first time it resolves the template into
   `template.json`; once `draft.json` exists it runs `check` and, if that

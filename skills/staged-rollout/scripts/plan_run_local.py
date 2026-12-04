@@ -21,10 +21,10 @@ is runnable, and the driver keeps several in flight, in index order. Each
 session starts in the clone, which stays on the plan branch, and makes its
 own stage worktree (the skill's Git model), so they never share a checkout.
 The ramp-up: before any stage's usage is measured, at most START_AT_ONCE run
-at once; after that, one more starts only while the share plus the largest
-measured jump, once for each stage in flight and once for the next, stays
-within GATE_CEILING. No cost is assumed for a stage that has not been
-measured. Starts are START_STAGGER_SECONDS apart, so two stage preflights do
+at once; after that, one more starts only while, for each usage window, the
+share plus the average measured increase of every stage in flight and of the
+next stays within that window's side-by-side line (`usage_limits`). No cost
+is assumed for a stage that has not been measured. Starts are START_STAGGER_SECONDS apart, so two stage preflights do
 not run git in the clone together. A stage never starts beside one it
 depends on, and never two `gate: live` stages at once (the driver fires no
 `live` stage at all). When one stage needs a person, nothing more starts;
@@ -58,22 +58,30 @@ own push is the only completion signal), fire a stage whose `gate` is
 Logging in is the launcher's job.
 
 The usage gate. Every stage session's stream carries `rate_limit_event`
-lines with the account's 5-hour window: the share used and the reset time.
-The driver keeps the latest one from any session, and `run --usage-percent
-P --usage-resets-at T` seeds it for the first stage (the orchestrator reads
-the desktop app's usage card). With nothing in flight it holds the next
-stage when the share is at GATE_CUTOFF or more and no stage has been
-measured yet, or when the share plus the largest per-stage jump measured
-this run would pass GATE_CEILING; beside stages in flight it applies the
-ramp-up above instead, and a stage it does not start waits for one to end.
-A held stage with nothing in flight waits until the reset, then starts
-without a second check. A jump is the change in the account's share across
-one stage, so other sessions' use counts in it, stages running beside it
-included: it is an upper bound, and the ramp-up errs towards fewer at once.
-One measured across a reset is discarded. With no reading at all the gate
-does not hold, the ramp-up stays at START_AT_ONCE, and the final STATUS
-line says once that the gate was skipped. Nothing estimates tokens or turns
-them into a share.
+lines with the account's 5-hour and weekly (all models) windows: the share
+used and the reset time. The driver keeps the latest of each from any
+session; `run --usage-percent P --usage-resets-at T` and
+`--usage-weekly-percent P --usage-weekly-resets-at T` seed them for the first
+stage (the orchestrator reads the desktop app's usage card). A stage's own
+reading always replaces a seed, and when their reset times differ the run
+says the seed came from another login or window. The thresholds and rules
+live in `usage_limits.py`: with nothing in flight each window may hold the
+next stage, judged on the share plus the average increase measured for that
+stage's model this run (every model's average, and a lower cutoff, while its
+model has none); beside stages in flight the ramp-up above applies instead,
+and a stage it does not start waits for one to end. A held stage with
+nothing in flight waits until the latest reset among the windows holding it
+when that falls within CLAUDE_STAGE_MAX_WAIT_HOURS, and is checked again
+after; further away the run ends `usage-held`. A wait clears only the
+readings whose window has reset. An increase is the change in the account's
+share across one stage, so other sessions' use counts in it, stages running
+beside it included: it errs high. One measured across a reset is discarded,
+and a stage cut short by the limit is left out of the averages. A weekly
+share of 85% or more is written once to the events file and added to
+`status` and the final STATUS line; it never holds anything by itself. With
+no reading at all the gate does not hold, the ramp-up stays at
+START_AT_ONCE, and the final STATUS line says once that the gate was
+skipped. Nothing estimates tokens or turns them into a share.
 
 A stage session that ends on the usage limit (`stage-limited`) is waited out
 the same way and the stage is run again, which `/stage-run` treats as a
@@ -137,6 +145,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import usage_limits as ul  # noqa: E402
+from usage_limits import (  # noqa: E402
+    LABELS, MAX_WAIT_HOURS, RESET_MARGIN_SECONDS, START_AT_ONCE, WINDOWS, clock_text, current)
+
 STAGE_RE = re.compile(r"^(S\d+[a-z]?|SF)\b")
 DEP_RE = re.compile(r"S\d+[a-z]?|SF")
 VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -159,18 +173,12 @@ EVENTS_FILE = "events.log"  # progress lines, beside the status file
 WATCH_SECONDS = 15      # how often the watchdog reads the main loop's heartbeat
 GIT_TIMEOUT_SECONDS = 120  # one git command; kept under STALE_SECONDS so a stuck fetch is named
 PLAN_DIR = ".plan"
-# The usage gate, in percent of the 5-hour limit. Starting values: 95 leaves
-# room for the measurement being a step behind; 90 covers a first stage of
-# unknown size.
-GATE_CEILING = 95       # hold when the share plus the largest stage jump would pass this
-GATE_CUTOFF = 90        # hold at this share before any stage has a measured jump
-RESET_MARGIN_SECONDS = 60  # start this long after the reset, not on its second
-MAX_WAIT_HOURS = 6
+# The usage gate's thresholds, the wait margin and START_AT_ONCE live in
+# usage_limits.py, shared with the in-stage check.
 LIMIT_RETRIES = 1       # runs of one stage straight after a limit reset before stopping
 # The ramp-up. Starting values: two sessions at once before anything is
 # measured is the smallest step that is parallel at all, and a minute apart
 # keeps their preflights' git commands in the shared clone from overlapping.
-START_AT_ONCE = 2       # stages in flight before any stage's usage is measured
 START_STAGGER_SECONDS = 60  # between two starts while a stage is in flight
 # The room check. STAGE_SESSION_MB is one stage session's measured peak: the
 # `claude` process and every process under it. The margin covers sessions in
@@ -374,25 +382,31 @@ def _number(value) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def five_hour(event: dict) -> dict | None:
-    """The 5-hour window in a `rate_limit_event` line: {"percent", "resets_at"}.
+def windows_in(event: dict) -> dict:
+    """Both windows in a `rate_limit_event` line, by window: {"five_hour",
+    "weekly"} -> {"percent", "resets_at"}.
 
-    `utilization` is a fraction and `resetsAt` epoch seconds. The window sits
-    under `unifiedWindows.five_hour`; an older line carries it at the top
-    level with `rateLimitType: five_hour`.
+    `utilization` is a fraction and `resetsAt` epoch seconds. The windows sit
+    under `unifiedWindows.five_hour` and `.seven_day`; an older line carries
+    one at the top level with `rateLimitType` `five_hour` or `seven_day`. A
+    window whose `utilization` is missing or not a number is left out.
     """
     if not isinstance(event, dict) or event.get("type") != "rate_limit_event":
-        return None
+        return {}
     info = event.get("rate_limit_info")
     if not isinstance(info, dict):
-        return None
-    window = (info.get("unifiedWindows") or {}).get("five_hour") if isinstance(info.get("unifiedWindows"), dict) else None
-    if not isinstance(window, dict):
-        window = info if info.get("rateLimitType") == "five_hour" else None
-    if window is None or _number(window.get("utilization")) is None:
-        return None
-    return {"percent": round(_number(window["utilization"]) * 100, 1),
-            "resets_at": _number(window.get("resetsAt"))}
+        return {}
+    unified = info.get("unifiedWindows") if isinstance(info.get("unifiedWindows"), dict) else {}
+    found = {}
+    for window, name in (("five_hour", "five_hour"), ("weekly", "seven_day")):
+        held = unified.get(name)
+        if not isinstance(held, dict):
+            held = info if info.get("rateLimitType") == name else None
+        if held is None or _number(held.get("utilization")) is None:
+            continue
+        found[window] = {"percent": round(_number(held["utilization"]) * 100, 1),
+                         "resets_at": _number(held.get("resetsAt"))}
+    return found
 
 
 def limit_hit(event: dict) -> dict | None:
@@ -449,7 +463,7 @@ def transcript_limit(session_id: str | None, env: dict) -> dict | None:
 
 
 def stage_jump(start: dict | None, end: dict | None) -> float | None:
-    """Points of the 5-hour share one stage moved, or None when unmeasurable:
+    """Points of one window's share one stage moved, or None when unmeasurable:
     a reading missing, or the two in different windows (a reset between)."""
     if not start or not end or start.get("resets_at") is None or end.get("resets_at") is None:
         return None
@@ -459,48 +473,44 @@ def stage_jump(start: dict | None, end: dict | None) -> float | None:
     return round(end["percent"] - start["percent"], 1)
 
 
-def gate_holds(percent: float | None, jump: float | None) -> bool:
-    """Hold the next stage? No reading never holds."""
-    if percent is None:
-        return False
-    if jump is None:
-        return percent >= GATE_CUTOFF
-    return percent + jump > GATE_CEILING
+def percent_of(reading: dict | None) -> float | None:
+    return None if reading is None else reading["percent"]
 
 
-def ramp_allows(percent: float | None, jump: float | None, in_flight: int) -> bool:
-    """May one more stage start beside `in_flight` running ones?
-
-    With none in flight this is the gate itself. Beside running stages: at
-    most START_AT_ONCE in all while no jump is measured or no share is known,
-    and once both are, only while the share plus the largest jump for each
-    stage in flight and the next stays within GATE_CEILING. No floor is put
-    on a jump: a stage nobody has measured is never assumed cheap.
-    """
-    if gate_holds(percent, jump):
-        return False
-    if in_flight == 0:
-        return True
-    if jump is None or percent is None:
-        return in_flight < START_AT_ONCE
-    return percent + jump * (in_flight + 1) <= GATE_CEILING
+def model_key(stage: dict) -> str:
+    """The model a stage's increases are grouped under, as its record names it."""
+    return stage["model"] or "session default"
 
 
-def ramp_line(stage_id: str, reading: dict | None, jump: float | None,
-              running: list[str], allowed: bool) -> str:
-    """The ramp-up's one-line verdict for a stage beside stages in flight."""
-    used = ("no 5-hour reading yet" if reading is None else
-            f"{reading['percent']:g}% of the 5-hour limit used, resets {clock_text(reading['resets_at'])}")
+def usage_text(window: str, reading: dict) -> str:
+    return (f"{reading['percent']:g}% of the {LABELS[window]} limit used, "
+            f"resets {clock_text(reading['resets_at'])}")
+
+
+def ramp_line(stage_id: str, readings: dict, increases: dict, running: list[str], allowed: bool) -> str:
+    """The ramp-up's one-line verdict for a stage beside stages in flight.
+    `increases` holds, by window, the average counted for each stage in
+    flight and for the next."""
     flight = f"{len(running)} in flight ({', '.join(running)})"
-    if reading is not None and jump is not None:
-        total = round(reading["percent"] + jump * (len(running) + 1), 1)
-        rule = (f"largest stage jump so far {jump:g} points, so {reading['percent']:g} + {jump:g} × "
-                f"{len(running) + 1} = {total:g}% against {GATE_CEILING}%")
-    elif reading is not None and jump is None and reading["percent"] >= GATE_CUTOFF:
-        rule = f"no stage measured yet, holding at {GATE_CUTOFF}%"
+    if not readings:
+        used, rule = "no 5-hour reading yet", f"no stage measured yet, so at most {START_AT_ONCE} at once"
     else:
-        why = "no stage measured yet" if jump is None else "no share read since the reset"
-        rule = f"{why}, so at most {START_AT_ONCE} at once"
+        used = "; ".join(usage_text(w, readings[w]) for w in WINDOWS if w in readings)
+        rules = []
+        for w in WINDOWS:
+            reading = readings.get(w)
+            if reading is None:
+                continue
+            jumps = increases.get(w) or []
+            if reading["percent"] >= ul.WRAP_AT[w]:
+                rules.append(f"{LABELS[w]} at its {ul.WRAP_AT[w]:g}% wrap line")
+            elif jumps and all(j is not None for j in jumps):
+                total = round(reading["percent"] + sum(jumps), 1)
+                rules.append(f"{LABELS[w]} {reading['percent']:g} + {' + '.join(f'{j:g}' for j in jumps)} "
+                             f"= {total:g}% against {ul.BESIDE_SUM[w]:g}%")
+            else:
+                rules.append(f"{LABELS[w]}: not every stage measured yet, so at most {START_AT_ONCE} at once")
+        rule = "; ".join(rules)
     verdict = f"{stage_id} starts beside them" if allowed else f"{stage_id} waits for a stage to end"
     return f"usage gate: {used}; {flight}; {rule}: {verdict}"
 
@@ -592,47 +602,54 @@ def room_line(stage_id: str, free_mb: float | None, running: list[str], cap: int
     return f"resources: {flight}; {rule}; {memory}: {verdict}"
 
 
-def clock_text(epoch: float | None) -> str:
-    if epoch is None:
-        return "an unknown time"
-    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-
-def gate_line(stage_id: str, reading: dict | None, jump: float | None, hold: bool) -> str:
-    """The gate's one-line verdict, as the status file and `next` give it."""
-    if reading is None:
+def gate_line(stage_id: str, readings: dict, averages: dict, holding: list[str]) -> str:
+    """The gate's one-line verdict, as the status file and `next` give it.
+    `averages` holds, by window, the average increase counted for the stage."""
+    if not readings:
         return f"usage gate: no 5-hour reading yet; {stage_id} starts unchecked"
-    used = f"{reading['percent']:g}% of the 5-hour limit used, resets {clock_text(reading['resets_at'])}"
-    rule = (f"largest stage jump so far {jump:g} points, holding above {GATE_CEILING}%" if jump is not None
-            else f"no stage measured yet, holding at {GATE_CUTOFF}%")
-    verdict = f"{stage_id} waits for the reset" if hold else f"{stage_id} starts"
-    return f"usage gate: {used}; {rule}: {verdict}"
+    parts = []
+    for w in WINDOWS:
+        reading = readings.get(w)
+        if reading is None:
+            continue
+        avg = averages.get(w)
+        rule = (f"average stage increase {round(avg, 1):g} points" if avg is not None
+                else "no stage measured yet")
+        parts.append(f"{usage_text(w, reading)} ({rule})")
+    verdict = (f"{stage_id} waits for the reset ({', '.join(LABELS[w] for w in holding)})" if holding
+               else f"{stage_id} starts")
+    return f"usage gate: {'; '.join(parts)}: {verdict}"
 
 
-def parse_reset(text: str) -> float:
-    """`--usage-resets-at`: epoch seconds, or an ISO 8601 time such as the
-    desktop app's `resetsAt` (`2026-11-23T16:00:00.885Z`)."""
+FIVE_HOUR_FLAGS = ("--usage-percent", "--usage-resets-at")
+WEEKLY_FLAGS = ("--usage-weekly-percent", "--usage-weekly-resets-at")
+
+
+def parse_reset(text: str, flag: str = "--usage-resets-at") -> float:
+    """A reset flag: epoch seconds, or an ISO 8601 time such as the desktop
+    app's `resetsAt` (`2026-11-23T16:00:00.885Z`)."""
     try:
-        return float(text)
+        return ul.parse_time(text)
     except ValueError:
-        pass
-    try:
-        when = datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
-    except ValueError:
-        raise PlanError(f"--usage-resets-at {text!r}: give epoch seconds or an ISO 8601 time") from None
-    if when.tzinfo is None:
-        when = when.replace(tzinfo=timezone.utc)
-    return when.timestamp()
+        raise PlanError(f"{flag} {text!r}: give epoch seconds or an ISO 8601 time") from None
 
 
-def seed_reading(percent: float | None, resets_at: str | None) -> dict | None:
+def seed_reading(percent: float | None, resets_at: str | None,
+                 flags: tuple[str, str] = FIVE_HOUR_FLAGS) -> dict | None:
     if percent is None and resets_at is None:
         return None
     if percent is None or resets_at is None:
-        raise PlanError("--usage-percent and --usage-resets-at go together")
+        raise PlanError(f"{flags[0]} and {flags[1]} go together")
     if not 0 <= percent <= 100:
-        raise PlanError(f"--usage-percent {percent:g}: give 0 to 100")
-    return {"percent": float(percent), "resets_at": parse_reset(resets_at)}
+        raise PlanError(f"{flags[0]} {percent:g}: give 0 to 100")
+    return {"percent": float(percent), "resets_at": parse_reset(resets_at, flags[1])}
+
+
+def seed_readings(args: argparse.Namespace) -> dict:
+    """The readings `run` and `next` are given, by window."""
+    seeds = {"five_hour": seed_reading(args.usage_percent, args.usage_resets_at),
+             "weekly": seed_reading(args.usage_weekly_percent, args.usage_weekly_resets_at, WEEKLY_FLAGS)}
+    return {w: r for w, r in seeds.items() if r}
 
 
 # --- the launcher -------------------------------------------------------------
@@ -903,7 +920,7 @@ def stop(proc: subprocess.Popen) -> None:
 def empty_result() -> dict:
     """What a stage session's watch returns before it has read anything."""
     return {"killed": None, "mismatch": [], "session_id": None, "result": None,
-            "is_error": None, "usage": None, "window_first": None, "window_last": None,
+            "is_error": None, "usage": None, "window_first": {}, "window_last": {},
             "limit": None, "exit_code": None}
 
 
@@ -938,7 +955,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
     Every stream-json line goes to `log`. The opening `system/init` line is
     checked against what was asked and the session is stopped before any
     work on a mismatch. No line for the idle threshold stops it too.
-    `on_window(window)` is called with each 5-hour reading as it arrives.
+    `on_window(windows)` is called with each reading, by window, as it arrives.
     """
     log.parent.mkdir(parents=True, exist_ok=True)
     lines: queue.Queue = queue.Queue()
@@ -977,12 +994,13 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
                 continue
             if not isinstance(event, dict):
                 continue
-            window = five_hour(event)
-            if window:
-                result["window_first"] = result["window_first"] or window
-                result["window_last"] = window
+            windows = windows_in(event)
+            if windows:
+                for w, reading in windows.items():
+                    result["window_first"].setdefault(w, reading)
+                    result["window_last"][w] = reading
                 if on_window:
-                    on_window(window)
+                    on_window(windows)
             hit = limit_hit(event)
             if hit:
                 seen = result["limit"] or {}
@@ -1024,8 +1042,18 @@ class Driver:
         self.status_path = self.dir / "status.json"
         self.events_path = self.dir / EVENTS_FILE
         self.state: dict = {}
-        self.reading = usage      # the latest 5-hour reading: {"percent", "resets_at"}
-        self.max_jump: float | None = None
+        # Readings by window ({"percent", "resets_at"}): `readings` drives the
+        # start checks and holds the seed until a stage reports that window;
+        # `stream` holds only what stage sessions reported.
+        self.seeds = dict(usage or {})
+        self.readings: dict = dict(self.seeds)
+        self.stream: dict = {}
+        self.pending_seeds = set(self.seeds)
+        # Each finished stage's increase, by window: (model, points).
+        self.samples: dict[str, list[tuple[str, float]]] = {w: [] for w in WINDOWS}
+        self.warning: str | None = None   # the weekly warning, once found
+        self.warned = False               # written to the events file
+        self.seed_note: str | None = None
         self.clock = time.time    # replaced in tests, with `sleep`
         self.sleep = time.sleep
         self.stagger = START_STAGGER_SECONDS
@@ -1104,9 +1132,12 @@ class Driver:
                 return
 
     def finish(self, status: str, message: str, **extra) -> str:
+        self.relay_warning()
         usage = self.state.get("usage") or {}
         if self.state.get("stages") and not usage.get("seen"):
             message += " · usage gate skipped: no stage session reported a 5-hour reading"
+        if self.warning:
+            message += f" · {self.warning}"
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]
@@ -1185,23 +1216,56 @@ class Driver:
         return age is not None and age < STALE_SECONDS
 
     # the usage limit
-    def current_reading(self) -> dict | None:
-        """The latest reading, or a fresh window once its reset has passed."""
-        r = self.reading
-        if r and r.get("resets_at") is not None and r["resets_at"] <= self.clock():
-            return {"percent": 0.0, "resets_at": None}
-        return r
-
-    def saw_window(self, window: dict) -> None:
-        """A stage session's stream reported the 5-hour window: the latest
-        reading from any session is the account's share now."""
+    def now_readings(self) -> dict:
+        """The readings as they stand now, by window: a window whose reset has
+        passed reads 0%."""
         with self.lock:
-            self.reading = window
+            readings = dict(self.readings)
+        at = self.clock()
+        return {w: current(readings[w], at) for w in WINDOWS if readings.get(w) is not None}
+
+    def saw_window(self, windows: dict) -> None:
+        """A stage session's stream reported readings: the latest from any
+        session is the account's share now, and it replaces a seed. Called
+        from the watching threads, so it only records."""
+        with self.lock:
+            for w, reading in windows.items():
+                seed = self.seeds.get(w)
+                if w in self.pending_seeds:
+                    self.pending_seeds.discard(w)
+                    if (seed.get("resets_at") is not None and reading.get("resets_at") is not None
+                            and abs(seed["resets_at"] - reading["resets_at"]) > 60):
+                        self.seed_note = (
+                            f"the {LABELS[w]} reading given to the run (resets {clock_text(seed['resets_at'])}) "
+                            f"differs from the stage sessions' own (resets {clock_text(reading['resets_at'])}): "
+                            "it came from another login or window, and the stages' reading replaced it")
+                self.readings[w] = reading
+                self.stream[w] = reading
+            text = ul.weekly_warning(windows.get("weekly"))
+            if text and self.warning is None:
+                self.warning = text
+
+    def relay_warning(self) -> None:
+        """Write the weekly warning to the events file, once per run."""
+        if self.warning and not self.warned:
+            self.warned = True
+            self.event(f"warning: {self.warning}")
+            self.note_usage()
+
+    def applicable(self, window: str, model: str) -> float | None:
+        """The increase counted for a stage: its model's average, else every model's."""
+        avg = ul.average(self.samples[window], model)
+        return avg if avg is not None else ul.average(self.samples[window])
 
     def note_usage(self, **fields) -> None:
         usage = self.state.setdefault("usage", {})
         usage.update(fields)
-        usage["reading"], usage["max_jump"] = self.reading, self.max_jump
+        with self.lock:
+            usage["readings"] = dict(self.readings)
+        usage["increases"] = {w: {m: round(ul.average(self.samples[w], m), 1)
+                                  for m in dict.fromkeys(name for name, _ in self.samples[w])}
+                              for w in WINDOWS}
+        usage["warning"], usage["seed_note"] = self.warning, self.seed_note
 
     def pause(self, until: float) -> None:
         """Sleep to `until` on the driver's clock, keeping the heartbeat."""
@@ -1223,27 +1287,37 @@ class Driver:
         self.pause(until)
         wait["ended"] = now()
         self.state["waiting"] = None
-        # The window just reset: no reading until a stage reports one.
-        self.reading = None
+        # Only the windows that have reset lose their reading; the others still count.
+        with self.lock:
+            for store in (self.readings, self.stream):
+                for w in [w for w, r in store.items()
+                          if r.get("resets_at") is not None and r["resets_at"] <= self.clock()]:
+                    del store[w]
         self.note_usage()
         self.save()
 
     def gate(self, stage: dict, conf: dict) -> tuple[str | None, bool]:
-        """With nothing in flight: hold `stage` until the reset when the share
-        says so. Returns (a STATUS line when the hold cannot be waited out,
-        whether it waited); (None, False) means it may start now."""
-        reading = self.current_reading()
-        hold = gate_holds(reading and reading["percent"], self.max_jump)
-        # A window that has just reset has nothing left to wait for: the stage starts.
-        fresh = hold and reading["resets_at"] is None
-        line = gate_line(stage["id"], reading, self.max_jump, hold and not fresh)
-        if fresh:
-            line += " (the window has just reset, so there is no later reset to wait for)"
+        """With nothing in flight: hold `stage` until the reset when either
+        window says so. Returns (a STATUS line when the hold cannot be waited
+        out, whether it waited); (None, False) means it may start now."""
+        readings = self.now_readings()
+        model = model_key(stage)
+        holding, no_reset = [], []
+        for w in WINDOWS:
+            reading = readings.get(w)
+            if ul.holds_alone(w, percent_of(reading), ul.average(self.samples[w], model),
+                              ul.average(self.samples[w])):
+                (holding if reading["resets_at"] is not None else no_reset).append(w)
+        line = gate_line(stage["id"], readings, {w: self.applicable(w, model) for w in WINDOWS}, holding)
+        if no_reset:
+            # A window with no reset time has nothing to wait for: it does not hold.
+            line += (f" ({', '.join(LABELS[w] for w in no_reset)}: the window has just reset or gave no "
+                     "reset time, so there is no later reset to wait for)")
         self.note_usage(gate=line)
         self.save()
-        if not hold or fresh:
+        if not holding:
             return None, False
-        until = reading["resets_at"] + RESET_MARGIN_SECONDS
+        until = max(readings[w]["resets_at"] for w in holding) + RESET_MARGIN_SECONDS
         if until - self.clock() > conf["max_wait_seconds"]:
             return self.finish("usage-held", f"{line}, more than CLAUDE_STAGE_MAX_WAIT_HOURS away; "
                                "run /plan-run-local again then", stage=stage["id"]), False
@@ -1251,11 +1325,16 @@ class Driver:
         return None, True
 
     def ramp(self, stage: dict) -> bool:
-        """Beside stages in flight: may `stage` start now? Records the line."""
-        reading = self.current_reading()
-        running = list(self.running)
-        allowed = ramp_allows(reading and reading["percent"], self.max_jump, len(running))
-        self.note_usage(gate=ramp_line(stage["id"], reading, self.max_jump, running, allowed))
+        """Beside stages in flight: may `stage` start now, for both windows?
+        Records the line."""
+        readings = self.now_readings()
+        model = model_key(stage)
+        entries = list(self.running.values())
+        increases = {w: [self.applicable(w, model_key(e["stage"])) for e in entries]
+                     + [self.applicable(w, model)] for w in WINDOWS}
+        allowed = all(ul.allows_beside(w, percent_of(readings.get(w)), ul.average(self.samples[w], model),
+                                       increases[w], len(entries)) for w in WINDOWS)
+        self.note_usage(gate=ramp_line(stage["id"], readings, increases, list(self.running), allowed))
         self.save()
         return allowed
 
@@ -1274,17 +1353,30 @@ class Driver:
         return allowed
 
     def measure(self, record: dict, start: dict | None, ran: dict) -> None:
-        """Fold a finished stage's readings into the gate's state. The
-        reading itself is kept current by `saw_window` as lines arrive."""
-        first, last = ran.get("window_first"), ran.get("window_last")
-        if last:
+        """Record how far each window moved across a finished stage. The
+        readings themselves are kept current by `saw_window` as lines arrive;
+        the increase joins the averages once the outcome is known (`add_samples`)."""
+        first, last = ran.get("window_first") or {}, ran.get("window_last") or {}
+        if "five_hour" in last:
             self.state.setdefault("usage", {})["seen"] = True
-        jump = stage_jump(start, last)
-        if jump is None:  # no reading before the stage, or a reset between: its own first line
-            jump = stage_jump(first, last)
-        record["usage_window"] = {"start": start, "first": first, "last": last, "jump": jump}
-        if jump is not None:
-            self.max_jump = jump if self.max_jump is None else max(self.max_jump, jump)
+        record["usage_window"] = {}
+        for w in WINDOWS:
+            began = (start or {}).get(w)
+            jump = stage_jump(began, last.get(w))
+            if jump is None:  # no reading before the stage, or a reset between: its own first line
+                jump = stage_jump(first.get(w), last.get(w))
+            record["usage_window"][w] = {"start": began, "first": first.get(w), "last": last.get(w),
+                                         "jump": jump}
+        self.note_usage()
+
+    def add_samples(self, record: dict) -> None:
+        """Count a classified stage's increases in the averages. A stage cut
+        short by a limit is left out: its increase would pull the average down."""
+        if record.get("outcome") in ("stage-limited", "launch-mismatch"):
+            return
+        for w, seen in (record.get("usage_window") or {}).items():
+            if seen.get("jump") is not None:
+                self.samples[w].append((record["model"], seen["jump"]))
         self.note_usage()
 
     def run(self, resume: str | list[str] | None = None) -> str:
@@ -1369,7 +1461,8 @@ class Driver:
         self.state["settings"]["start_at_once"] = START_AT_ONCE
         self.state["settings"]["stage_session_mb"] = STAGE_SESSION_MB
         self.state["settings"]["memory_margin"] = MEMORY_MARGIN
-        self.state["usage"] = {"seeded": self.reading, "seen": False}
+        self.state["usage"] = {"seeded": dict(self.seeds), "seen": False}
+        self.warning = ul.weekly_warning(current(self.seeds.get("weekly"), self.clock()))
         self.note_usage()
         self.step("checking the launcher's version and login")
         stopped = self.preflight(conf)
@@ -1380,6 +1473,7 @@ class Driver:
                  for sid in item.replace(",", " ").split()]
         limit_runs: dict[str, int] = {}
         while True:
+            self.relay_warning()
             while True:  # classify every stage that has ended, without blocking
                 try:
                     sid, ran = self.finished.get_nowait()
@@ -1448,7 +1542,7 @@ class Driver:
                     self.step(f"waiting to start {stage['id']} {self.stagger:g} s after the last start")
                     self.pause(self.last_start + self.stagger)
                     continue  # whatever ended meanwhile is read first
-            elif stage["id"] not in self.retry:  # a stage that waited out its limit starts unchecked
+            else:  # a stage rerun after its limit reset is checked too: a weekly hold still applies
                 held, waited = self.gate(stage, conf)
                 if held:
                     return held
@@ -1461,8 +1555,8 @@ class Driver:
     def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict) -> None:
         """Start one stage session and hand its stream to a watching thread."""
         sid = stage["id"]
-        start = self.current_reading()
-        record = {"id": sid, "model": stage["model"] or "session default",
+        start = self.now_readings()
+        record = {"id": sid, "model": model_key(stage),
                   "effort": effort_flag(stage["effort"]) or "session default",
                   "gate": stage["gate"], "started": now(),
                   "log": str(self.dir / f"{sid}.jsonl")}
@@ -1541,6 +1635,7 @@ class Driver:
             pushed = stage_heads(self.repo, self.branch, sid) not in ({}, heads)
             result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
         record.update({"outcome": result, "pushed": pushed, "row": after})
+        self.add_samples(record)
         self.save()
         if result == "done":
             limit_runs.pop(sid, None)
@@ -1614,7 +1709,7 @@ def resume_hint(stage_id: str) -> str:
 # --- commands -----------------------------------------------------------------
 
 def cmd_run(args: argparse.Namespace) -> int:
-    usage = seed_reading(args.usage_percent, args.usage_resets_at)
+    usage = seed_readings(args)
     driver = Driver(Path(args.repo).resolve(), dict(os.environ), usage=usage)
     print(driver.run(resume=args.resume))
     return 0
@@ -1626,25 +1721,28 @@ def cmd_next(args: argparse.Namespace) -> int:
     stages, ledger, blocked = PlanSource(repo, branch).load()
     pick = select(stages, ledger, blocked)
     conf = settings(dict(os.environ))
-    usage = seed_reading(args.usage_percent, args.usage_resets_at)
-    if usage and usage["resets_at"] <= time.time():
-        usage = {"percent": 0.0, "resets_at": None}
+    at = time.time()
+    usage = {w: current(r, at) for w, r in seed_readings(args).items()}
     out = {"plan_branch": branch, "gated": pick["gated"], "waiting": pick["waiting"],
            "complete": pick["complete"], "runnable": pick["runnable"],
            "start_together": [], "stage": None, "command": None, "usage_gate": None,
+           "usage_warning": ul.weekly_warning(usage.get("weekly")),
            "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix()}
     if pick["stage"]:
         out["stage"] = pick["stage"]
         out["command"] = stage_command([conf["launcher"]], pick["stage"], conf)
-        hold = gate_holds(usage and usage["percent"], None)
-        out["usage_gate"] = {"hold": hold, "line": gate_line(pick["stage"]["id"], usage, None, hold)}
+        holding = [w for w in WINDOWS if ul.holds_alone(w, percent_of(usage.get(w)), None, None)]
+        hold = bool(holding)
+        out["usage_gate"] = {"hold": hold, "line": gate_line(pick["stage"]["id"], usage, {}, holding)}
         free = free_memory_mb()
         out["resources"] = {"free_mb": None if free is None else round(free),
                             "max_parallel": conf["max_parallel"], "from": conf["max_parallel_from"]}
         together: list[dict] = []
         while not hold:  # nothing is measured before the run, so the ramp-up's opening step
             stage = next_to_start(pick["runnable"], together)
-            if (stage is None or not ramp_allows(usage and usage["percent"], None, len(together))
+            if (stage is None
+                    or not all(ul.allows_beside(w, percent_of(usage.get(w)), None,
+                                                [None] * (len(together) + 1), len(together)) for w in WINDOWS)
                     or not room_allows(free, len(together), conf["max_parallel"])):
                 break
             together.append(stage)
@@ -1691,6 +1789,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     gate = (state.get("usage") or {}).get("gate")
     if gate:
         lines.append(f"  last {gate}")
+    for note in ("warning", "seed_note"):
+        if (state.get("usage") or {}).get(note):
+            lines.append(f"  {state['usage'][note]}")
     room = (state.get("resources") or {}).get("line")
     if room:
         lines.append(f"  last {room}")
@@ -1714,6 +1815,10 @@ def build_parser() -> argparse.ArgumentParser:
                             help="the 5-hour limit's share used now, 0-100 (the desktop app's usage card)")
             sp.add_argument("--usage-resets-at", metavar="TIME",
                             help="when that window resets: ISO 8601 or epoch seconds")
+            sp.add_argument("--usage-weekly-percent", type=float, metavar="P",
+                            help="the weekly (all models) limit's share used now, 0-100")
+            sp.add_argument("--usage-weekly-resets-at", metavar="TIME",
+                            help="when the weekly window resets: ISO 8601 or epoch seconds")
         if name == "run":
             sp.add_argument("--resume", metavar="S<N>", action="append",
                             help="run this stage first: a `doing` row whose PR was merged outside "

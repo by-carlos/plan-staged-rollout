@@ -337,19 +337,26 @@ HIT = {"type": "assistant", "error": "rate_limit", "isApiErrorMessage": True, "a
 
 
 class UsageReadings(unittest.TestCase):
-    def test_five_hour_window_from_a_real_line(self):
-        self.assertEqual(prl.five_hour(PROBE), {"percent": 64.0, "resets_at": 1795449600.0})
+    def test_both_windows_from_a_real_line(self):
+        self.assertEqual(prl.windows_in(PROBE), {"five_hour": {"percent": 64.0, "resets_at": 1795449600.0},
+                                                 "weekly": {"percent": 91.0, "resets_at": 1795518000.0}})
 
-    def test_five_hour_window_at_the_top_level(self):
+    def test_a_window_at_the_top_level(self):
         event = {"type": "rate_limit_event", "rate_limit_info": {
             "status": "allowed", "rateLimitType": "five_hour", "utilization": 0.2, "resetsAt": 100}}
-        self.assertEqual(prl.five_hour(event), {"percent": 20.0, "resets_at": 100.0})
-
-    def test_no_five_hour_window(self):
+        self.assertEqual(prl.windows_in(event), {"five_hour": {"percent": 20.0, "resets_at": 100.0}})
         weekly = {"type": "rate_limit_event", "rate_limit_info": {
             "status": "allowed", "rateLimitType": "seven_day", "utilization": 0.2, "resetsAt": 100}}
-        for event in (weekly, {"type": "result"}, {"type": "rate_limit_event"}, "text"):
-            self.assertIsNone(prl.five_hour(event), event)
+        self.assertEqual(prl.windows_in(weekly), {"weekly": {"percent": 20.0, "resets_at": 100.0}})
+
+    def test_no_window(self):
+        for event in ({"type": "result"}, {"type": "rate_limit_event"}, "text"):
+            self.assertEqual(prl.windows_in(event), {}, event)
+
+    def test_both_windows_are_read_and_a_bad_one_is_ignored(self):
+        event = {"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+            "five_hour": {"utilization": "x"}, "seven_day": {"utilization": 0.41, "resetsAt": 500}}}}
+        self.assertEqual(prl.windows_in(event), {"weekly": {"percent": 41.0, "resets_at": 500.0}})
 
     def test_limit_hit_signs(self):
         rejected = {"type": "rate_limit_event", "rate_limit_info": {
@@ -379,18 +386,6 @@ class UsageReadings(unittest.TestCase):
 
 
 class UsageGate(unittest.TestCase):
-    def test_cutoff_before_any_jump(self):
-        self.assertFalse(prl.gate_holds(None, None))
-        self.assertFalse(prl.gate_holds(89.9, None))
-        self.assertTrue(prl.gate_holds(90, None))
-
-    def test_ceiling_with_a_measured_jump(self):
-        self.assertFalse(prl.gate_holds(80, 15))   # lands on 95: does not pass it
-        self.assertTrue(prl.gate_holds(80.1, 15))
-        self.assertFalse(prl.gate_holds(93, 2))    # past the cutoff, but the jump fits
-        self.assertTrue(prl.gate_holds(10, 90))
-        self.assertFalse(prl.gate_holds(None, 90))
-
     def test_jump(self):
         a = {"percent": 40.0, "resets_at": 1000.0}
         self.assertEqual(prl.stage_jump(a, {"percent": 52.5, "resets_at": 1000.0}), 12.5)
@@ -415,58 +410,36 @@ class UsageGate(unittest.TestCase):
         for args in ((62, None), (None, "1"), (101, "1"), (5, "tomorrow")):
             with self.assertRaises(prl.PlanError, msg=args):
                 prl.seed_reading(*args)
+        weekly = ("--usage-weekly-percent", "--usage-weekly-resets-at")
+        with self.assertRaises(prl.PlanError) as caught:
+            prl.seed_reading(93, None, weekly)
+        self.assertIn("--usage-weekly-percent and --usage-weekly-resets-at", str(caught.exception))
 
     def test_gate_line(self):
-        reading = {"percent": 62.0, "resets_at": 1795449600.0}
-        line = prl.gate_line("S1", reading, None, False)
+        readings = {"five_hour": {"percent": 62.0, "resets_at": 1795449600.0},
+                    "weekly": {"percent": 40.0, "resets_at": 1795518000.0}}
+        line = prl.gate_line("S1", readings, {"five_hour": None, "weekly": 2.0}, [])
         self.assertIn("62% of the 5-hour limit used, resets 2026-11-23 16:00 UTC", line)
-        self.assertIn("holding at 90%", line)
+        self.assertIn("40% of the weekly limit used", line)
         self.assertTrue(line.endswith("S1 starts"))
-        self.assertIn("waits for the reset", prl.gate_line("S1", reading, 40.0, True))
-        self.assertIn("no 5-hour reading yet", prl.gate_line("S0", None, None, False))
+        held = prl.gate_line("S1", readings, {"five_hour": 40.0, "weekly": 2.0}, ["five_hour"])
+        self.assertTrue(held.endswith("S1 waits for the reset (5-hour)"), held)
+        self.assertIn("no 5-hour reading yet", prl.gate_line("S0", {}, {}, []))
 
 
 class RampUp(unittest.TestCase):
-    def test_with_nothing_in_flight_it_is_the_gate(self):
-        for percent, jump in ((None, None), (50.0, None), (89.9, None), (90.0, None),
-                              (60.0, 30.0), (70.0, 30.0)):
-            self.assertEqual(prl.ramp_allows(percent, jump, 0), not prl.gate_holds(percent, jump),
-                             (percent, jump))
-
-    def test_unmeasured_stages_stop_at_the_starting_count(self):
+    def test_the_starting_count(self):
         self.assertEqual(prl.START_AT_ONCE, 2)
-        self.assertTrue(prl.ramp_allows(10.0, None, 1))
-        self.assertFalse(prl.ramp_allows(10.0, None, 2))
-        self.assertTrue(prl.ramp_allows(None, None, 1))   # no reading at all
-        self.assertFalse(prl.ramp_allows(None, None, 2))
-        self.assertTrue(prl.ramp_allows(None, 5.0, 1))    # a jump, but no share since the reset
-        self.assertFalse(prl.ramp_allows(None, 5.0, 2))
-
-    def test_unmeasured_stages_still_hold_at_the_cutoff(self):
-        self.assertFalse(prl.ramp_allows(90.0, None, 1))
-
-    def test_each_stage_in_flight_and_the_next_count_one_jump(self):
-        self.assertTrue(prl.ramp_allows(50.0, 10.0, 2))    # 50 + 10 × 3 = 80: a third starts
-        self.assertTrue(prl.ramp_allows(50.0, 10.0, 3))    # 50 + 10 × 4 = 90: past the starting count
-        self.assertFalse(prl.ramp_allows(50.0, 10.0, 4))   # 50 + 10 × 5 = 100
-        self.assertTrue(prl.ramp_allows(65.0, 10.0, 2))    # 65 + 10 × 3 = 95, at the ceiling
-        self.assertFalse(prl.ramp_allows(65.1, 10.0, 2))
-
-    def test_no_cost_is_assumed_for_a_cheap_stage(self):
-        # A measured jump of zero is taken as measured: no floor is put on it.
-        self.assertTrue(prl.ramp_allows(40.0, 0.0, 12))
 
     def test_ramp_line(self):
-        reading = {"percent": 50.0, "resets_at": 1_800_003_600.0}
-        line = prl.ramp_line("S3", reading, 10.0, ["S1", "S2"], True)
+        readings = {"five_hour": {"percent": 50.0, "resets_at": 1_800_003_600.0}}
+        line = prl.ramp_line("S3", readings, {"five_hour": [10.0, 10.0, 10.0]}, ["S1", "S2"], True)
         self.assertIn("2 in flight (S1, S2)", line)
-        self.assertIn("50 + 10 × 3 = 80% against 95%", line)
+        self.assertIn("5-hour 50 + 10 + 10 + 10 = 80% against 90%", line)
         self.assertTrue(line.endswith("S3 starts beside them"))
-        line = prl.ramp_line("S3", None, None, ["S1", "S2"], False)
+        line = prl.ramp_line("S3", {}, {}, ["S1", "S2"], False)
         self.assertIn("no stage measured yet, so at most 2 at once", line)
         self.assertTrue(line.endswith("S3 waits for a stage to end"))
-        self.assertIn("holding at 90%", prl.ramp_line("S2", {"percent": 91.0, "resets_at": None},
-                                                       None, ["S1"], False))
 
 
 class RoomCheck(unittest.TestCase):
@@ -571,14 +544,16 @@ FAKE = textwrap.dedent('''\
     if mode == "idle":
         time.sleep(60)
     reset = os.environ.get("FAKE_RESET")
-    def window(util):  # a rate_limit_event line as Claude Code 2.1.302 prints it
+    weekly = json.loads(os.environ.get("FAKE_WEEKLY", "{}")).get(stage, [0.5, 0.5])
+    weekly_reset = int(os.environ.get("FAKE_WEEKLY_RESET") or int(reset or 0) + 86400)
+    def window(util, nth):  # a rate_limit_event line as Claude Code 2.1.302 prints it
         print(json.dumps({"type": "rate_limit_event", "session_id": "fake-" + stage, "rate_limit_info": {
-            "status": "allowed_warning", "rateLimitType": "seven_day", "utilization": 0.5,
+            "status": "allowed_warning", "rateLimitType": "seven_day", "utilization": weekly[nth],
             "unifiedWindows": {"five_hour": {"utilization": util, "resetsAt": int(reset)},
-                               "seven_day": {"utilization": 0.5, "resetsAt": int(reset) + 86400}}}}), flush=True)
+                               "seven_day": {"utilization": weekly[nth], "resetsAt": weekly_reset}}}}), flush=True)
     windows = json.loads(os.environ.get("FAKE_WINDOWS", "{}"))
     if stage in windows:
-        window(windows[stage][0])
+        window(windows[stage][0], 0)
     sibling = json.loads(os.environ.get("FAKE_AWAIT", "{}")).get(stage)
     if sibling and trace:  # stay in flight until that stage has started too (30 s at most)
         import glob
@@ -643,7 +618,7 @@ FAKE = textwrap.dedent('''\
         import subprocess
         subprocess.run(["git", "branch", "plan-demo-s" + stage[1:].lower()], check=True)
     if stage in windows:
-        window(windows[stage][1])
+        window(windows[stage][1], 1)
     if trace:
         open(trace, "a").write("end " + repr(time.time()) + "\\n")
     print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
@@ -695,6 +670,7 @@ class LoopBase(unittest.TestCase):
                 driver.clock, driver.sleep = clock.time, clock.sleep
             line = driver.run(resume=resume)
         self.trace_file = config / "trace"
+        self.driver = driver
         return line, prl.read_json(driver.status_path)
 
     def ledger_now(self):
@@ -843,7 +819,7 @@ class DriverLoop(LoopBase):
     def test_a_gate_hold_writes_a_waiting_line_before_the_stage_starts(self):
         clock = FakeClock()
         reset = clock.now + 1800
-        self.drive(usage={"percent": 92.0, "resets_at": reset}, clock=clock)
+        self.drive(usage={"five_hour": {"percent": 92.0, "resets_at": reset}}, clock=clock)
         self.assertEqual(self.events()[:2], [
             f"S0 waiting for the usage reset at {prl.clock_text(reset)}", "S0 started (opus, high)"])
 
@@ -901,7 +877,7 @@ class DriverLoop(LoopBase):
     def test_the_gate_holds_the_first_stage_on_the_seeded_share(self):
         clock = FakeClock()
         reset = clock.now + 1800
-        line, state = self.drive(usage={"percent": 92.0, "resets_at": reset}, clock=clock)
+        line, state = self.drive(usage={"five_hour": {"percent": 92.0, "resets_at": reset}}, clock=clock)
         self.assertEqual(state["waits"][0]["why"], "gate")
         self.assertEqual(state["waits"][0]["id"], "S0")
         self.assertGreaterEqual(clock.now, reset + prl.RESET_MARGIN_SECONDS)
@@ -909,25 +885,84 @@ class DriverLoop(LoopBase):
 
     def test_a_low_seeded_share_holds_nothing(self):
         clock = FakeClock()
-        line, state = self.drive(usage={"percent": 50.0, "resets_at": clock.now + 1800}, clock=clock)
+        line, state = self.drive(usage={"five_hour": {"percent": 50.0, "resets_at": clock.now + 1800}}, clock=clock)
         self.assertNotIn("waits", state)
         self.assertEqual(clock.slept, [])
 
-    def test_the_gate_holds_on_the_largest_measured_jump(self):
+    def test_the_gate_holds_on_the_measured_average(self):
         clock = FakeClock()
         reset = clock.now + 7200
         line, state = self.drive({"FAKE_WINDOWS": json.dumps({"S0": [0.40, 0.70]}),
                                   "FAKE_RESET": str(int(reset))}, clock=clock)
-        self.assertEqual(state["stages"][0]["usage_window"]["jump"], 30.0)
-        self.assertEqual(state["usage"]["max_jump"], 30.0)
-        # 70% + 30 points would pass 95%: S1 waits for the reset, then runs
+        self.assertEqual(state["stages"][0]["usage_window"]["five_hour"]["jump"], 30.0)
+        # S1's model is not measured yet: 70% + the all-models average of 30 passes 95%
         self.assertEqual([(w["id"], w["why"]) for w in state["waits"]], [("S1", "gate")])
         self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
         self.assertNotIn("usage gate skipped", line)
 
+    def test_sixty_percent_or_less_always_starts(self):
+        clock = FakeClock()
+        line, state = self.drive({"FAKE_WINDOWS": json.dumps({"S0": [0.01, 0.59]}),
+                                  "FAKE_RESET": str(int(clock.now + 7200))}, clock=clock)
+        self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
+        self.assertNotIn("waits", state)
+
+    def test_a_weekly_hold_past_the_longest_wait_stops(self):
+        clock = FakeClock()
+        usage = {"five_hour": {"percent": 95.0, "resets_at": clock.now + 3600},
+                 "weekly": {"percent": 93.0, "resets_at": clock.now + 10 * 3600}}
+        line, state = self.drive(usage=usage, clock=clock)
+        self.assertTrue(line.startswith("STATUS: usage-held"), line)
+        self.assertIn("(5-hour, weekly)", line)
+        self.assertEqual(clock.slept, [])
+
+    def test_a_wait_keeps_the_window_that_did_not_reset(self):
+        clock = FakeClock()
+        usage = {"five_hour": {"percent": 95.0, "resets_at": clock.now + 3600},
+                 "weekly": {"percent": 50.0, "resets_at": clock.now + 10 * 3600}}
+        line, state = self.drive(usage=usage, clock=clock)
+        self.assertEqual([(w["id"], w["why"]) for w in state["waits"]], [("S0", "gate")])
+        self.assertNotIn("five_hour", state["usage"]["readings"])
+        self.assertEqual(state["usage"]["readings"]["weekly"]["percent"], 50.0)
+
+    def test_the_weekly_warning_is_written_once(self):
+        clock = FakeClock()
+        line, state = self.drive({"FAKE_WINDOWS": json.dumps({"S0": [0.10, 0.20], "S1": [0.20, 0.30]}),
+                                  "FAKE_WEEKLY": json.dumps({"S0": [0.86, 0.86], "S1": [0.86, 0.86]}),
+                                  "FAKE_RESET": str(int(clock.now + 7200))}, clock=clock)
+        self.assertEqual(len([e for e in self.events() if "weekly limit" in e]), 1, self.events())
+        self.assertIn("weekly limit at 86%", line)
+        self.assertIn("weekly limit at 86%", state["usage"]["warning"])
+        self.assertIn("weekly limit at 86%", self.status_text())
+
+    def test_a_seed_from_another_login_is_replaced_and_named(self):
+        clock = FakeClock()
+        reset = clock.now + 7200
+        usage = {"weekly": {"percent": 40.0, "resets_at": reset + 3 * 86400}}
+        line, state = self.drive({"FAKE_WINDOWS": json.dumps({"S0": [0.10, 0.20]}),
+                                  "FAKE_RESET": str(int(reset))}, usage=usage, clock=clock)
+        self.assertEqual(state["usage"]["readings"]["weekly"]["resets_at"], int(reset) + 86400)
+        self.assertIn("another login", state["usage"]["seed_note"])
+
+    def test_a_limited_stage_is_not_averaged(self):
+        clock = FakeClock()
+        line, state = self.drive({"FAKE_MODE": "limit", "FAKE_STAGE": "S0",
+                                  "FAKE_WINDOWS": json.dumps({"S0": [0.10, 0.20]}),
+                                  "FAKE_RESET": str(int(clock.now + 3600))}, clock=clock)
+        self.assertEqual(self.outcomes(state)[:2], [("S0", "stage-limited"), ("S0", "done")])
+        self.assertEqual(self.driver.samples["five_hour"], [("opus", 10.0)])
+
+    def test_a_hold_with_no_reset_time_does_not_wait(self):
+        clock = FakeClock()
+        line, state = self.drive(usage={"five_hour": {"percent": 85.0, "resets_at": None}}, clock=clock)
+        self.assertNotIn("waits", state)
+        self.assertEqual(clock.slept, [])
+        self.assertIn("no later reset to wait for", state["usage"]["gate"])
+
     def test_a_hold_past_the_longest_wait_stops_before_the_stage(self):
         clock = FakeClock()
-        line, state = self.drive(usage={"percent": 92.0, "resets_at": clock.now + 10 * 3600}, clock=clock)
+        line, state = self.drive(usage={"five_hour": {"percent": 92.0, "resets_at": clock.now + 10 * 3600}},
+                                 clock=clock)
         self.assertTrue(line.startswith("STATUS: usage-held"), line)
         self.assertIn("S0 waits for the reset", line)
         self.assertEqual(state["stages"], [])
@@ -940,7 +975,6 @@ class DriverLoop(LoopBase):
                                   "FAKE_RESET": str(int(clock.now - 10))}, clock=clock)
         self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
         self.assertNotIn("waits", state)
-        self.assertIn("just reset", state["usage"]["gate"])
 
     def test_no_reading_says_once_the_gate_was_skipped(self):
         line, state = self.drive()
@@ -956,6 +990,24 @@ class DriverLoop(LoopBase):
         gate = json.loads(out.read_text(encoding="utf-8"))["usage_gate"]
         self.assertTrue(gate["hold"])
         self.assertIn("S0 waits for the reset", gate["line"])
+
+    def next_json(self, *args):
+        with contextlib.redirect_stdout(out := io.StringIO()):
+            prl.main(["next", "--repo", str(self.repo), *args])
+        return json.loads(out.getvalue())
+
+    def test_next_holds_on_the_weekly_seed(self):
+        data = self.next_json("--usage-weekly-percent", "93",
+                              "--usage-weekly-resets-at", str(int(prl.time.time()) + 3600))
+        self.assertTrue(data["usage_gate"]["hold"])
+        self.assertEqual(data["start_together"], [])
+        self.assertIn("weekly limit at 93%", data["usage_warning"])
+
+    def test_next_refuses_half_a_weekly_seed(self):
+        with self.assertRaises(prl.PlanError) as caught:
+            prl.cmd_next(prl.build_parser().parse_args(
+                ["next", "--repo", str(self.repo), "--usage-weekly-percent", "93"]))
+        self.assertIn("--usage-weekly-percent and --usage-weekly-resets-at", str(caught.exception))
 
     # --- a dead or hung driver, and orphaned stage sessions ---
 
@@ -1166,7 +1218,10 @@ class ParallelLoop(LoopBase):
         self.assertTrue(line.startswith("STATUS: gated"), line)
         self.assertGreaterEqual(self.span("S3")[1], self.span("S1")[2])
         self.assertGreater(self.most_at_once(), prl.START_AT_ONCE)
-        self.assertEqual(state["usage"]["max_jump"], 5.0)
+        # The fake reports 10% then 15% for every stage: the first moves 5 points,
+        # a stage that starts once 15% is current moves none.
+        self.assertIn(("sonnet", 5.0), self.driver.samples["five_hour"])
+        self.assertLessEqual(set(self.driver.samples["five_hour"]), {("sonnet", 5.0), ("sonnet", 0.0)})
         self.assertNotIn("waits", state)
 
     def test_short_usage_starts_nothing_new_until_the_reset(self):

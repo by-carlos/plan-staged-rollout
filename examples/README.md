@@ -50,7 +50,7 @@ The discipline the [plugin README](../README.md) describes, in practice:
 
 ### Two honest caveats
 
-- At three implementation stages, this toy sits *below* the ~four-session
+- At three implementation stages, this toy sits *below* the ~10-session
   floor where the scaffold pays off — it is sized for readability, not as a
   sizing recommendation. See "When NOT to use it" in the skill.
 - The example is inert where it lives: the plugin's SessionStart hook only

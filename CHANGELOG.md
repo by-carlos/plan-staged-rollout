@@ -10,6 +10,10 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **Agreed designs have a documented home.** `skills/staged-rollout/references/designs.md` says where a dated design is saved (including the new `designs_folder` key in `plan-staged-rollout.toml`) and when an issue may link one.
+
 ### Fixed
 
 - **A `create-issue` run writes one accurate tally line, also when it files

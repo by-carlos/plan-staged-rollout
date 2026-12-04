@@ -549,6 +549,27 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   per issue for bringing back the noise. Revisit: if something starts reading
   the field per key. Source: #360
 
+## Designs
+
+Paths: `skills/staged-rollout/references/designs.md`, `docs/ticket-templates.md`
+
+- **`designs.md` is the single owner of the designs-folder convention and stays
+  self-contained: no relative links and no dependency on another plugin.** —
+  by-carlos/tensei is to vendor it byte-identically. A free-text line in a
+  global instructions file as the setting was rejected, because two copies
+  behind an unnamed setting drift apart. Revisit: if no second plugin ends up
+  carrying a copy. Source: #359
+- **A repository's `docs/designs/` is used only when it already exists or its
+  owner asks; otherwise the `designs_folder` setting, then the default under
+  the Claude config directory, applies.** — creating the folder unasked would
+  commit a design to a repository that may be public, and would leave the
+  setting without effect inside any repository. Revisit: if designs that
+  belong in a repository keep landing outside it. Source: #359
+- **An issue links a design only when it is committed under a repository's
+  `docs/designs/`; otherwise the needed lines are copied into the issue body.**
+  — a link to a local folder publishes a personal path in a public issue and
+  breaks on every other machine. Revisit: never. Source: #359
+
 ## Decisions format
 
 Paths: `skills/staged-rollout/references/decisions-format.md`

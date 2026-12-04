@@ -1,0 +1,130 @@
+"""Scripted check for `scripts/usage_limits.py`, the usage-limit rules.
+
+Covers the start rules for one stage alone and beside running stages, the
+wrap line, the weekly warning, averages, the wait rule, time parsing and the
+shared usage file.
+
+Run from the repo root:
+    python -m unittest discover -s skills/staged-rollout/tests -v
+"""
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+
+
+def load(name):
+    if str(SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+ul = load("usage_limits")
+
+
+class StartRules(unittest.TestCase):
+    def test_alone(self):
+        h = ul.holds_alone
+        self.assertFalse(h("five_hour", None, None, None))
+        self.assertFalse(h("five_hour", 60.0, 90.0, 90.0))   # the 60% minimum
+        self.assertTrue(h("five_hour", 60.1, 35.0, None))
+        self.assertFalse(h("five_hour", 74.0, 21.0, None))   # lands on 95
+        self.assertTrue(h("five_hour", 74.1, 21.0, None))
+        self.assertTrue(h("five_hour", 90.0, 0.0, None))     # wrap line, whatever the average
+        self.assertFalse(h("five_hour", 79.9, None, None))
+        self.assertTrue(h("five_hour", 80.0, None, None))
+        self.assertTrue(h("five_hour", 70.0, None, 26.0))    # other models' average
+        self.assertFalse(h("weekly", 90.0, 2.0, None))
+        self.assertTrue(h("weekly", 90.1, 2.0, None))
+        self.assertTrue(h("weekly", 90.0, None, None))
+        self.assertTrue(h("weekly", 92.0, 0.0, None))
+
+    def test_beside(self):
+        a = ul.allows_beside
+        self.assertTrue(a("five_hour", 10.0, None, [None, None], 1))
+        self.assertFalse(a("five_hour", 10.0, None, [None] * 3, 2))
+        self.assertTrue(a("five_hour", 50.0, 20.0, [20.0, 20.0], 1))   # 90
+        self.assertFalse(a("five_hour", 50.1, 20.0, [20.0, 20.0], 1))  # no 95 beside others
+        self.assertFalse(a("five_hour", 55.0, 20.0, [20.0, 20.0], 1))  # no 60% minimum either
+        self.assertFalse(a("five_hour", 80.0, None, [1.0, 1.0], 1))    # unmeasured model
+        self.assertFalse(a("five_hour", 90.0, 0.0, [0.0, 0.0], 1))
+
+
+class Wrapping(unittest.TestCase):
+    def test_wrap_lines_and_latest_reset(self):
+        got = ul.wrap_check({"five_hour": {"percent": 90, "resets_at": 200.0},
+                             "weekly": {"percent": 92, "resets_at": 900.0}}, now=100.0)
+        self.assertEqual((got["windows"], got["resets_at"]), (["five_hour", "weekly"], 900.0))
+        self.assertIsNone(ul.wrap_check({"five_hour": {"percent": 89.9, "resets_at": 200.0}}, 100.0))
+
+    def test_a_wrapping_window_with_no_reset_leaves_the_reset_unknown(self):
+        got = ul.wrap_check({"five_hour": {"percent": 95, "resets_at": 200.0},
+                             "weekly": {"percent": 93, "resets_at": None}}, now=100.0)
+        self.assertIsNone(got["resets_at"])
+        self.assertIn("5-hour", got["line"])
+
+    def test_a_passed_reset_counts_as_zero(self):
+        self.assertIsNone(ul.wrap_check({"five_hour": {"percent": 99, "resets_at": 50.0}}, 100.0))
+        self.assertEqual(ul.current({"percent": 99, "resets_at": 50.0}, 100.0),
+                         {"percent": 0.0, "resets_at": None})
+        self.assertIsNone(ul.current(None, 100.0))
+
+    def test_weekly_warning(self):
+        self.assertIsNone(ul.weekly_warning({"percent": 84.9, "resets_at": None}))
+        self.assertIsNone(ul.weekly_warning(None))
+        text = ul.weekly_warning({"percent": 85.0, "resets_at": None})
+        self.assertTrue(text.startswith("weekly limit at 85%"))
+
+    def test_average_and_wait(self):
+        samples = [("opus", 20.0), ("opus", 30.0), ("sonnet", 10.0)]
+        self.assertEqual((ul.average(samples, "opus"), ul.average(samples)), (25.0, 20.0))
+        self.assertIsNone(ul.average(samples, "haiku"))
+        self.assertIsNone(ul.average([]))
+        self.assertTrue(ul.can_wait(3600.0, 0.0, 3660.0))
+        self.assertFalse(ul.can_wait(3601.0, 0.0, 3660.0))   # reset plus the 60 s margin
+        self.assertFalse(ul.can_wait(None, 0.0, 3660.0))
+
+    def test_max_wait_seconds(self):
+        self.assertEqual(ul.max_wait_seconds({}), 6 * 3600)
+        self.assertEqual(ul.max_wait_seconds({"CLAUDE_STAGE_MAX_WAIT_HOURS": "2"}), 7200)
+        self.assertEqual(ul.max_wait_seconds({"CLAUDE_STAGE_MAX_WAIT_HOURS": "x"}), 6 * 3600)
+        self.assertEqual(ul.max_wait_seconds({"CLAUDE_STAGE_MAX_WAIT_HOURS": "-1"}), 6 * 3600)
+
+
+class TimesAndFile(unittest.TestCase):
+    def test_parse_time(self):
+        self.assertEqual(ul.parse_time("1700000000"), 1700000000.0)
+        self.assertEqual(ul.parse_time("2023-11-14T22:13:20Z"), 1700000000.0)
+        self.assertEqual(ul.parse_time("2023-11-14T22:13:20"), 1700000000.0)  # naive = UTC
+        with self.assertRaises(ValueError):
+            ul.parse_time("nonsense")
+        self.assertEqual(ul.clock_text(None), "an unknown time")
+        self.assertEqual(ul.clock_text(1700000000.0), "2023-11-14 22:13 UTC")
+
+    def test_usage_file_round_trip_and_bad_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "usage.json"
+            readings = {"five_hour": {"percent": 40.0, "resets_at": 500.0},
+                        "weekly": {"percent": 10.0, "resets_at": None}}
+            ul.write_usage(path, readings)
+            self.assertEqual(ul.read_usage(path), readings)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["usage.json"])
+            path.write_text(json.dumps({"five_hour": {"percent": "x"}, "weekly": {"percent": 5,
+                                        "resets_at": 9}, "other": {"percent": 1, "resets_at": 1}}))
+            self.assertEqual(ul.read_usage(path), {"weekly": {"percent": 5.0, "resets_at": 9.0}})
+            for text in ('{"five_hour"', "[]", ""):
+                path.write_text(text)
+                self.assertEqual(ul.read_usage(path), {})
+            self.assertEqual(ul.read_usage(Path(tmp) / "missing.json"), {})
+
+
+if __name__ == "__main__":
+    unittest.main()

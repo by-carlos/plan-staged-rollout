@@ -179,9 +179,9 @@ ask with the brief (step 8) — plus the commit OK (step 9).
 
    **Programme check** — after the pushback and shape check in step 2, never
    before. Count the outcomes in the confirmed requirements that could each
-   merge into `main` on their own and that each still meet the plan line;
-   an outcome below the line takes one of step 2's other shapes — a count of outcomes, never of
-   stages, which are not known until step 4. Two or more: put a **Needs you**
+   merge into `main` on their own and that each still meet the plan line (an
+   outcome below the line takes one of step 2's other shapes) — a count of
+   outcomes, never of stages, which are not known until step 4. Two or more: put a **Needs you**
    decision in the batch proposing a **programme** — one plan per outcome, in
    running order, each closing into `main` through its own final PR — with
    the outcomes listed and a recommended answer. Accepted: this bootstrap

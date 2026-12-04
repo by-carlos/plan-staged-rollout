@@ -57,7 +57,8 @@ with no design you could write down, and for one inseparable step. The
 
 ## Choosing
 
-- **One session** fits a build you can hold in one to three sessions, one
+- **One session** (or linked tickets worked as a chain of sessions) fits a
+  build under about 10 sessions, one
   that you will finish in a sitting, or one where the design is still moving.
 - **Many sessions** fits a build with about 10 or more sessions of work, a
   solution design, and something only a plan gives — parallel waves, risky

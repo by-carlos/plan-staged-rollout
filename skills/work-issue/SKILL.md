@@ -261,7 +261,9 @@ Then run `assess` again with `--repo` and `--base` and continue from its new
      other is "work it as one ticket anyway".
    - **On the split:** hand it to `create-issue`, with the worked ticket as
      the parent that holds the design and each child linked as below. This
-     run writes no code.
+     run writes no code and ends without a pull request: one comment on the
+     ticket saying it was split, after a `Post it?` yes, then record the run
+     as `abandoned` (section 11).
 
    **Parent and child per tracker** (proposed):
    - GitHub: sub-issues.

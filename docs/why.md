@@ -121,8 +121,9 @@ final review read it.
 
 ## When *not* to use this
 
-- **Work that fits in one to three sessions.** The scaffold has a floor cost;
-  below roughly four sessions of work, just do the work.
+- **Work under about 10 sessions, or that needs nothing only a plan gives.**
+  The scaffold has a floor cost; below that line, do the work as one session
+  or as linked tickets worked as a chain of sessions with handoffs.
 - **Exploratory work with no settleable design.** If every session would
   legitimately rewrite the frozen decisions, there is nothing to freeze yet.
 - **Work that can't be decomposed.** One giant inseparable step gains nothing

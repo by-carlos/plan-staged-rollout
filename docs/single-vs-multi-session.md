@@ -6,8 +6,8 @@
 relies on that conversation to remember. A staged rollout cuts the build into
 stages, runs each in a fresh session, and relies on files in your repo to
 remember. The second costs a fixed setup effort and pays it back on builds
-that are big, long-lived or shared. Below about four sessions of work, use one
-session.
+that are big, long-lived or shared. Below about 10 sessions of work, use one
+session, or a chain of linked tickets.
 
 This page compares the two on the same build. For the single-session side it
 uses the superpowers planning and execution skills as the example:
@@ -47,8 +47,11 @@ fits.
 - **A fresh session knows only what was written down.** Notes replace the
   tacit context a long session would have carried, so they have to be good.
 
-That is the **floor cost**. Below roughly four sessions of work, the setup
-costs more than it saves: use one session. The same goes for exploratory work
+That is the **floor cost**. Below about 10 sessions of work, or when nothing
+needs what only a plan gives (parallel waves, risky writes needing the
+evidence ledger, a review worth its cost), the setup costs more than it
+saves: use one session, or linked tickets worked as a chain of sessions with
+handoffs. The same goes for exploratory work
 with no design you could write down, and for one inseparable step. The
 [full list](why.md#when-not-to-use-this) is on the Why page.
 
@@ -56,8 +59,9 @@ with no design you could write down, and for one inseparable step. The
 
 - **One session** fits a build you can hold in one to three sessions, one
   that you will finish in a sitting, or one where the design is still moving.
-- **Many sessions** fits a build with four or more sessions of work, parts
-  that depend on each other, work you want to stop for days and resume exactly,
+- **Many sessions** fits a build with about 10 or more sessions of work, a
+  solution design, and something only a plan gives — parallel waves, risky
+  writes, a review worth its cost — parts that depend on each other, work you want to stop for days and resume exactly,
   or a build several people or machines touch.
 - **Both** is common. Brainstorm in a single session, then let `plan-stages`
   cut the result into stages. Inside each stage the single-session skills still

@@ -437,7 +437,7 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`
+Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -540,6 +540,14 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   session's stop comment is neither a decision nor a question. Revisit: if a
   real run shows a point missing or misfiled in a digest, or effort-log data
   puts the break-even somewhere else. Source: #342
+- **`create-issue` writes one effort-log tally line per run, once nothing is
+  left to post, with counts summed over the drafts and every posted key
+  comma-joined in the `ticket` string.** — a line written at the first gate
+  answer had no key yet, and the run's cost is what the log is for. A joined
+  string keeps the field's type; a list or a new field was rejected for
+  changing what a reader of the log sees on single-issue rows, and one line
+  per issue for bringing back the noise. Revisit: if something starts reading
+  the field per key. Source: #360
 
 ## Decisions format
 

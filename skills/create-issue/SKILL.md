@@ -316,23 +316,31 @@ Then `AskUserQuestion`, header `Post it?`, options "Post it
 with the change; "Don't post" ends the run with the draft's path. A dry run
 ends at the preview instead.
 
-**Tally line (opt-in).** Once per run, on the first gate answer (or at the
-preview, for a dry run), record what the gap review produced and whether it
-changed the ticket:
+**Tally line (opt-in).** One line per run, however many tickets it files,
+recording what the gap review produced and whether it changed them. Write it
+only when the run has nothing left to post: after the last ticket's step 8,
+after the last gate answer when nothing is to be posted, or at the preview for
+a dry run. A run that stops early (a denied or failed write) writes it as it
+stops. Never write it at a gate answer while a post is still to come: no key
+exists yet.
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally   --work <folder> --gate <posted|edited-first|not-posted|dry-run>   [--ticket <key or number>] [--answers-edited]
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally \
+  --work <folder> [--work <folder> ...] --gate <posted|edited-first|not-posted|dry-run> \
+  [--ticket <key or number> ...] [--answers-edited]
 ```
 
-- `--gate` is the answer: "Post it" is `posted`, "Edit first" is
-  `edited-first`, "Don't post" is `not-posted`, a dry run is `dry-run`. An
-  edited draft that returns to the gate writes no second line.
-- `--ticket` is passed on `posted` only, after step 7 returns the key; without
-  it the line reads "not posted".
+- `--work` is repeated once per draft's folder, in one call; the script sums
+  the counts. Never one call per draft.
+- `--gate` is one answer for the run. A dry run is `dry-run`. Otherwise it is
+  `edited-first` when any gate was answered "Edit first", else `posted` when
+  any ticket was posted or "Post it" was answered, else `not-posted`.
+- `--ticket` is repeated once for every key step 7 returned, whatever the
+  `--gate` value; with none, the line reads "not posted".
 - `--answers-edited` is passed when an answered question (step 4.5, 4.8)
-  changed the draft. Applied nits are counted from `review-filtered.json`.
+  changed any draft. Applied nits are counted from each `review-filtered.json`.
   The script reads that file, `review-skipped.json` and `draft.json` from
-  the work folder; do not re-read or re-judge the draft for it.
+  each work folder; do not re-read or re-judge a draft for it.
 - With `CLAUDE_EFFORT_LOG` unset, the script writes nothing and exits 0. A
   failure is reported in one line and never stops or alters the run.
 

@@ -507,7 +507,7 @@ class UnblockedTests(unittest.TestCase):
         r = wc.unblocked(merged, others, DEFAULT_GH)
         self.assertEqual([u["key"] for u in r["unblocked"]], ["2"])
         self.assertEqual(r["unblocked"][0]["tier"], "sonnet-low")
-        self.assertEqual(r["unblocked"][0]["command"], "/tickets:work-issue 2")
+        self.assertEqual(r["unblocked"][0]["command"], "/plan-staged-rollout:work-issue 2")
         self.assertEqual(r["unblocked"][0]["mode"], "act")
         self.assertEqual(r["still_blocked"][0]["waiting_on"], ["9"])
         self.assertEqual([c["key"] for c in r["already_closed"]], ["4"])
@@ -518,6 +518,30 @@ class UnblockedTests(unittest.TestCase):
         self.assertEqual(r["unblocked"], [])
         self.assertIn("9", r["unchecked"][0]["reason"])
 
+    def test_a_freed_issue_in_another_repo_is_named_with_its_repo(self):
+        merged = linked("1", blocks=["example-org/gadgets#2"], target={"repo": "example-org/widgets"})
+        # the link back is written from the blocked issue's side, in whatever case it was typed
+        others = [linked("2", blocked_by=["example-org/Widgets#1"], target={"repo": "example-org/gadgets"})]
+        r = wc.unblocked(merged, others, DEFAULT_GH)
+        self.assertEqual([u["key"] for u in r["unblocked"]], ["example-org/gadgets#2"])
+        self.assertEqual(r["unblocked"][0]["command"],
+                         "/plan-staged-rollout:work-issue example-org/gadgets#2")
+
+    def test_the_same_number_in_two_repos_is_two_issues(self):
+        def gh(repo, key, **kw):
+            return linked(key, target={"repo": f"example-org/{repo}"}, **kw)
+        merged = gh("widgets", "1", blocks=["2", "example-org/gadgets#2"])
+        others = [
+            gh("widgets", "2", blocked_by=["1"]),
+            # its blocker "1" is gadgets#1, still open, not the merged widgets#1
+            gh("gadgets", "2", blocked_by=["example-org/widgets#1", "1"]),
+            gh("gadgets", "1"),
+        ]
+        r = wc.unblocked(merged, others, DEFAULT_GH)
+        self.assertEqual([u["command"] for u in r["unblocked"]], ["/plan-staged-rollout:work-issue 2"])
+        self.assertEqual([(b["key"], b["waiting_on"]) for b in r["still_blocked"]],
+                         [("example-org/gadgets#2", ["example-org/gadgets#1"])])
+
     def test_jira_blocks_links(self):
         def jira(key, state, links, **kw):
             return dict(tracker="jira", key=key, title=key, url=None, state=state, links=links,
@@ -527,7 +551,7 @@ class UnblockedTests(unittest.TestCase):
         merged = jira("WID-1", "Done", [dict(out, target="WID-2")])
         r = wc.unblocked(merged, [jira("WID-2", "To Do", [dict(inn, target="WID-1")],
                                        fields={"effort": "opus-high"})], DEFAULT_JIRA)
-        self.assertEqual(r["unblocked"][0]["command"], "/tickets:work-issue WID-2")
+        self.assertEqual(r["unblocked"][0]["command"], "/plan-staged-rollout:work-issue WID-2")
         self.assertEqual(r["unblocked"][0]["tier"], "opus-high")
         self.assertEqual(r["unblocked"][0]["mode"], "guide")  # no AI prompt: guide-only, no tier check
 

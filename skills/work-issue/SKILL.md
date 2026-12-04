@@ -410,10 +410,12 @@ Act mode only, right after a confirmed merge and before the closing line. The me
    fetch, the same way (same adapter and flags), every ticket it blocks
    (GitHub `blocking`, Jira "Blocks" links) and every other ticket that
    blocks any of those (their `blockedBy`, or inward "Blocks" links).
-   Save the tickets it blocks plus those other blockers as one JSON list,
-   `others.json`. More than 10 tickets in all: fetch the first 10 and say
-   the rest were not checked. A fetch that fails is said, and that ticket
-   is left out.
+   A GitHub link target written `owner/repo#N` is in that repository: fetch
+   it with that `--repo`; a bare number is in the repository of the ticket
+   that lists it. Save the tickets it blocks plus those other blockers as
+   one JSON list, `others.json`. More than 10 tickets in all: fetch the
+   first 10 and say the rest were not checked. A fetch that fails is said,
+   and that ticket is left out.
 2. `work unblocked --merged ticket.json --others others.json --template template.json`.
    `unblocked` lists the tickets whose blockers are all done now. A ticket
    in `unchecked` (a blocker that could not be confirmed) or `still_blocked`

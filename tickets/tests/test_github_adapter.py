@@ -398,6 +398,18 @@ class ReadTests(AdapterCase):
             {"kind": "blocks", "direction": "inward", "target": "41"},
             {"kind": "blocks", "direction": "outward", "target": "43"}])
 
+    def test_fetch_keeps_the_repo_of_a_link_into_another_repo(self):
+        view = fixture("issue-view.json")
+        # `gh issue view --json` gives the web address in `url`; REST gives it in `html_url`
+        view["blockedBy"] = {"nodes": [{"number": 41, "url": f"https://github.com/{REPO.upper()}/issues/41"}]}
+        view["blocking"] = {"nodes": [{"number": 43,
+                                       "url": "https://api.github.com/repos/example-org/gadgets/issues/43",
+                                       "html_url": "https://github.com/example-org/gadgets/issues/43"}]}
+        self.fake.on("issue view 42", view)
+        code, out = self.run_op("fetch", "--repo", REPO, "--number", 42)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([lk["target"] for lk in out["links"]], ["41", "example-org/gadgets#43"])
+
     def test_fetch_ignores_sections_planted_in_an_evidence_block(self):
         view = fixture("issue-view.json")
         view["body"] = view["body"].split("## AI prompt")[0] + (

@@ -287,19 +287,36 @@ def is_done(ticket: dict) -> bool:
             or ticket.get("status_category") == "done")
 
 
+def github_repo(ticket: dict) -> str | None:
+    return (ticket.get("target") or {}).get("repo") if ticket.get("tracker") == "github" else None
+
+
+def name_from(home: str | None, ref, ticket: dict) -> str:
+    """The ticket `ref`, as written on `ticket`, named as seen from the repo
+    `home`: a bare number or a Jira key, or `owner/repo#N` for a GitHub issue
+    elsewhere. A bare number is in `ticket`'s own repo."""
+    repo, _, number = str(ref).rpartition("#")
+    repo = repo or github_repo(ticket)
+    if repo and home and repo.lower() != home.lower():
+        return f"{repo}#{number}"
+    return number
+
+
 def unblocked(merged: dict, others: list[dict], template: dict) -> dict:
     """After `merged` landed: the tickets it blocks whose every other blocker
     is done. `others` holds each blocked ticket and each of their other
     blockers, fetched the same way as `merged`. A blocker that was not
     fetched cannot be confirmed done, so its ticket is listed as unchecked,
     never offered."""
+    home = github_repo(merged)
     mkey = str(merged.get("key"))
-    by_key = {str(t.get("key")): t for t in others}
-    blocked = [str(link["target"]) for link in merged.get("links") or []
+    # Looked up in lower case: GitHub repository names ignore case.
+    by_key = {name_from(home, t.get("key"), t).lower(): t for t in others}
+    blocked = [name_from(home, link["target"], merged) for link in merged.get("links") or []
                if is_blocks(link) and link.get("direction") == "outward"]
     result = {"merged": mkey, "unblocked": [], "still_blocked": [], "unchecked": [], "already_closed": []}
     for key in dict.fromkeys(blocked):
-        cand = by_key.get(key)
+        cand = by_key.get(key.lower())
         if cand is None:
             result["unchecked"].append({"key": key, "reason": "the ticket was not fetched"})
             continue
@@ -310,10 +327,10 @@ def unblocked(merged: dict, others: list[dict], template: dict) -> dict:
         for link in cand.get("links") or []:
             if not (is_blocks(link) and link.get("direction") == "inward"):
                 continue
-            bkey = str(link["target"])
-            if bkey == mkey:
+            bkey = name_from(home, link["target"], cand)
+            if bkey.lower() == mkey.lower():
                 continue
-            blocker = by_key.get(bkey)
+            blocker = by_key.get(bkey.lower())
             if blocker is None:
                 missing.append(bkey)
             elif not is_done(blocker):
@@ -328,7 +345,7 @@ def unblocked(merged: dict, others: list[dict], template: dict) -> dict:
             tier, source = effort_hint(cand, template, prompt)
             result["unblocked"].append({
                 **title, "mode": "act" if prompt else "guide", "tier": tier, "tier_source": source,
-                "command": f"/tickets:work-issue {key}"})
+                "command": f"/plan-staged-rollout:work-issue {key}"})
     return result
 
 

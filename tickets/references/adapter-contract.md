@@ -66,6 +66,9 @@ section's text, or `null`) and `ai_prompt_section` (that section's title, or
 `ticket_core.ai_prompt_of`; an empty section is no prompt. `work_core.py` reads
 them as they are.
 
+In a fetched GitHub Ticket a link's `target` is a bare number for an issue in
+the ticket's own repository, and `owner/repo#N` for one elsewhere.
+
 For Jira, `target` is `{"site": "...", "project": "KEY"}`.
 
 A **draft** is a Ticket plus an optional `draft_notes` object, which is never

@@ -12,6 +12,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`work-issue` sizes the work once the approach is agreed.** Work that fits
+  one session goes ahead. Longer work first asks which parts can be dropped or
+  deferred, then offers to split it into child issues under a parent that holds
+  the design (handed to `create-issue`) or to work it as one ticket anyway. The
+  skill and `DECISIONS.md` state the proposed parent and child links: GitHub
+  sub-issues; on Jira a `relates` link plus the design link, unless a template
+  allows Epic.
 - **Agreed designs have a documented home.** `skills/staged-rollout/references/designs.md` says where a dated design is saved (including the new `designs_folder` key in `plan-staged-rollout.toml`) and when an issue may link one.
 
 ### Fixed

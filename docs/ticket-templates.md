@@ -70,7 +70,7 @@ tracker's template and inherit the other.
 
 The same two files, with the same precedence, take a `designs_folder` key. It
 is not a template setting: it names the folder where an agreed design is saved
-when the repository has no `docs/designs/` of its own.
+when it does not go into a repository's `docs/designs/`.
 
 ```toml
 designs_folder = "path/to/designs"

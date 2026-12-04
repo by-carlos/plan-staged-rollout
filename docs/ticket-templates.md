@@ -66,6 +66,21 @@ ticket_template = { github = "templates/mine.toml", jira = "templates/team.toml"
 The repo file overrides the user file key by key, so a repo can change one
 tracker's template and inherit the other.
 
+### The designs folder
+
+The same two files, with the same precedence, take a `designs_folder` key. It
+is not a template setting: it names the folder where an agreed design is saved
+when it does not go into a repository's `docs/designs/`.
+
+```toml
+designs_folder = "path/to/designs"
+```
+
+A relative path resolves against the config file's own directory. The whole
+convention, including the default folder and when an issue may link a design,
+is in
+[`skills/staged-rollout/references/designs.md`](../skills/staged-rollout/references/designs.md).
+
 ## Check it
 
 ```

@@ -324,7 +324,9 @@ It is also the answer when a plan turns out to be two: close the current one
 as a milestone and start the next,
 [as re-planning describes](#the-design-changed-how-do-i-re-plan).
 
-So the ladder is: one to three sessions is a ticket, one outcome is a plan,
+So the ladder is: one to three sessions is a ticket, more pieces under about
+10 sessions are linked tickets worked as a chain, one outcome past the plan
+line is a plan,
 several outcomes that could each ship on their own is a programme. See
 [Plan](staged-rollout.md#1-plan--plan-stages-project-idea).
 

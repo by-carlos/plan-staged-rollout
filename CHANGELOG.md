@@ -21,6 +21,22 @@ elsewhere. See 0.4.0 for the split.
   allows Epic.
 - **Agreed designs have a documented home.** `skills/staged-rollout/references/designs.md` says where a dated design is saved (including the new `designs_folder` key in `plan-staged-rollout.toml`) and when an issue may link one.
 
+- **`/plan-stages` pushes back on oversized work before decomposing.** It asks
+  what can be dropped or deferred, checks the rest against a shape table (child
+  issue, "blocked by" chain, related link or plan), and recommends a parent
+  issue with children when that covers the work. Pieces under the plan line run
+  as a chain of sessions with handoffs. The programme check now runs only on
+  outcomes that each still meet the plan line.
+
+### Changed
+
+- **The plan line moves from about four to about 10 sessions.** A plan also
+  needs a solution design and something only a plan gives (parallel waves,
+  risky writes needing the evidence ledger, a review worth its cost). The
+  README, docs, skill, plan-review reference and `DECISIONS.md` now agree.
+  `skills/staged-rollout/references/plan-review.md` changed, so by-carlos/tensei
+  needs its vendored copy re-synced after the release.
+
 ### Fixed
 
 - **The command `work-issue` prints for a ticket freed by a merge now runs, and

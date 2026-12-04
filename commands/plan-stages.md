@@ -54,14 +54,40 @@ ask with the brief (step 8) — plus the commit OK (step 9).
 2. **Requirements and playback — before any decision.** Capture what the user
    needs before deciding how to build it.
 
-   **Size first.** A plan is for work of roughly four or more sessions — the
-   line the skill's *When NOT to use it* already draws. Work that fits one
-   issue is small: its acceptance criteria are the spec, it gets no brief and
-   no plan review, and it belongs in `work-issue` or a single session. Say so
-   and offer to stop rather than scaffolding it. There is no other size
-   metric: within a plan, depth scales by what the plan touches (step 7's lens
-   triggers), never by stage count. (The programme check in step 3 counts
-   independent outcomes, not stages, and is not a size metric.)
+   **Size first — push back before decomposing.** Plans stay lean by
+   default. Before anything is decomposed, in this order:
+
+   1. **Value first.** Ask what can be dropped or deferred: for each piece of
+      the ask, whether it is needed now, later, or not at all. Only what
+      survives is sized.
+   2. **Shape check.** Match what is left against this table:
+
+      | Relationship | Shape |
+      |---|---|
+      | Piece needs knowledge from the parent's design | Child issue (GitHub sub-issue / Jira child) |
+      | Piece must wait for another but shares no design | Chained: "blocked by" link |
+      | Independent, no shared design, no order | Related link |
+      | About 10+ sessions, a solution design, AND something only a plan gives (parallel waves, risky writes needing the evidence ledger, a review worth its cost) | Staged-rollout plan |
+
+      A piece can be both a child and blocked by a sibling. When a parent
+      issue with children covers the work, say so and recommend it; the user
+      decides. On Jira, this plugin's default template leaves out Epic and
+      Subtask, so recommend a relates link plus a design link instead of a
+      parent and children, unless the template allows Epic. Dependent pieces
+      under the plan line run as a chain of sessions with handoffs: say so
+      whenever you recommend splitting instead of a plan.
+   3. **The plan line.** A plan is for work of about 10 or more sessions that
+      has a solution design and needs something only a plan gives — parallel
+      waves, risky writes needing the evidence ledger, or a review worth its
+      cost. All three tests are decisive. Work that fails them is small: its
+      acceptance criteria are the spec, it gets no brief and no plan review,
+      and it belongs in `work-issue`, a single session, or one of the shapes
+      above. Say so and offer to stop rather than scaffolding it.
+
+   There is no other size metric: within a plan, depth scales by what the plan
+   touches (step 7's lens triggers), never by stage count. (The programme
+   check in step 3 counts independent outcomes, not stages, and is not a size
+   metric.)
 
    Then draw out the five requirement bullets of the `PLAN.md` template's
    `## Requirements` section from `$ARGUMENTS`, any issue it names, and what
@@ -151,9 +177,11 @@ ask with the brief (step 8) — plus the commit OK (step 9).
      recommended answer.
    - **Default for now** — a working default, flagged with when to revisit.
 
-   **Programme check.** Count the outcomes in the confirmed requirements that
-   could each merge into `main` on their own — a count of outcomes, never of
-   stages, which are not known until step 4. Two or more: put a **Needs you**
+   **Programme check** — after the pushback and shape check in step 2, never
+   before. Count the outcomes in the confirmed requirements that could each
+   merge into `main` on their own and that each still meet the plan line (an
+   outcome below the line takes one of step 2's other shapes) — a count of
+   outcomes, never of stages, which are not known until step 4. Two or more: put a **Needs you**
    decision in the batch proposing a **programme** — one plan per outcome, in
    running order, each closing into `main` through its own final PR — with
    the outcomes listed and a recommended answer. Accepted: this bootstrap

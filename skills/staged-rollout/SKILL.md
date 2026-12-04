@@ -23,15 +23,19 @@ the templates here.
 
 ## When to use it
 
-All of these true: the work spans multiple sessions (hours/days, roughly four+
+All of these true: the work spans multiple sessions (hours/days, about 10 or more
 sessions of work); it decomposes into ordered units with dependencies; you want
 to stop and resume freely; you care about keeping per-session token cost flat;
-and the design is settle-able (there are decisions worth freezing).
+the design is settle-able (there are decisions worth freezing); and it
+needs something only a plan gives (parallel waves, risky writes needing the
+evidence ledger, a review worth its cost).
 
 ## When NOT to use it
 
-- **Work that fits in one to three sessions.** The scaffold has a floor cost;
-  below ~four sessions, just do the work.
+- **Work under about 10 sessions, or that needs nothing only a plan gives**
+  (parallel waves, risky writes needing the evidence ledger, a review worth
+  its cost). The scaffold has a floor cost; below that line, do the work as
+  one session or as linked tickets run as a chain of sessions with handoffs.
 - **Exploratory work with no settle-able design.** If every session would
   legitimately rewrite the frozen decisions, there's nothing to freeze yet.
 - **Work that can't be decomposed.** One giant inseparable step gains nothing
@@ -91,7 +95,7 @@ commit — there is no extra stage.
   [`plan-review.md`](references/plan-review.md).
 
 **Depth by size.** No new size metric: the line is the one *When NOT to use
-it* already draws. Work that warrants a plan (about four or more sessions) is
+it* already draws. Work that warrants a plan (about 10 or more sessions) is
 big and gets all of the above. Work handled as a single issue is small — its
 acceptance criteria are the spec, with no brief and no plan review; tiny work
 has no ticket at all. Within a plan, depth scales by what the plan touches —

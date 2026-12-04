@@ -7,7 +7,7 @@ committed — so "reviewed before stage 1" holds by construction, with no extra
 stage. The review's record lives in `PLAN.md` › Plan review; the brief shows
 which lenses ran and why.
 
-**Who gets one.** Only work big enough for a plan — roughly four or more
+**Who gets one.** Only work big enough for a plan — about 10 or more
 sessions, the line `SKILL.md` *When NOT to use it* already draws. Work handled
 as a single issue is small: its acceptance criteria are the spec, and it gets
 no brief and no review. Tiny work has no ticket at all. Within a plan, depth

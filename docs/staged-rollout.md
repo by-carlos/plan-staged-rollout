@@ -80,8 +80,11 @@ Runs once. It first checks the session's weight, then captures what you need
 before it decides how to build it. The outcome lands directly in `PLAN.md`,
 not in a separate spec that would become a second source of truth.
 
-**Small work skips most of this.** A plan is for work of roughly four or more
-sessions. Work that fits one issue is small: its acceptance criteria are the
+**Small work skips most of this.** A plan is for work of about 10 or more
+sessions with a solution design and something only a plan gives (parallel
+waves, risky writes, a review worth its cost). `plan-stages` first asks what
+can be dropped or deferred, then whether linked issues (a parent with
+children, or a chain) cover the work. Work that fits one issue is small: its acceptance criteria are the
 spec, and it gets no brief and no plan review. `plan-stages` says so and
 offers to stop; [`work-issue`](tickets.md) or a single session fits better.
 An idea too vague to say what finished looks like, whose finish line names

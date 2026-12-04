@@ -28,20 +28,28 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   digest.** — no real plan ran inside the plan that built this, so a gate
   would have been a guess. Revisit: once a real plan's `plan-stages` row can
   be read off the log. Source: #226
-- **Plan versus ticket uses the existing line (about four or more sessions);
-  there is no other size metric, and work handled by `work-issue` gets no
-  brief and no plan review.** — stage count is known only after decomposing,
-  and not every plan starts from a sized issue. Revisit: never. Source: #226
+- **Plan versus ticket: a plan needs about 10 or more sessions, a solution
+  design, and something only a plan gives (parallel waves, risky writes
+  needing the evidence ledger, a review worth its cost) — all three tests
+  decisive, not about four sessions; `/plan-stages` asks what can be dropped
+  or deferred and checks the shape table before decomposing. There is no
+  other size metric, and work handled by `work-issue` gets no brief and no
+  plan review.** — the four-session line let oversized plans through, cut
+  later on value questions after the review had run; 10 is a starting value
+  with no measured basis. Revisit: once the effort log holds the real session
+  counts of five plans scaffolded under this line, or a plan that passed it
+  is cut by a third or more of its stages. Source: #226, #357
 - **`/plan-stages` ends by offering one session card per wave-0 stage, through
   `stage-run`'s desktop-app chip step; the printed command stays the handoff
   on every other surface.** — the desktop app can start top-level sessions,
   so forbidding the offer was wrong. Revisit: if the chip tools change.
   Source: #226
 - **`/plan-stages` proposes a programme when the requirements hold two or more
-  outcomes that can each merge into `main` alone — a count of outcomes, never
-  of stages.** — stages are known only after decomposing, and a stage count
-  would be the second size metric the line above rules out. Revisit: never.
-  Source: #227
+  outcomes that can each merge into `main` alone and each still meet the plan
+  line, checked only after the value-first pushback and the shape table — a
+  count of outcomes, never of stages.** — stages are known only after
+  decomposing, and a stage count would be the second size metric the line
+  above rules out. Revisit: never. Source: #227, #357
 - **A milestone reaches `main` only by closing its own plan: there is no
   milestone merge inside a plan, and no guard against GitHub's
   `delete_branch_on_merge`.** — a plan branch is only ever the head of its

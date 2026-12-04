@@ -472,8 +472,10 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   `[Spike]` title tag, a stated time box and a stated result.** — neither
   GitHub nor Jira ships a Spike type, and a title tag works where creating
   labels is forbidden. Jira's Epic and Subtask stay out because they group or
-  split other tickets. Revisit: if either tracker starts shipping a Spike
-  type. Source: #330
+  split other tickets, so a split links a child to its parent with GitHub
+  sub-issues, and on Jira with a `relates` link plus the design link in each
+  child, unless a template allows Epic (proposed). Revisit: if either tracker
+  starts shipping a Spike type. Source: #330, #356
 
 - **A multi-ticket `create-issue` run reads GitHub once, into one context pack
   that every drafting subagent is handed, writes each new ticket with one

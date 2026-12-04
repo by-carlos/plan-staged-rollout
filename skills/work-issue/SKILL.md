@@ -250,6 +250,30 @@ Then run `assess` again with `--repo` and `--base` and continue from its new
      ticket without a separate yes (header `Close?`). A Jira ticket is moved
      only to the template's `[work].status` names, never to a done status.
    - **Otherwise:** state a one-to-three-line plan and continue.
+4. **Size the agreed approach**, once the approach is agreed and before any
+   code. The scope gate judges the ticket before that; this judges the work
+   as agreed.
+   - **One session:** go ahead.
+   - **More than one session:** first ask the value question: which parts can
+     be dropped or deferred? Then ask, header `Split?`, with a fixed list of
+     two options. The list always includes
+     "split into child issues under a parent that holds the design"; the
+     other is "work it as one ticket anyway".
+   - **On the split:** hand it to `create-issue`, with the worked ticket as
+     the parent that holds the design and each child linked as below. This
+     run writes no code and ends without a pull request: one comment on the
+     ticket saying it was split, after a `Post it?` yes, then record the run
+     as `abandoned` (section 11).
+
+   **Parent and child per tracker** (proposed):
+   - GitHub: sub-issues.
+   - Jira: a `relates` link plus the design link in each child, unless a
+     template allows Epic.
+
+   A child links a design only when it is committed under a repository's
+   `docs/designs/`; otherwise copy the 3-5 lines it needs into the child and
+   link nothing
+   (`${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/designs.md`).
 
 ## 5. Branch
 

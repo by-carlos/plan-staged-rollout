@@ -391,6 +391,8 @@ Every adapter write ends with `readback` and `diff` and returns `VERIFIED`,
 On `FAILED`, give a ⚠️ warning naming each mismatched field; the adapter has
 already made its one repair, so do not repair again.
 
+After the run's last read-back, write the tally line (step 6).
+
 ## Rules that never bend
 
 - The pipeline is fixed once this skill is invoked. No step is skipped

@@ -7,7 +7,8 @@ Two jobs, deliberately kept in a script rather than in skill prose:
          say whether it has blown a generous budget for the declared scope.
   log    Append one NDJSON row describing how the run went.
   tally  Append one NDJSON row for a create-issue run: what the gap review
-         produced and whether it changed the ticket. Same log, same switch.
+         produced and whether it changed the tickets, summed over the run's
+         drafts. Same log, same switch.
   usage  Print this session's actuals -- wall-clock span and summed tokens,
          subagents included -- and the `Actuals:` line a stage's ledger notes
          carry. Reads only; never gated by `CLAUDE_EFFORT_LOG`.
@@ -398,35 +399,50 @@ def project_of(draft: dict | None) -> str | None:
     return None
 
 
+def read_draft_run(work: Path) -> tuple[dict | None, dict | None, dict | None]:
+    """One draft's work folder: the draft, its review and its recorded skip."""
+    return (
+        read_json(work / "draft.json"),
+        read_json(work / "review-filtered.json"),
+        read_json(work / "review-skipped.json"),
+    )
+
+
+def joined(values, separator: str = ", ") -> str | None:
+    """The distinct non-empty values in first-seen order, or None."""
+    return separator.join(dict.fromkeys(value for value in values if value)) or None
+
+
 def cmd_tally(args: argparse.Namespace) -> int:
     destination = os.environ.get("CLAUDE_EFFORT_LOG")
     if not destination:
         print("effortlog: CLAUDE_EFFORT_LOG unset, nothing logged")
         return 0
 
-    work = Path(args.work)
-    try:
-        draft = read_json(work / "draft.json")
-        filtered = read_json(work / "review-filtered.json")
-        skipped = read_json(work / "review-skipped.json")
-    except (OSError, ValueError) as exc:
-        return fail(f"could not read the run folder {work}: {exc}")
+    drafts = []
+    for folder in args.work:
+        work = Path(folder)
+        try:
+            drafts.append(read_draft_run(work))
+        except (OSError, ValueError) as exc:
+            return fail(f"could not read the run folder {work}: {exc}")
 
-    questions = (filtered or {}).get("questions") or []
-    nits = (filtered or {}).get("nits") or []
-    review = "ran" if filtered is not None else "skipped" if skipped is not None else "none"
+    reviews = [filtered for _, filtered, _ in drafts if filtered is not None]
+    skips = [skipped for _, _, skipped in drafts if skipped is not None]
+    questions = [q for review in reviews for q in review.get("questions") or []]
+    nits = sum(len(review.get("nits") or []) for review in reviews)
     row = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": "create-issue",
-        "project": project_of(draft),
-        "ticket": args.ticket or "not posted",
-        "review": review,
-        "skip_reason": (skipped or {}).get("reason"),
-        "blockers": int((filtered or {}).get("blockers") or 0),
+        "project": joined(project_of(draft) for draft, _, _ in drafts),
+        "ticket": joined(args.ticket or []) or "not posted",
+        "review": "ran" if reviews else "skipped" if skips else "none",
+        "skip_reason": joined((skipped.get("reason") for skipped in skips), "; "),
+        "blockers": sum(int(review.get("blockers") or 0) for review in reviews),
         "gaps": sum(1 for q in questions if q.get("severity") == "gap"),
         "questions_asked": len(questions),
-        "nits_applied": len(nits),
-        "gaps_dropped": len((filtered or {}).get("gaps_dropped") or []),
+        "nits_applied": nits,
+        "gaps_dropped": sum(len(review.get("gaps_dropped") or []) for review in reviews),
         "gate": args.gate,
         "changed_text": bool(nits) or bool(args.answers_edited),
         "session_id": session_id(),
@@ -463,9 +479,18 @@ def build_parser() -> argparse.ArgumentParser:
     usage.set_defaults(func=cmd_usage)
 
     tally = subparsers.add_parser("tally", help="append one create-issue gap-review row")
-    tally.add_argument("--work", required=True, help="the run's work folder")
+    tally.add_argument(
+        "--work",
+        required=True,
+        action="append",
+        help="a draft's work folder; repeat once per draft, and the counts are summed",
+    )
     tally.add_argument("--gate", required=True, choices=["posted", "edited-first", "not-posted", "dry-run"])
-    tally.add_argument("--ticket", help="key or number of the posted ticket; omitted means not posted")
+    tally.add_argument(
+        "--ticket",
+        action="append",
+        help="key or number of a posted ticket; repeat per ticket; omitted means not posted",
+    )
     tally.add_argument(
         "--answers-edited",
         dest="answers_edited",

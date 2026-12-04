@@ -8,6 +8,20 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **A `create-issue` run writes one accurate tally line, also when it files
+  several issues.** The skill asked for the effort-log line at the first
+  approval answer, before posting had returned a key, so it could read
+  "not posted" beside the gate answer "posted". The line is now written once,
+  when nothing is left to post. `effortlog.py tally` takes `--work` and
+  `--ticket` repeatedly, sums the counts over the drafts and lists every
+  posted key in the `ticket` field, comma-separated. A single-issue run writes
+  the same fields as before; one edited at the gate and then posted now
+  carries its key.
+
 ## [0.21.0] - 2026-12-02
 
 ### Added

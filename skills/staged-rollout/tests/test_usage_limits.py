@@ -8,12 +8,17 @@ Run from the repo root:
     python -m unittest discover -s skills/staged-rollout/tests -v
 """
 
+import contextlib
 import importlib.util
+import io
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
@@ -28,6 +33,7 @@ def load(name):
 
 
 ul = load("usage_limits")
+el = load("effortlog")
 
 
 class StartRules(unittest.TestCase):
@@ -124,6 +130,79 @@ class TimesAndFile(unittest.TestCase):
                 path.write_text(text)
                 self.assertEqual(ul.read_usage(path), {})
             self.assertEqual(ul.read_usage(Path(tmp) / "missing.json"), {})
+
+
+class InStageCheck(unittest.TestCase):
+    """`effortlog.py check` reads the usage and exits 4 to wrap the stage up."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.usage = self.tmp / "usage.json"
+        self.marker = self.tmp / "wrap.json"
+        self.reset = time.time() + 3600
+
+    def check(self, *argv, env=None, measure=(1000, None)):
+        base = {k: v for k, v in os.environ.items()
+                if k not in ("PSR_USAGE_FILE", "PSR_WRAP_FILE", "CLAUDE_STAGE_MAX_WAIT_HOURS")}
+        base.update(env or {})
+        side = {"side_effect": measure} if isinstance(measure, Exception) else {"return_value": measure}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, base, clear=True), \
+                mock.patch.object(el, "measure", **side), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = el.main(["check", *argv])
+            except SystemExit as exc:
+                code = exc.code
+        return code, out.getvalue()
+
+    def runner_env(self):
+        return {"PSR_USAGE_FILE": str(self.usage), "PSR_WRAP_FILE": str(self.marker)}
+
+    def test_a_file_over_the_wrap_line_exits_4_and_writes_the_marker(self):
+        ul.write_usage(self.usage, {"five_hour": {"percent": 91.0, "resets_at": self.reset},
+                                    "weekly": {"percent": 40.0, "resets_at": self.reset + 86400}})
+        code, out = self.check(env=self.runner_env())
+        self.assertEqual(code, 4, out)
+        self.assertIn("action=end", out)
+        self.assertIn("5-hour limit at 91%", out)
+        marker = json.loads(self.marker.read_text(encoding="utf-8"))
+        self.assertEqual(marker["windows"], ["five_hour"])
+        self.assertEqual(marker["resets_at"], self.reset)
+
+    def test_exit_4_beats_the_breaker_and_a_failed_measurement(self):
+        ul.write_usage(self.usage, {"weekly": {"percent": 93.0, "resets_at": self.reset}})
+        self.assertEqual(self.check("--budget", "1", env=self.runner_env())[0], 4)
+        self.assertEqual(self.check(env=self.runner_env(), measure=RuntimeError("no transcript"))[0], 4)
+
+    def test_an_unreadable_usage_file_changes_nothing(self):
+        for text in (None, '{"five_hour"', "[]"):
+            if text is not None:
+                self.usage.write_text(text, encoding="utf-8")
+            code, out = self.check(env=self.runner_env())
+            self.assertEqual(code, 0, (text, out))
+            self.assertFalse(self.marker.exists())
+
+    def test_flags_choose_wait_or_end(self):
+        code, out = self.check("--usage-5h", "95", "--resets-5h", str(self.reset))
+        self.assertEqual(code, 4)
+        self.assertIn("action=wait", out)
+        self.assertIn("until=20", out)
+        code, out = self.check("--usage-5h", "95", "--resets-5h", str(time.time() + 10 * 3600))
+        self.assertEqual(code, 4)
+        self.assertIn("action=end", out)
+
+    def test_flags_win_over_the_file_and_the_weekly_warning_is_printed(self):
+        ul.write_usage(self.usage, {"five_hour": {"percent": 99.0, "resets_at": self.reset}})
+        code, out = self.check("--usage-5h", "20", "--resets-5h", str(self.reset),
+                               "--usage-weekly", "86", "--resets-weekly", str(self.reset),
+                               env={"PSR_USAGE_FILE": str(self.usage)})
+        self.assertEqual(code, 0, out)
+        self.assertIn("usage: warning weekly limit at 86%", out)
+
+    def test_a_percent_without_its_reset_is_refused(self):
+        self.assertEqual(self.check("--usage-5h", "95")[0], 2)
+        self.assertEqual(self.check("--resets-weekly", str(self.reset))[0], 2)
 
 
 if __name__ == "__main__":

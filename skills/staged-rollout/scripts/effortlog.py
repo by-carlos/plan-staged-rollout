@@ -5,6 +5,9 @@ Two jobs, deliberately kept in a script rather than in skill prose:
 
   check  Read *this* session's own transcript, total the current context, and
          say whether it has blown a generous budget for the declared scope.
+         First, it reads the account's usage (the `--usage-*` flags, else the
+         file `PSR_USAGE_FILE` names) and says when the stage should wrap up
+         before a usage limit; the rules live in `usage_limits.py`.
   log    Append one NDJSON row describing how the run went.
   tally  Append one NDJSON row for a create-issue run: what the gap review
          produced and whether it changed the tickets, summed over the run's
@@ -41,7 +44,8 @@ not start appending files to their home directory because it was installed.
 
 Exit codes
 ----------
-  check   0 under budget, 3 over budget (the trip), 2 usage/IO failure
+  check   0 under budget, 3 over budget (the trip), 4 wrap up before a usage
+          limit (wins over 3 and over a failed measurement), 2 usage/IO failure
   log     0 written or deliberately skipped, 2 usage/IO failure
   tally   0 written or deliberately skipped, 2 usage/IO failure
   usage   0 printed, 2 no session id, transcript or usage
@@ -55,6 +59,9 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import usage_limits as ul  # noqa: E402
 
 # Generous by design -- see the module docstring. Units are the context total
 # that `check` reports, which is NOT interchangeable with a host usage tool's
@@ -300,7 +307,63 @@ def measure() -> tuple[int, str | None]:
     return total, model
 
 
+USAGE_FLAGS = (("five_hour", "usage_5h", "resets_5h", "--usage-5h", "--resets-5h"),
+               ("weekly", "usage_weekly", "resets_weekly", "--usage-weekly", "--resets-weekly"))
+
+
+def usage_readings(args: argparse.Namespace) -> dict | str:
+    """The readings to check: from the flags when any is given, else from
+    `PSR_USAGE_FILE`. A string is a usage error."""
+    readings, given = {}, False
+    for window, pct_attr, reset_attr, pct_flag, reset_flag in USAGE_FLAGS:
+        pct, reset = getattr(args, pct_attr), getattr(args, reset_attr)
+        if pct is None and reset is None:
+            continue
+        given = True
+        if pct is None or reset is None:
+            return f"{pct_flag} and {reset_flag} go together"
+        try:
+            readings[window] = {"percent": pct, "resets_at": ul.parse_time(reset)}
+        except ValueError:
+            return f"{reset_flag}: not a time: {reset!r}"
+    if given:
+        return readings
+    path = os.environ.get("PSR_USAGE_FILE")
+    return ul.read_usage(Path(path)) if path else {}
+
+
+def usage_verdict(readings: dict) -> bool:
+    """Print the usage lines; True when the stage should wrap up."""
+    now = datetime.now(timezone.utc).timestamp()
+    warning = ul.weekly_warning(ul.current(readings.get("weekly"), now))
+    if warning:
+        print(f"usage: warning {warning}")
+    wrap = ul.wrap_check(readings, now)
+    if wrap is None:
+        return False
+    marker = os.environ.get("PSR_WRAP_FILE")
+    if marker:
+        action = "end"  # the runner does the waiting
+        try:
+            Path(marker).write_text(json.dumps(wrap), encoding="utf-8")
+        except OSError as exc:
+            print(f"effortlog: could not write the wrap marker {marker}: {exc}", file=sys.stderr)
+    elif ul.can_wait(wrap["resets_at"], now, ul.max_wait_seconds(os.environ)):
+        action = "wait"
+    else:
+        action = "end"
+    until = ("unknown" if wrap["resets_at"] is None else
+             datetime.fromtimestamp(wrap["resets_at"], timezone.utc).isoformat(timespec="seconds"))
+    print(f"usage: {wrap['line']} action={action} until={until}")
+    return True
+
+
 def cmd_check(args: argparse.Namespace) -> int:
+    readings = usage_readings(args)
+    if isinstance(readings, str):
+        return fail(readings)
+    if usage_verdict(readings):
+        return 4
     try:
         total, _ = measure()
     except RuntimeError as exc:
@@ -457,6 +520,12 @@ def build_parser() -> argparse.ArgumentParser:
     check = subparsers.add_parser("check", help="context total vs a scope budget")
     check.add_argument("--size", help="XS|S|M|L|XL; omitted uses the default budget")
     check.add_argument("--budget", type=int, help="explicit token budget, overrides --size")
+    for _, pct_attr, reset_attr, pct_flag, reset_flag in USAGE_FLAGS:
+        label = "5-hour" if pct_attr == "usage_5h" else "weekly (all models)"
+        check.add_argument(pct_flag, dest=pct_attr, type=float, metavar="P",
+                           help=f"the {label} limit's share used now, 0-100; overrides PSR_USAGE_FILE")
+        check.add_argument(reset_flag, dest=reset_attr, metavar="TIME",
+                           help=f"when the {label} window resets: ISO 8601 or epoch seconds")
     check.set_defaults(func=cmd_check)
 
     log = subparsers.add_parser("log", help="append one run record")

@@ -380,7 +380,7 @@ graph looks — `/stage-run` preflight refuses the second at start):
   runner (`/plan-run-local`) is the one that launches it side by side, one
   fresh session per stage on this machine. It starts two before anything is
   measured and adds more only while the usage limit's measured headroom
-  allows (its driver's docstring defines the arithmetic); every rule below
+  allows (`scripts/usage_limits.py` defines the arithmetic); every rule below
   still binds it. A stage never launches the set itself. In the desktop app a stage can *offer*
   each one as a suggestion chip, but the click is still the operator's: the
   chip cannot pick its launch mode and can set model and effort only downward

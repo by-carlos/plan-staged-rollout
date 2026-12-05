@@ -1310,7 +1310,7 @@ class ParallelLoop(LoopBase):
         line, state = self.drive({"FAKE_WINDOWS": json.dumps(windows), "FAKE_RESET": str(int(reset)),
                                   "FAKE_SLEEP": json.dumps({"S1": 1, "S2": 4})}, clock=clock)
         self.assertTrue(line.startswith("STATUS: gated"), line)
-        # 80% + 30 points for S2 in flight and for S3 passes 95%: S3 waits for S2, then for the reset
+        # 80% + 30 points for S2 in flight and for S3 passes the 90% side-by-side line: S3 waits for S2, then for the reset
         self.assertEqual([(w["id"], w["why"]) for w in state["waits"]], [("S3", "gate")])
         self.assertGreaterEqual(self.span("S3")[1], self.span("S2")[2])
         self.assertGreaterEqual(clock.now, reset + prl.RESET_MARGIN_SECONDS)

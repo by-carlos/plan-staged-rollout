@@ -392,9 +392,13 @@ hint names the model and effort to start it on).
   gates are skipped and named for you.
 - **Side by side, ramping up.** It starts two runnable stages at once, a
   minute apart, and adds more only once the stages it has run show how much
-  of the 5-hour usage limit one stage takes and there is room for another.
-  When usage runs short it starts nothing new, lets the running stages
-  finish, and waits for the limit to reset.
+  of the 5-hour and weekly usage limits one stage of each model takes and
+  there is room for another. When usage runs short it starts nothing new,
+  tells running stages to wrap themselves up (commit, push, hand off), and
+  waits for the limit to reset, then runs those stages again from where they
+  stopped. A reset further off than `CLAUDE_STAGE_MAX_WAIT_HOURS` stops the
+  run for you instead. A weekly share of 85% or more is passed on as a
+  warning. Details in the [reference](reference.md).
 - **When it stops:** only when a person is needed: a stage blocked, stopped
   or died; only gated stages are left; or the plan is done. Stages already
   running finish first, and every stage that needs you is named. You hear

@@ -421,8 +421,10 @@ once for the batch instead of once per draft.
    `draft_notes.light_review` (the parent's title, or its key once posted).
    Its body carries 3-5 lines of the design it needs plus a link to the
    parent, never a copy of the design: `check` refuses a child whose rendered
-   body is over 4096 bytes (a proposed starting value). The parent itself
-   and any ticket not split from a reviewed design get the full review.
+   body is over 4096 bytes (a proposed starting value). Never set it on the
+   parent design itself, even in the same batch: the parent is what the
+   full review settles. Any ticket not split from a reviewed design gets
+   the full review too.
 3. **One reviewer.** Run `core prepare` for every subfolder in one Bash call,
    then `core batch-review-prompt --template <subfolder>/template.json --work <subfolder> [--work <subfolder> ...] --out <run folder>/batch-review-prompt.md`.
    It loads the rubric and the template once and names each draft's

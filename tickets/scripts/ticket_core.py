@@ -753,7 +753,8 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     (work / "review-prompt.md").write_text(review_prompt(t, load_json(str(draft)), dupes, source, siblings),
                                            encoding="utf-8")
     out["review_prompt"] = str(work / "review-prompt.md")
-    out["next"] = "gap review: dispatch the Sonnet reviewer on review-prompt.md (step 4)"
+    out["next"] = ("gap review: dispatch the Sonnet reviewer on review-prompt.md (step 4); "
+                   "in a batch, build one prompt with batch-review-prompt instead (Batch mode)")
     return out
 
 

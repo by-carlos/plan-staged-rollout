@@ -30,6 +30,15 @@ elsewhere. See 0.4.0 for the split.
   skill and `DECISIONS.md` state the proposed parent and child links: GitHub
   sub-issues; on Jira a `relates` link plus the design link, unless a template
   allows Epic.
+- **`create-issue` has a batch mode for filing several related tickets at
+  once.** One drafter and one reviewer cover the whole batch (the rubric and
+  template are loaded once, through the new `ticket_core.py
+  batch-review-prompt`), review fixes are applied in the main session instead
+  of a second drafting round, and one approval table with "Post all / Edit
+  some / Don't post" replaces a preview and a dialog per ticket. A child of an
+  already-reviewed design gets a light review that drops the design questions
+  its parent settled, and its body is capped at 4096 bytes. Filing a single
+  ticket is unchanged.
 - **Agreed designs have a documented home.** `skills/staged-rollout/references/designs.md` says where a dated design is saved (including the new `designs_folder` key in `plan-staged-rollout.toml`) and when an issue may link one.
 
 - **`/plan-stages` pushes back on oversized work before decomposing.** It asks

@@ -1158,6 +1158,8 @@ class Driver:
             message += " · usage gate skipped: no stage session reported a 5-hour reading"
         if self.warning:
             message += f" · {self.warning}"
+        if self.seed_note:
+            message += f" · {self.seed_note}"
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]

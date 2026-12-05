@@ -69,8 +69,9 @@ Before doing anything else, show this notice and stop for a yes/no answer:
 >   *Launch hint* above names it). If this session is on something else,
 >   switch before you answer yes (the model picker in the desktop app, `/model` in a terminal).
 >   Stages side by side spend the usage limit faster. Before each stage the
->   driver checks the 5-hour usage limit and holds a stage that would likely
->   run past it until the limit resets; a stage cut off by the limit anyway
+>   driver checks the 5-hour and the weekly usage limits and holds a stage
+>   that would likely run past one until it resets; a stage that gets close
+>   to a limit while running wraps itself up (commit, push, handoff note) and
 >   is run again after the reset. Waits of up to 6 hours happen on their
 >   own, so they need the machine awake too.
 > - **This machine's room.** Each stage is a full session with its own copy
@@ -113,21 +114,24 @@ only. Work through these steps **in order**:
 4. **Read the usage limit.** In the desktop app, call `get_usage`
    (`mcp__ccd_session_mgmt__get_usage`, deferred: load it with `ToolSearch`
    first). When its `plan.status` is `ok`, take the window labelled
-   `5-hour limit` and pass it to the driver, here and in step 5, as
-   `--usage-percent <percentUsed> --usage-resets-at <resetsAt>`. This seeds
-   the gate for the first stage only: after that, the driver reads the share
-   from each stage session's own output. Any other status, or no such tool (a
-   terminal), leaves the flags out; say so in one line, and the first stage
-   starts unchecked. Never estimate the share from tokens. Read it again
+   `5-hour limit` and the weekly window covering all models, and pass them
+   to the driver, here and in step 5, as `--usage-percent <percentUsed>
+   --usage-resets-at <resetsAt> --usage-weekly-percent <percentUsed>
+   --usage-weekly-resets-at <resetsAt>`. This seeds the gate for the first
+   stage only: after that, the driver reads both limits from each stage
+   session's own output. A missing window leaves its pair of flags out. Any
+   other status, or no such tool (a terminal), leaves all of them out; say so
+   in one line, and the first stage starts unchecked. Never estimate the share from tokens. Read it again
    each time this command starts the driver.
 
    **Show what will run first:** `driver next` (with the usage flags). Name
    the stages in its `start_together` (the ones `run` starts side by side
    first), each with its model, effort and gate from its `runnable` row,
    the rest of `runnable` as starting once there is room, any gated stages
-   it lists, and its `usage_gate.line` as it is: the share, the reset and
-   whether the first stage starts now or waits for the reset. If it reports
-   `complete`, skip to step 8.
+   it lists, and its `usage_gate.line` as it is: the shares, the reset and
+   whether the first stage starts now or waits for the reset. When it gives a
+   `usage_warning` (the weekly limit is high), relay it as it is, once; it
+   never holds anything by itself. If it reports `complete`, skip to step 8.
 
 5. **Start the driver** with the Bash tool, `run_in_background: true`:
    `driver run` with the usage flags from step 4 (or `driver run --resume
@@ -168,8 +172,10 @@ only. Work through these steps **in order**:
    flat for the whole plan. With stages side by side, more than one may
    need a person: the line's status is the first one found, and each
    further one follows as ` · also <status>: <message>`. Handle each by its
-   row below, in that order, and tell the user about all of them. Act on
-   the status:
+   row below, in that order, and tell the user about all of them. The line
+   may also end with a weekly-limit warning, or a note that the usage given
+   in step 4 came from another login than the stages use; relay either as
+   it is. Act on the status:
 
    | Status | What to do |
    |---|---|
@@ -179,8 +185,8 @@ only. Work through these steps **in order**:
    | `stage-blocked` | Tell the user which stage blocked and the first line of its runbook (in the message); the full runbook is the stage's `.plan/BLOCKED.md` section or its ledger notes. **If the block is a merge the stage could not make** (a permission ask rule on `gh pr merge` denies it in a headless session), handle it as a merge below. A blocked `SF` describing a fix is the final review asking: the user runs `/stage-run SF` attended. Otherwise step 8. |
    | `stage-stopped` | The stage stopped short of `done` with no block, its row `doing` or its stage branch pushed: most often a `merge: auto` merge that GitHub or a permission rule refused. Handle it as a merge below; with no open PR, report the message and step 8. |
    | `stage-dead` | Report it as the message says, with the stage's session id and log path from `driver status`. Never write the ledger or guess the outcome. Step 8. |
-   | `stage-limited` | A stage session ended on the usage limit and the driver could not wait it out on its own: no reset time could be read, the reset is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away (a weekly limit), or the stage hit the limit again right after a reset. A limit hit with a readable reset nearer than that never reaches you: the driver waits and runs the stage again, unless another stage has already stopped the run, which the message then says. Give the reset time the message names. When the user says to carry on after the reset, go back to step 4 and start the driver with `--resume`, naming every stage the line reports limited (`--resume S3,S4`): each stage's fresh session picks up where the cut-off one stopped. Otherwise step 8. |
-   | `usage-held` | The usage gate held the next stage and its reset is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away, too long to wait for on its own. Report the gate's line from the message; a fresh `/plan-run-local` after the reset carries on, since the held stage never started. Step 8. |
+   | `stage-limited` | A stage session ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out on its own: no reset time could be read, the reset is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away (most often the weekly limit), or the stage hit or wrapped again right after a reset. A limit hit or wrap with a readable reset nearer than that never reaches you: the driver waits and runs the stage again, unless another stage has already stopped the run, which the message then says. Give the reset time the message names. When the user says to carry on after the reset, go back to step 4 and start the driver with `--resume`, naming every stage the line reports limited (`--resume S3,S4`): each stage's fresh session picks up where the cut-off one stopped. Otherwise step 8. |
+   | `usage-held` | The usage gate held the next stage on the 5-hour or the weekly limit, and the latest reset among the limits holding it is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away, too long to wait for on its own. Report the gate's line from the message; a fresh `/plan-run-local` after the reset carries on, since the held stage never started. Step 8. |
    | `launch-mismatch` | The stage session started with a different permission mode, model or effort than asked, and was stopped before any work. For auto mode turned off by managed settings, give the two ways on: allow the stage's commands in the project's settings and set `CLAUDE_STAGE_PERMISSION_MODE=manual` (or `dontAsk`), or run the stages yourself with `/stage-run <N>`. When the message names `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, say it is set in the environment this session started from and forces every stage into Manual; whether to change it is the user's call. Never try to get around the setting. Step 8. |
    | `driver-hung` | The driver's own watchdog found its main loop stuck past the stale limit (5 minutes with no heartbeat), stopped every stage session in flight and exited. Report the step the message names it was on. Never write the ledger or guess how a stopped stage ended: `driver status` shows each stage's state and log path. A fresh `/plan-run-local` carries on; it refuses with `stage-session-alive` if that session would not stop. Step 8. |
    | `git-timeout` | A git command (most often the fetch before each stage) gave no answer within its time limit. Report the command and the step it names; usually the network or the remote is down. Stages that were in flight ran to their end without the driver reading their result, and the message names them: never guess how they ended; `driver status` shows each one's log. A fresh `/plan-run-local` carries on once git answers again. Step 8. |

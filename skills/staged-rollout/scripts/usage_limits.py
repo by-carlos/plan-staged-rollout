@@ -18,13 +18,25 @@ here; command files only say what to run and what each exit means.
 The 5-hour sum alone may pass the wrap line, up to 95, because a running
 stage wraps itself up. An "increase" is how far a window moved while one stage
 ran; it includes everything else using the account then, so it errs high.
+
+Run as a command, it waits for a reset, so a desktop stage can sleep in a
+background command and resume when it returns:
+
+  python3 usage_limits.py wait --until T
+
+T is ISO 8601 or epoch seconds. Exit codes: 0 the reset (plus
+RESET_MARGIN_SECONDS) has passed; 2 T cannot be read or is further away than
+CLAUDE_STAGE_MAX_WAIT_HOURS.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -207,3 +219,36 @@ def read_usage(path: Path) -> dict:
         readings[window] = {"percent": float(entry["percent"]),
                             "resets_at": None if resets_at is None else float(resets_at)}
     return readings
+
+
+# --- the wait command ---------------------------------------------------------
+
+WAIT_STEP_SECONDS = 60
+
+
+def main(argv: list[str] | None = None, clock=time.time, sleep=time.sleep) -> int:
+    parser = argparse.ArgumentParser(prog="usage_limits.py")
+    sub = parser.add_subparsers(dest="command", required=True)
+    wait = sub.add_parser("wait", help="sleep until a usage window has reset")
+    wait.add_argument("--until", required=True, metavar="TIME",
+                      help="the reset: ISO 8601 or epoch seconds")
+    args = parser.parse_args(argv)
+    try:
+        resets_at = parse_time(args.until)
+    except ValueError:
+        print(f"usage_limits: --until: not a time: {args.until!r}", file=sys.stderr)
+        return 2
+    longest = max_wait_seconds(os.environ)
+    if not can_wait(resets_at, clock(), longest):
+        print(f"usage_limits: the reset at {clock_text(resets_at)} is more than "
+              f"{longest / 3600:g} hours away (CLAUDE_STAGE_MAX_WAIT_HOURS)", file=sys.stderr)
+        return 2
+    until = resets_at + RESET_MARGIN_SECONDS
+    while (left := until - clock()) > 0:
+        sleep(min(WAIT_STEP_SECONDS, left))
+    print("usage reset reached")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

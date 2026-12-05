@@ -1021,6 +1021,7 @@ class DriverLoop(LoopBase):
                                   "FAKE_RESET": str(int(reset))}, usage=usage, clock=clock)
         self.assertEqual(state["usage"]["readings"]["weekly"]["resets_at"], int(reset) + 86400)
         self.assertIn("another login", state["usage"]["seed_note"])
+        self.assertIn("another login", line)
 
     def test_a_limited_stage_is_not_averaged(self):
         clock = FakeClock()

@@ -314,6 +314,15 @@ Work through these steps **in order**:
    leave the row `doing`, and end. On a `live` stage, first reach a point where
    the running system is consistent; never stop in the middle of a change.
 
+   In the desktop app, with no `PSR_USAGE_FILE` set, call `get_usage` at each
+   of these points and add `--usage-5h P --resets-5h T --usage-weekly P
+   --resets-weekly T`. No tool or no reading: say so in one line, once, and
+   carry on. Say a `usage: warning` line once. On exit `4`, wrap up as above;
+   if it says `action=wait`, start
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/usage_limits.py" wait --until <until>`
+   as a background command, say so, and resume the stage when it returns. If it
+   says `action=end`, give the reset time and end.
+
 7. **End announcement.** When you stop, state explicitly:
    - The stage's outcome: **finished**, or `blocked`/`doing` — and if not
      finished, exactly what remains (which checkboxes, what it's waiting on).

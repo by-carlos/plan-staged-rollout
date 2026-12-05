@@ -205,5 +205,40 @@ class InStageCheck(unittest.TestCase):
         self.assertEqual(self.check("--resets-weekly", str(self.reset))[0], 2)
 
 
+class WaitCommand(unittest.TestCase):
+    """`usage_limits.py wait --until T` sleeps past the reset, in short steps."""
+
+    def run_wait(self, until, start=1_000_000.0, env=None):
+        clock = {"now": start}
+        slept = []
+
+        def sleep(seconds):
+            slept.append(seconds)
+            clock["now"] += seconds
+
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env or {}, clear=True), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = ul.main(["wait", "--until", until], clock=lambda: clock["now"], sleep=sleep)
+        return code, clock["now"], slept, out.getvalue()
+
+    def test_it_sleeps_until_the_reset_plus_the_margin(self):
+        code, ended, slept, out = self.run_wait(str(1_000_000 + 3600))
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(ended, 1_000_000 + 3600 + ul.RESET_MARGIN_SECONDS)
+        self.assertTrue(slept and all(s <= 60 for s in slept))
+        self.assertIn("usage reset reached", out)
+
+    def test_a_past_reset_returns_at_once(self):
+        code, _, slept, _ = self.run_wait(str(1_000_000 - 3600))
+        self.assertEqual((code, slept), (0, []))
+
+    def test_a_reset_past_the_longest_wait_is_refused(self):
+        self.assertEqual(self.run_wait(str(1_000_000 + 10 * 3600))[0], 2)
+
+    def test_a_time_that_cannot_be_read_is_refused(self):
+        self.assertEqual(self.run_wait("nonsense")[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

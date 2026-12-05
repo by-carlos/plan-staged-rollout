@@ -242,7 +242,9 @@ Work through these steps **in order**:
    **Ticket status sync (ergonomic add).** A stage whose `Issue:` line names
    a ticket moves that ticket at two moments: to the template's
    `[work].status.on_start` when the stage **starts fresh** (the row was
-   `todo`, every check above passed, before the first of the stage's Steps),
+   `todo`, every check above and step 6's usage check passed, before the
+   first of the stage's Steps; a stage that ends on that check's exit `4`
+   writes nothing to its ticket),
    and to `[work].status.on_pr` right after `PLAN.md`'s finish protocol
    **opens the stage PR** (finish step 4). A resume or a redo writes nothing
    at start, and a stage stopping `blocked` writes nothing at its PR, which

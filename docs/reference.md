@@ -158,8 +158,10 @@ anyway is treated the same way.
 **Waiting or stopping.** A held stage, or one that wrapped up or hit the
 limit, is waited out when the latest reset among the windows involved falls
 within `CLAUDE_STAGE_MAX_WAIT_HOURS`; the stage then runs again, which picks
-up where it stopped, and the start check runs again first. Further off, or
-with no reset time to read, the run stops with `usage-held` or
+up where it stopped, and the start check runs again first. Further off, the
+run stops with `usage-held` (a stage that was held) or `stage-limited` (a
+stage that wrapped up or hit the limit). With no reset time to read, the
+stage starts anyway, wraps up at its first check, and the run stops with
 `stage-limited`. A wait clears only the readings whose window has reset.
 
 In a desktop `/stage-run`, the stage calls `get_usage` at the same points and

@@ -772,6 +772,25 @@ def default_branch(repo: Path) -> str:
     return r.stdout.strip().split("/", 1)[-1] if r.returncode == 0 else ""
 
 
+USAGE_FILE = "usage.json"     # the stage sessions' latest readings, for the in-stage check
+WRAP_SUFFIX = ".wrap.json"    # <id>.wrap.json: the in-stage check told that stage to wrap up
+
+
+def read_marker(path: Path) -> dict | None:
+    """The wrap marker a stage's in-stage check left, or None when there is
+    none or it cannot be read as one."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("windows"), list):
+        return None
+    resets_at = data.get("resets_at")
+    if not (resets_at is None or (isinstance(resets_at, (int, float)) and not isinstance(resets_at, bool))):
+        data["resets_at"] = None
+    return data
+
+
 def state_dir(repo: Path, branch: str) -> Path:
     r = git(repo, "rev-parse", "--git-common-dir")
     base = Path(r.stdout.strip())
@@ -924,15 +943,16 @@ def empty_result() -> dict:
             "limit": None, "exit_code": None}
 
 
-def spawn_stage(cmd: list[str], cwd: Path) -> subprocess.Popen:
+def spawn_stage(cmd: list[str], cwd: Path, env: dict | None = None) -> subprocess.Popen:
     """Start one stage session in its own process group. `cwd` is the clone,
-    on the plan branch: the session makes its own stage worktree there."""
+    on the plan branch: the session makes its own stage worktree there. `env`
+    is the session's whole environment (None: this process's)."""
     kwargs = {}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
-    return subprocess.Popen(cmd, cwd=str(cwd), stdin=subprocess.DEVNULL,
+    return subprocess.Popen(cmd, cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", **kwargs)
 
@@ -1241,9 +1261,19 @@ class Driver:
                             "it came from another login or window, and the stages' reading replaced it")
                 self.readings[w] = reading
                 self.stream[w] = reading
+            self.write_usage()
             text = ul.weekly_warning(windows.get("weekly"))
             if text and self.warning is None:
                 self.warning = text
+
+    def write_usage(self) -> None:
+        """Share the stage sessions' own readings with every stage's in-stage
+        check (PSR_USAGE_FILE). Never a seed: it may come from another login.
+        Called under the lock; a failed write never stops the run."""
+        try:
+            ul.write_usage(self.dir / USAGE_FILE, dict(self.stream))
+        except OSError:
+            pass
 
     def relay_warning(self) -> None:
         """Write the weekly warning to the events file, once per run."""
@@ -1559,17 +1589,28 @@ class Driver:
         record = {"id": sid, "model": model_key(stage),
                   "effort": effort_flag(stage["effort"]) or "session default",
                   "gate": stage["gate"], "started": now(),
-                  "log": str(self.dir / f"{sid}.jsonl")}
+                  "log": str(self.dir / f"{sid}.jsonl"), "wrapped": None}
         self.step(f"listing {sid}'s stage branches before it starts")
         heads = stage_heads(self.repo, self.branch, sid)
         self.doing = f"starting {sid}'s session"
         log = Path(record["log"])
         log.parent.mkdir(parents=True, exist_ok=True)
-        proc = spawn_stage(cmd, self.repo)
+        # The in-stage check reads the shared readings and leaves a marker when
+        # it tells the stage to wrap up; a marker from an earlier run must not count.
+        marker = self.dir / f"{sid}{WRAP_SUFFIX}"
+        try:
+            marker.unlink()
+        except FileNotFoundError:
+            pass
+        with self.lock:
+            self.write_usage()
+        env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
+        proc = spawn_stage(cmd, self.repo, env)
         record["pid"] = proc.pid
         with self.lock:
             self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads,
-                                 "before": ledger.get(sid, {}).get("status", "todo"), "start": start}
+                                 "before": ledger.get(sid, {}).get("status", "todo"), "start": start,
+                                 "marker": marker}
             self.state["in_flight"].append(record)
         self.last_start = self.clock()
         self.event(f"{sid} started ({record['model']}, {record['effort']})")
@@ -1615,6 +1656,15 @@ class Driver:
             if logged:
                 ran["limit"] = {k: (ran["limit"] or {}).get(k) or logged[k] for k in logged}
                 record["limit"] = ran["limit"]
+        wrapped = read_marker(entry["marker"])
+        record["wrapped"] = wrapped
+        if wrapped:  # the stage wrapped itself up near a limit: a limit hit with the marker's reset
+            seen = ran["limit"] or {}
+            ran["limit"] = {"resets_at": seen.get("resets_at") if seen.get("resets_at") is not None
+                            else wrapped.get("resets_at"),
+                            "type": seen.get("type") or ("seven_day" if "weekly" in wrapped["windows"]
+                                                         else "five_hour")}
+            record["limit"] = ran["limit"]
         if ran["killed"] == "mismatch":
             record["outcome"] = "launch-mismatch"
             self.ended.add(sid)
@@ -1643,7 +1693,7 @@ class Driver:
             return
         self.ended.add(sid)
         if result == "stage-limited":
-            stopped = self.limited(stage, ran["limit"], conf, limit_runs)
+            stopped = self.limited(stage, ran["limit"], conf, limit_runs, bool(wrapped))
             if stopped:
                 self.halt("stage-limited", stopped, stage=sid)
             return
@@ -1661,22 +1711,25 @@ class Driver:
         }[result]
         self.halt(result, msg, stage=sid)
 
-    def limited(self, stage: dict, limit: dict, conf: dict, runs: dict[str, int]) -> str | None:
-        """A stage ended on the usage limit: queue it to run again once its
-        reset is waited out (None), or say why a person is needed."""
+    def limited(self, stage: dict, limit: dict, conf: dict, runs: dict[str, int],
+                wrapped: bool = False) -> str | None:
+        """A stage ended on the usage limit, or wrapped itself up near it:
+        queue it to run again once its reset is waited out (None), or say why
+        a person is needed."""
         sid = stage["id"]
+        hit = "wrapped up near" if wrapped else "hit"
         kind = f"the {limit['type'].replace('_', '-')} limit" if limit.get("type") else "the usage limit"
         if limit.get("resets_at") is None:
-            return f"{sid} hit {kind} and no reset time could be read; once it resets, run {resume_hint(sid)}"
+            return f"{sid} {hit} {kind} and no reset time could be read; once it resets, run {resume_hint(sid)}"
         if runs.get(sid, 0) >= LIMIT_RETRIES:
-            return (f"{sid} hit {kind} again straight after waiting for its reset; the limit reads "
+            return (f"{sid} {hit} {kind} again straight after waiting for its reset; the limit reads "
                     f"{clock_text(limit['resets_at'])} now. Run {resume_hint(sid)} when it has reset")
         until = max(limit["resets_at"], self.clock()) + RESET_MARGIN_SECONDS
         if until - self.clock() > conf["max_wait_seconds"]:
-            return (f"{sid} hit {kind}, which resets {clock_text(limit['resets_at'])}, more than "
+            return (f"{sid} {hit} {kind}, which resets {clock_text(limit['resets_at'])}, more than "
                     f"CLAUDE_STAGE_MAX_WAIT_HOURS away; then run {resume_hint(sid)}")
         if self.stops:
-            return (f"{sid} hit {kind}, which resets {clock_text(limit['resets_at'])}; the run stopped for "
+            return (f"{sid} {hit} {kind}, which resets {clock_text(limit['resets_at'])}; the run stopped for "
                     f"another stage instead of waiting, so after the reset run {resume_hint(sid)}")
         runs[sid] = runs.get(sid, 0) + 1
         self.retry[sid] = until

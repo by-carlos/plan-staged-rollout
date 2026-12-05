@@ -585,6 +585,19 @@ FAKE = textwrap.dedent('''\
                 open(trace, "a").write("end " + repr(time.time()) + "\\n")
             sys.exit(1)
         mode = "done"
+    if mode == "wrap":  # the in-stage check said wrap up: marker, push, row left `doing`
+        counter = os.environ["FAKE_COUNTER"]
+        hits = int(open(counter).read()) if os.path.exists(counter) else 0
+        if target and hits < int(os.environ.get("FAKE_LIMIT_TIMES", "1")):
+            open(counter, "w").write(str(hits + 1))
+            with open(os.environ["PSR_WRAP_FILE"], "w", encoding="utf-8") as fh:
+                json.dump({"windows": ["five_hour"], "resets_at": int(reset) if reset else None,
+                           "line": "x"}, fh)
+            import subprocess
+            subprocess.run(["git", "branch", "-f", "plan-demo-s" + stage[1:].lower()], check=True)
+            mode = "stop"
+        else:
+            mode = "done"
     lock = os.path.join(os.path.dirname(trace), "ledger.lock") if trace else None
     while lock:  # sessions side by side take turns at the ledger file
         try:
@@ -842,6 +855,71 @@ class DriverLoop(LoopBase):
         self.assertGreaterEqual(clock.now, reset + prl.RESET_MARGIN_SECONDS)
         self.assertTrue(all(s <= prl.HEARTBEAT_SECONDS for s in clock.slept))
         self.assertEqual(self.ledger_now()["S0"]["status"], "done")
+
+    # --- wrapping up near the limit ---
+
+    def wrap_file(self, sid):
+        return prl.state_dir(self.repo, "plan-demo") / f"{sid}.wrap.json"
+
+    def test_a_wrapped_stage_waits_and_reruns(self):
+        clock = FakeClock()
+        reset = clock.now + 1800
+        line, state = self.drive({"FAKE_MODE": "wrap", "FAKE_STAGE": "S0", "FAKE_RESET": str(int(reset))},
+                                 clock=clock)
+        self.assertTrue(line.startswith("STATUS: gated"), line)
+        self.assertEqual(self.outcomes(state), [("S0", "stage-limited"), ("S0", "done"), ("S1", "done")])
+        self.assertEqual([w["why"] for w in state["waits"]], ["limit"])
+        self.assertEqual(state["stages"][0]["wrapped"]["windows"], ["five_hour"])
+        self.assertEqual(state["stages"][0]["limit"], {"resets_at": int(reset), "type": "five_hour"})
+        self.assertIsNone(state["stages"][1]["wrapped"])
+
+    def test_a_second_wrap_stops_for_a_person(self):
+        clock = FakeClock()
+        line, state = self.drive({"FAKE_MODE": "wrap", "FAKE_STAGE": "S0", "FAKE_LIMIT_TIMES": "2",
+                                  "FAKE_RESET": str(int(clock.now + 60))}, clock=clock)
+        self.assertTrue(line.startswith("STATUS: stage-limited"), line)
+        self.assertIn("wrapped up near", line)
+
+    def test_a_wrap_with_a_far_reset_stops(self):
+        clock = FakeClock()
+        line, state = self.drive({"FAKE_MODE": "wrap", "FAKE_STAGE": "S0",
+                                  "FAKE_RESET": str(int(clock.now + 10 * 3600))}, clock=clock)
+        self.assertTrue(line.startswith("STATUS: stage-limited"), line)
+        self.assertIn("CLAUDE_STAGE_MAX_WAIT_HOURS", line)
+        self.assertEqual(clock.slept, [])
+
+    def test_a_wrap_with_no_reset_stops(self):
+        line, state = self.drive({"FAKE_MODE": "wrap", "FAKE_STAGE": "S0"}, clock=FakeClock())
+        self.assertTrue(line.startswith("STATUS: stage-limited"), line)
+        self.assertIn("no reset time could be read", line)
+        self.assertNotIn("waits", state)
+
+    def test_a_stale_marker_is_deleted_before_the_start(self):
+        stale = json.dumps({"windows": ["five_hour"], "resets_at": None, "line": "old"})
+        self.wrap_file("S0").parent.mkdir(parents=True, exist_ok=True)
+        self.wrap_file("S0").write_text(stale, encoding="utf-8")
+        line, state = self.drive()
+        self.assertEqual(state["stages"][0]["id"], "S0")
+        self.assertEqual(state["stages"][0]["outcome"], "done")
+        self.assertIsNone(state["stages"][0]["wrapped"])
+
+    def test_a_stale_marker_does_not_turn_a_dead_stage_into_a_limited_one(self):
+        self.wrap_file("S0").parent.mkdir(parents=True, exist_ok=True)
+        self.wrap_file("S0").write_text(json.dumps({"windows": ["five_hour"], "resets_at": None,
+                                                    "line": "old"}), encoding="utf-8")
+        line, state = self.drive({"FAKE_MODE": "silent", "FAKE_STAGE": "S0"})
+        self.assertEqual(self.outcomes(state), [("S0", "stage-dead")])
+
+    def test_usage_json_holds_stream_readings_only(self):
+        clock = FakeClock()
+        reset = int(clock.now + 3600)
+        self.drive({"FAKE_WINDOWS": json.dumps({"S0": [0.10, 0.15]}), "FAKE_RESET": str(reset)},
+                   usage={"five_hour": {"percent": 33.0, "resets_at": reset},
+                          "weekly": {"percent": 44.0, "resets_at": reset + 86400}}, clock=clock)
+        written = json.loads((prl.state_dir(self.repo, "plan-demo") / "usage.json").read_text(encoding="utf-8"))
+        self.assertEqual(written["five_hour"]["percent"], 15.0)
+        self.assertEqual(written["weekly"]["percent"], 50.0)
+        self.assertNotIn(33.0, [r["percent"] for r in written.values()])
 
     def test_a_reset_read_from_the_transcript(self):
         clock = FakeClock()

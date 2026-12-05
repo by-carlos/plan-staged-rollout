@@ -287,9 +287,10 @@ Work through these steps **in order**:
    declaring the status is the authority for the write and its comment, so
    `--unattended` makes them without asking.
 
-6. **Spend breaker (ergonomic add).** A stage can stop making progress and
-   keep spending, and an unattended run has nobody to notice. Between phases
-   of the stage's own Steps — not on a timer — run:
+6. **Spend and usage check (ergonomic add).** A stage can stop making
+   progress and keep spending, or run into a usage limit, and an unattended
+   run has nobody to notice. Once before the first of the stage's own Steps,
+   and again between its phases — not on a timer — run:
 
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" check
@@ -307,6 +308,11 @@ Work through these steps **in order**:
    keyboard decides. The script reports which case applies; don't re-derive
    it. Exit `2` is a measurement failure and is never a reason to stop the
    stage — say so in one line and continue.
+
+   Exit `4` means a usage limit is close, and it overrides everything above:
+   commit and push the stage branch, tick what is done, write a handoff note,
+   leave the row `doing`, and end. On a `live` stage, first reach a point where
+   the running system is consistent; never stop in the middle of a change.
 
 7. **End announcement.** When you stop, state explicitly:
    - The stage's outcome: **finished**, or `blocked`/`doing` — and if not

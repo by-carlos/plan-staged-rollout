@@ -13,6 +13,10 @@ gather -> floor test -> draft -> gap review (Sonnet) -> estimate
        -> approval gate -> post -> read back and diff
 ```
 
+A run that files several related tickets together (a design and its child
+tickets, a split) keeps these steps and runs them once for the whole batch:
+see **Batch mode** below. A single ticket follows the steps as written.
+
 The design lives in `${CLAUDE_PLUGIN_ROOT}/tickets/references/`:
 `template-schema.md` (what a template can say), `adapter-contract.md` (how a
 tracker is reached) and `gap-rubric.md` (what the reviewer checks). Read the
@@ -31,7 +35,8 @@ one a step names when that step needs more than this file says.
   `estimate.json` and `body.md`. Use the session scratchpad when the harness provides one,
   otherwise a new temporary directory. Never the repo working tree. A run
   with several drafts gives each draft its own subfolder, since the file names
-  are fixed.
+  are fixed; the batch's own files (`batch-review-prompt.md`,
+  `batch-preview.md`) sit in the run folder above them.
 - **`core prepare --work <folder> --tracker <github|jira>`** does the
   mechanical steps in one call: the first time it resolves the template into
   `template.json`; once `draft.json` exists it runs `check` and, if that
@@ -171,7 +176,8 @@ never rendered or posted.
   in one message, in the foreground, with `model: "sonnet"` and
   `effort: "medium"`; never `run_in_background`. A background subagent wakes
   this session on each finish, and every wake re-reads the whole
-  conversation. The same applies to the reviewers in step 4.
+  conversation. The same applies to the reviewer in step 4. A batch uses one
+  drafter for all its drafts (**Batch mode**).
 - **Delegated drafting:** when a subagent drafts, its brief gives the
   absolute path of `context.md` (when the run built one) and of the target
   repo's clone, and tells it to ground the draft on that file, record it in
@@ -204,13 +210,17 @@ never rendered or posted.
 
 Skip it only when a `[review].skip_when` rule matches, and say so; record
 the skip with `core review-skip --work <folder> --reason "<the rule>"`.
-A short ticket, a simple ask or a clear source is never a reason to skip.
+A short ticket or a simple ask is never a reason to skip. A clear source does
+not skip the review either, with one built-in narrowing: a child of a design
+that already passed the gap review gets a **light review** (**Batch mode**),
+which drops the design questions the parent's review settled and keeps
+every other check.
 
 1. `core prepare` (after it passes `check`), or `core review-prompt --template template.json draft.json [--duplicates dupes.json] [--source source.md] [--siblings siblings.txt] > review-prompt.md`
 2. Dispatch **one** subagent on the **Sonnet** tier (`model: "sonnet"`,
    `effort: "medium"`, foreground), never a Haiku-tier one, and never review the
-   draft in this session. A run with several drafts dispatches all its
-   reviewers in one message.
+   draft in this session. A run with several drafts uses one reviewer for
+   the whole batch (**Batch mode**).
    Prompt: "Read `<absolute path to review-prompt.md>` and do exactly what
    it says. Write only the JSON array to `<absolute path to review.json>`,
    then reply with one line: written, or why not." The reviewer writes the
@@ -316,7 +326,8 @@ Show the preview first, in its own message:
 Then `AskUserQuestion`, header `Post it?`, options "Post it
 (Recommended)", "Edit first", "Don't post". "Edit first" returns to step 3
 with the change; "Don't post" ends the run with the draft's path. A dry run
-ends at the preview instead.
+ends at the preview instead. A batch shows one table and asks once
+(**Batch mode**).
 
 **Tally line (opt-in).** One line per run, however many tickets it files,
 recording what the gap review produced and whether it changed them. Write it
@@ -394,6 +405,64 @@ On `FAILED`, give a ⚠️ warning naming each mismatched field; the adapter has
 already made its one repair, so do not repair again.
 
 After the run's last read-back, write the tally line (step 6).
+
+## Batch mode
+
+A run that drafts two or more related tickets to post together: a design
+and its child tickets, or a split. Every step above still runs for every
+draft, each in its own subfolder; what changes is that each costly step runs
+once for the batch instead of once per draft.
+
+1. **One drafter.** Draft in this session, or send one foreground drafter
+   (`model: "sonnet"`, `effort: "medium"`) that writes every draft's
+   `draft.json`, with the brief step 3 gives. Never one drafter per draft.
+2. **Children of a reviewed design.** A child ticket whose parent design
+   passed the gap review, in this batch or in an earlier run, records it as
+   `draft_notes.light_review` (the parent's title, or its key once posted).
+   Its body carries 3-5 lines of the design it needs plus a link to the
+   parent, never a copy of the design: `check` refuses a child whose rendered
+   body is over 4096 bytes (a proposed starting value). Never set it on the
+   parent design itself, even in the same batch: the parent is what the
+   full review settles. Any ticket not split from a reviewed design gets
+   the full review too.
+3. **One reviewer.** Run `core prepare` for every subfolder in one Bash call,
+   then `core batch-review-prompt --template <subfolder>/template.json --work <subfolder> [--work <subfolder> ...] --out <run folder>/batch-review-prompt.md`.
+   It loads the rubric and the template once and names each draft's
+   `review.json`. Dispatch **one** reviewer as step 4 says, in the
+   foreground: "Read `<absolute path to batch-review-prompt.md>` and do
+   exactly what it says, then reply with one line: written, or which files
+   were not." Then run `core review-filter` for every subfolder in one Bash
+   call; it reads `light_review` from the draft beside each review. A draft
+   whose review is missing or unreadable gets one single-draft review from
+   its own `review-prompt.md`, then step 4.3's skip if that fails too.
+4. **Light review.** For a child with `light_review`, the reviewer runs
+   `source-fidelity`, `unsourced-decision` and `plausibility` only on what
+   the child adds beyond its parent, and the filter stops pinning those three
+   above the question cap. `structure`, `measurable-ac` and every other check
+   run as usual.
+5. **Fixes in this session.** Apply the nits and the answers to each
+   `draft.json` here, then run `check` on all of them in one Bash call. Never
+   send a drafter back for a revision round. Put every draft's questions to
+   the user in one message, grouped under each ticket's title.
+6. **One approval table.** Build every GitHub payload first, as step 6 says.
+   Write every rendered body, under its title, to
+   `<run folder>/batch-preview.md` and hand that file over (with
+   `SendUserFile` where the harness has it); show one table in the
+   conversation with a row per ticket: title, type, labels, priority,
+   estimate (set or proposed), fields and board fields (set, proposed or
+   unset), and the review outcome (questions answered, defaults applied,
+   waivers, nits, light or full review). Then one `AskUserQuestion`, header
+   `Post all?`, options "Post all (Recommended)", "Edit some", "Don't post".
+   "Edit some" asks which tickets and what, takes only those back to step 3
+   and through review as a smaller batch, then shows the table again. A dry
+   run ends at the table. For the tally line, "Edit some" counts as "Edit
+   first".
+7. **Post in order.** After "Post all", post the parent first so each child
+   can link to it, then each child, one adapter call per ticket as step 7
+   says. A stop on one ticket stops the run there; report what posted.
+8. **No idle turns.** No subagent runs in the background, every per-folder
+   script call for the batch goes in one Bash call, and no turn exists only
+   to say the run is still waiting.
 
 ## Rules that never bend
 

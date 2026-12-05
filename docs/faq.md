@@ -287,7 +287,7 @@ what differs, then point `ticket_template` at it. Step by step:
 ### Can I see a ticket before it is posted?
 
 Always. `create-issue` shows a preview and asks **Post it?** before anything
-is posted. Say "dry run" or "just draft" to stop at the preview.
+is posted (for a batch of related tickets, one table and **Post all?**). Say "dry run" or "just draft" to stop at the preview.
 
 ### How do I get Claude to implement a ticket, not just guide me?
 

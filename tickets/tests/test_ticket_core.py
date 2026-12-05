@@ -7,8 +7,11 @@ No network: the template carries a guarded select field, built inline. Run from 
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -268,6 +271,100 @@ class InvestigatedFields(unittest.TestCase):
         errors: list[str] = []
         ticket_template.check_semantics(t, errors, base=False)
         self.assertTrue(any(e.startswith("fields.effort.set_only_if:") for e in errors), errors)
+
+
+class BatchAndLightReview(unittest.TestCase):
+    """Batch filing (issue 358): one reviewer for the batch, light review for a
+    child of an already-reviewed design, and a body cap on such children."""
+
+    def single(self, **sections):
+        d = json.loads(json.dumps(DRAFT))
+        d["sections"].update({"In plain terms": "Every server is listed."}, **sections)
+        return d
+
+    def child(self, **sections):
+        d = self.single(**sections)
+        d["draft_notes"] = {"light_review": "Handle oversized work (#355)"}
+        return d
+
+    def always_asked_items(self):
+        items = [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
+                 for c in ("why", "scope", "size", "dependencies", "action")]
+        items += [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
+                  for c in ticket_core.LIGHT_REVIEW_SKIPS]
+        return json.dumps(items)
+
+    def test_light_review_note_reaches_the_reviewer_only_for_a_child(self):
+        self.assertIn("## Light review", ticket_core.review_prompt(TEMPLATE, self.child(), None))
+        self.assertIn("Handle oversized work (#355)", ticket_core.review_prompt(TEMPLATE, self.child(), None))
+        self.assertNotIn("## Light review", ticket_core.review_prompt(TEMPLATE, DRAFT, None))
+
+    def test_light_review_unpins_the_design_questions(self):
+        full = ticket_core.review_filter(TEMPLATE, self.always_asked_items())
+        light = ticket_core.review_filter(TEMPLATE, self.always_asked_items(), light=True)
+        self.assertEqual({q["check"] for q in full["questions"]} & set(ticket_core.LIGHT_REVIEW_SKIPS),
+                         set(ticket_core.LIGHT_REVIEW_SKIPS))
+        self.assertEqual(len(light["questions"]), 5)
+        self.assertTrue(light["light_review"])
+        self.assertFalse(full["light_review"])
+
+    def test_child_body_over_the_cap_is_an_error_and_a_single_draft_is_not_capped(self):
+        long = "- " + "x" * ticket_core.CHILD_BODY_CAP
+        errors, _ = ticket_core.check_draft(TEMPLATE, self.child(Context=long))
+        self.assertTrue(any(e.startswith("body: ") and "capped" in e for e in errors), errors)
+        single = self.single(Context=long)
+        self.assertFalse(any(e.startswith("body: ") for e in ticket_core.check_draft(TEMPLATE, single)[0]))
+        self.assertEqual(ticket_core.check_draft(TEMPLATE, self.child())[0], [])
+
+    def test_light_review_must_name_the_design(self):
+        d = self.child()
+        d["draft_notes"]["light_review"] = " "
+        self.assertIn("draft_notes.light_review: must name the already-reviewed design this child comes from",
+                      ticket_core.check_draft(TEMPLATE, d)[0])
+
+    def test_batch_prompt_loads_the_rubric_once_and_names_each_review_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            works = []
+            for i, d in enumerate((self.single(), self.child())):
+                w = Path(tmp, f"d{i}")
+                w.mkdir()
+                Path(w, "draft.json").write_text(json.dumps(d), encoding="utf-8")
+                works.append(w)
+            Path(works[0], "source.md").write_text("Produce BackupFailureAudit evidence.", encoding="utf-8")
+            tpath = Path(tmp, "template.json")
+            tpath.write_text(json.dumps(TEMPLATE), encoding="utf-8")
+            out = Path(tmp, "batch-review-prompt.md")
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = ticket_core.main(["batch-review-prompt", "--template", str(tpath), "--work", str(works[0]),
+                                       "--work", str(works[1]), "--out", str(out)])
+            self.assertEqual(rc, 0)
+            text = out.read_text(encoding="utf-8")
+        self.assertEqual(text.count("# Gap-review rubric"), 1)
+        self.assertEqual(text.count("## Resolved template"), 1)
+        self.assertIn("batch of 2 draft tickets", text)
+        for w in works:
+            self.assertIn(str((w / "review.json").resolve()), text)
+        self.assertEqual(text.count("### Light review"), 1)
+        self.assertIn("Produce BackupFailureAudit evidence.", text)
+
+    def test_batch_prompt_refuses_a_folder_without_a_passing_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prompt, errors = ticket_core.batch_review_prompt(TEMPLATE, [Path(tmp)])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("no draft.json", errors[0])
+
+    def test_filter_cli_reads_light_review_from_the_draft_beside_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "draft.json").write_text(json.dumps(self.child()), encoding="utf-8")
+            Path(tmp, "review.json").write_text(self.always_asked_items(), encoding="utf-8")
+            tpath = Path(tmp, "template.json")
+            tpath.write_text(json.dumps(TEMPLATE), encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                ticket_core.main(["review-filter", "--template", str(tpath), str(Path(tmp, "review.json"))])
+            filtered = json.loads(Path(tmp, "review-filtered.json").read_text(encoding="utf-8"))
+        self.assertTrue(filtered["light_review"])
+        self.assertEqual(len(filtered["questions"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

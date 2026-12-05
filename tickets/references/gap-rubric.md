@@ -19,6 +19,11 @@ pointed questions, not a rewrite.
   the drafter dropped, smoothed over or invented can be caught. When the
   source was split, the other tickets' titles come with it: what one of
   them covers was moved, not dropped.
+- **Batch:** a run that files several related tickets sends them all to
+  one reviewer, with this rubric and the template given once
+  (`ticket_core.py batch-review-prompt`). Each draft is still judged on its
+  own material, and its findings go to its own file, so the filter and every
+  later step run per draft as for a single ticket.
 - **Output:** one JSON list, worst first:
 
   ```json
@@ -76,6 +81,15 @@ common gaps come first.
 Template rules from `[review].extra_checks` run after these with severity
 `gap`. Tickets matching `[review].skip_when` (for example, machine-created
 review tickets) skip the review entirely, and the skill says so.
+
+**Light review (built in).** A child ticket of a design that already passed
+this review (the draft's `draft_notes.light_review` names it) is reviewed
+lightly: `source-fidelity`, `unsourced-decision` and `plausibility` are
+raised only on what the child adds beyond its parent, never on the design
+itself, and lose their **Always asked** pin, so the question cap applies to
+them. Every other check, `structure` and `measurable-ac` included, runs as
+usual. Unlike `skip_when`, it narrows the review and never skips it, and no
+template can turn it into a skip.
 
 ## What the reviewer never does
 

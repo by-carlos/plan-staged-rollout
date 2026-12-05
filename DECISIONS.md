@@ -569,6 +569,25 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   changing what a reader of the log sees on single-issue rows, and one line
   per issue for bringing back the noise. Revisit: if something starts reading
   the field per key. Source: #360
+- **A `create-issue` run of several related tickets uses one drafter, one
+  reviewer and one approval gate for the batch, applies review fixes in the
+  main session, and gives a child of an already-reviewed design a light
+  review (no design questions on what the parent carries) and a 4096-byte
+  body cap.** — a 15-ticket run cost about 460K units per ticket, mostly 15
+  separate reviewers re-asking design questions the parent's review had
+  settled, revision drafting rounds, and per-ticket approval turns. Light
+  review narrows the review and never skips it, so the "a clear source is
+  never a reason to skip" rule now reads "a short ticket or a simple ask".
+  The single-ticket path is unchanged: its review prompt is built by the
+  same code and differs only by the rubric's two new paragraphs, which every
+  reviewer reads. Rejected: a separate batch skill (duplicates the
+  multi-ticket path); an A/B test on a real batch (cannot be run twice);
+  the reviewer writing one combined file split by a script (one file per
+  draft keeps the filter, the write guard and the tally per folder; assumed
+  cheaper). The cap and the batch size are proposed starting values. Revisit:
+  if a measured batch is not below 460K units per ticket, or children start
+  coming back with questions their parent's review should have caught.
+  Source: #358
 
 ## Designs
 

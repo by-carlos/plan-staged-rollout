@@ -456,7 +456,7 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`
+Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -588,6 +588,12 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   if a measured batch is not below 460K units per ticket, or children start
   coming back with questions their parent's review should have caught.
   Source: #358
+- **The shared `parent-status` workflow in by-carlos/claude-plugins moves a
+  parent issue; no skill does.** — a workflow also catches a status changed by
+  hand or missed by a session, and keeps the skills shorter. A parent parked in
+  a board-only column is moved too. Revisit: if GitHub starts moving parents
+  itself, or issue statuses change before leaving preview. Source:
+  by-carlos/claude-plugins#18
 
 ## Designs
 

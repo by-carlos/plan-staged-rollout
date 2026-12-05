@@ -1,0 +1,14 @@
+# Moves a parent issue to In progress when a sub-issue starts, and comments on
+# it when every sub-issue is closed. The logic and its rules live in
+# by-carlos/claude-plugins.
+name: parent-status
+
+on:
+  issues:
+    types: [status_changed, closed]
+
+jobs:
+  parent:
+    permissions:
+      issues: write
+    uses: by-carlos/claude-plugins/.github/workflows/parent-status.yml@main

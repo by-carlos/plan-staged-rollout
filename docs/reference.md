@@ -116,22 +116,71 @@ exits with one `STATUS:` line when a person is needed. It needs Claude Code
 | `CLAUDE_STAGE_MAX_WAIT_HOURS` | `6` | The longest the driver waits on its own for a usage reset; a reset further off stops the run for you. |
 | `CLAUDE_STAGE_MAX_PARALLEL` | half the cores, at least 1 | The most stages in flight at once, a whole number from 1; `1` runs them one at a time. Anything else stops the run with `bad-setting`. |
 
-**The usage gate.** Before each stage the driver reads the share of the
-5-hour usage limit used so far and holds the stage until the limit resets
-when the share is 90% or more and no stage has been measured yet, or when
-the share plus the largest jump one stage caused so far this run would pass
-95%. The share comes from the stage sessions' own output; the desktop app's
-usage card seeds it for the first stage (`run --usage-percent P
---usage-resets-at T`). A stage cut off by the limit anyway is waited out the
-same way and run again, which picks up where it stopped. Where no reading
-exists the gate is skipped and the final `STATUS:` line says so once.
+**The usage gate.** The driver watches two windows: the 5-hour usage limit
+and the weekly limit across all models. Every stage session's own output
+carries the share used of each and its reset time; the desktop app's usage
+card seeds both for the first stage (`run --usage-percent P
+--usage-resets-at T --usage-weekly-percent P --usage-weekly-resets-at T`, the
+same flags on `next`). A stage's own reading always replaces a seed, and when
+the reset times differ the final `STATUS:` line says the seed came from
+another login or window.
+
+After each stage the driver records its *increase*: how far each window moved
+while it ran, kept per model. The increase includes everything else using the
+account at the time, so it errs high. One measured across a reset is
+discarded, and a stage cut short by a limit or that wrapped itself up is left
+out. Before a stage starts, each window is checked against these lines (the
+values live in `skills/staged-rollout/scripts/usage_limits.py`):
+
+| Percent of the window | 5-hour | Weekly |
+|---|---|---|
+| Warn only, once, in the events file, `status` and the final `STATUS:` line | -- | 85 |
+| Always start, with nothing else running | 60 or less | -- |
+| Hold: no increase measured yet for this stage's model | 80 or more | 90 or more |
+| Hold: share plus the model's average increase, nothing else running | over 95 | over 92 |
+| Hold: the same sum, beside running stages | over 90 | over 92 |
+| Hold in any case, and wrap up a running stage | 90 or more | 92 or more |
+
+While a model has no increase of its own, the average across all models
+stands in for it. The 5-hour sum alone may pass the wrap line, up to 95,
+because a running stage wraps itself up. Where no reading exists the gate
+does not hold and the final `STATUS:` line says so once.
+
+**Wrapping up near a limit.** The driver writes the latest readings to
+`usage.json` in its run folder and gives each stage session the paths
+`PSR_USAGE_FILE` and `PSR_WRAP_FILE`. The stage's own spend check
+(`effortlog.py check`, run before its first step and between phases) reads
+them and exits `4` once a window reaches its wrap line; exit `4` wins over the
+runaway-spend exit `3`. The stage then commits and pushes its branch, writes
+a handoff note, leaves its row `doing` and ends. A stage cut off by the limit
+anyway is treated the same way.
+
+**Waiting or stopping.** A held stage, or one that wrapped up or hit the
+limit, is waited out when the latest reset among the windows involved falls
+within `CLAUDE_STAGE_MAX_WAIT_HOURS`; the stage then runs again, which picks
+up where it stopped, and the start check runs again first. Further off, the
+run stops with `usage-held` (a stage that was held) or `stage-limited` (a
+stage that wrapped up or hit the limit). With no reset time to read, the
+stage starts anyway, wraps up at its first check, and the run stops with
+`stage-limited`. A wait clears only the readings whose window has reset.
+
+In a desktop `/stage-run`, the stage calls `get_usage` at the same points and
+passes the readings to the check (`--usage-5h P --resets-5h T --usage-weekly P
+--resets-weekly T`). On exit `4` it wraps up; when the reset is near enough
+it sleeps in a background `usage_limits.py wait --until T` and resumes when
+that returns, otherwise it names the reset time and ends.
+
+Not covered: cloud runs, `/stage-run` in a plain terminal (no usage reading
+there, so the check says so once and carries on), and the per-model weekly
+limits; only the weekly limit across all models is watched.
 
 **Stages side by side.** Each stage session starts in your clone and makes
 its own worktree. Before any stage is measured, at most two run at once.
-After that, one more starts only while the share used plus the largest
-jump measured, counted once for each stage running and once for the new one,
-stays within 95%: at 50% used with a largest jump of 10 points and two
-running, 50 + 10 × 3 = 80%, so a third starts. A stage that has not been
+After that, one more starts only while, for each window, the share used plus
+the average increase of each running stage's model and of the new one's stays
+within the side-by-side line in the table above (90% for the 5-hour window):
+at 50% used with averages of 10 points each and two running,
+50 + 10 × 3 = 80%, so a third starts. A stage that has not been
 measured is never assumed cheap. Starts are a minute apart. A stage never
 starts beside one it depends on, and `live` stages never run. When a stage
 needs you, nothing more starts, the running stages finish, and the
@@ -169,8 +218,8 @@ default.
 | `stage-blocked` | A stage recorded a block and a runbook. When the block is a merge the stage could not make, the orchestrator offers it, as for `stage-stopped`. |
 | `stage-stopped` | A stage ended short of `done` with no block, its row `doing` or its stage branch pushed (a stage's `doing` row rides its branch until the merge), most often a `merge: auto` merge that was refused. The orchestrator offers that merge in its own session, where your permission rules ask you, and resumes. |
 | `stage-dead` | A stage ended with its row unmoved and nothing pushed, or went quiet past the idle limit. |
-| `stage-limited` | A stage ended on the usage limit and the driver could not wait it out: no reset time could be read, the reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS` (a weekly limit), or the stage hit the limit again right after a reset. Carry on after the reset with `--resume S<N>`. |
-| `usage-held` | The usage gate held the next stage, and its reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS`. The stage never started; run again after the reset. |
+| `stage-limited` | A stage ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out: no reset time could be read, the reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS` (most often the weekly limit), or the stage hit or wrapped again right after a reset. Carry on after the reset with `--resume S<N>`. |
+| `usage-held` | The usage gate held the next stage on the 5-hour or weekly limit, and the latest reset among the limits holding it is past `CLAUDE_STAGE_MAX_WAIT_HOURS`. The stage never started; run again after the reset. |
 | `launch-mismatch` | A stage session started in another permission mode, model or effort than asked, such as Manual because auto mode is turned off or `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set, and was stopped before any work. |
 | `driver-hung` | The driver's main loop made no progress for 5 minutes. Its watchdog stopped every stage session in flight and exited, naming the step it was on. |
 | `git-timeout` | A git command, most often the fetch before each stage, gave no answer within its time limit. Stages in flight ran to their end unread; the message names them. |

@@ -77,6 +77,9 @@ Work through these steps **in order**:
    **Operating protocol** verbatim for this stage — starting with its
    **Preflight & sync** block (protocol step 0) before reading any status or
    touching any branch; the ledger may only be trusted after it passes.
+   **Steps 3 to 6 of this command run before the first of the stage's own
+   Steps**, the spend and usage check (step 6) last among them: start no
+   stage work until it has run, and on its exit `4` end before any.
    Read-scope, dependency gate,
    `mode`/`exec` handling, scope discipline, and the finish protocol all come
    from that file, not from this command. `PLAN.md` is the single source of
@@ -239,7 +242,9 @@ Work through these steps **in order**:
    **Ticket status sync (ergonomic add).** A stage whose `Issue:` line names
    a ticket moves that ticket at two moments: to the template's
    `[work].status.on_start` when the stage **starts fresh** (the row was
-   `todo`, every check above passed, before the first of the stage's Steps),
+   `todo`, every check above and step 6's usage check passed, before the
+   first of the stage's Steps; a stage that ends on that check's exit `4`
+   writes nothing to its ticket),
    and to `[work].status.on_pr` right after `PLAN.md`'s finish protocol
    **opens the stage PR** (finish step 4). A resume or a redo writes nothing
    at start, and a stage stopping `blocked` writes nothing at its PR, which
@@ -287,9 +292,10 @@ Work through these steps **in order**:
    declaring the status is the authority for the write and its comment, so
    `--unattended` makes them without asking.
 
-6. **Spend breaker (ergonomic add).** A stage can stop making progress and
-   keep spending, and an unattended run has nobody to notice. Between phases
-   of the stage's own Steps — not on a timer — run:
+6. **Spend and usage check (ergonomic add).** A stage can stop making
+   progress and keep spending, or run into a usage limit, and an unattended
+   run has nobody to notice. Once before the first of the stage's own Steps,
+   and again between its phases — not on a timer — run:
 
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" check
@@ -307,6 +313,20 @@ Work through these steps **in order**:
    keyboard decides. The script reports which case applies; don't re-derive
    it. Exit `2` is a measurement failure and is never a reason to stop the
    stage — say so in one line and continue.
+
+   Exit `4` means a usage limit is close, and it overrides everything above:
+   commit and push the stage branch, tick what is done, write a handoff note,
+   leave the row `doing`, and end. On a `live` stage, first reach a point where
+   the running system is consistent; never stop in the middle of a change.
+
+   In the desktop app, with no `PSR_USAGE_FILE` set, call `get_usage` at each
+   of these points and add `--usage-5h P --resets-5h T --usage-weekly P
+   --resets-weekly T`. No tool or no reading: say so in one line, once, and
+   carry on. Say a `usage: warning` line once. On exit `4`, wrap up as above;
+   if it says `action=wait`, start
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/usage_limits.py" wait --until <until>`
+   as a background command, say so, and resume the stage when it returns. If it
+   says `action=end`, give the reset time and end.
 
 7. **End announcement.** When you stop, state explicitly:
    - The stage's outcome: **finished**, or `blocked`/`doing` — and if not

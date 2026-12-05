@@ -12,6 +12,17 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **Unattended stages watch the weekly limit too, and wrap themselves up
+  before a limit.** `/plan-run-local` checks both the 5-hour and the weekly
+  (all models) usage windows before each stage, judged on the average
+  increase measured per model. Near a limit, a running stage commits, pushes,
+  hands off and ends (`effortlog.py check` exits `4`), and the driver waits
+  for the reset within `CLAUDE_STAGE_MAX_WAIT_HOURS` and runs it again, or
+  stops the run when the reset is further off. A desktop `/stage-run` does the
+  same from `get_usage` and can sleep in `usage_limits.py wait --until T`. A
+  weekly share of 85% or more is passed on as a warning. `run` and `next`
+  take `--usage-weekly-percent` and `--usage-weekly-resets-at`.
+
 - **`work-issue` sizes the work once the approach is agreed.** Work that fits
   one session goes ahead. Longer work first asks which parts can be dropped or
   deferred, then offers to split it into child issues under a parent that holds

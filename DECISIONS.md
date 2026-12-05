@@ -285,22 +285,33 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   wrapper stays the user's. No dollar cap by default, in line with the
   tokens-only usage rule. Revisit: if the plugin gains a settings file.
   Source: #266, #305, #321
-- **The local runner's usage gate reads the 5-hour share from each stage
-  session's own stream-json `rate_limit_event` lines, seeded for the first
-  stage by the orchestrator from the desktop app's `get_usage`; it holds a
-  stage at 90% before any stage is measured, or when the share plus the
-  largest per-stage jump this run would pass 95%, and waits out the reset.
-  A stage that ends on the limit (`stage-limited`) is waited out and run
-  again, up to `CLAUDE_STAGE_MAX_WAIT_HOURS` and once per reset.** — the
+- **The local runner's usage gate reads the 5-hour and the weekly
+  (all models) shares from each stage session's own stream-json
+  `rate_limit_event` lines, seeded for the first stage by the orchestrator
+  from the desktop app's `get_usage`. It judges each window on the share plus
+  the average increase measured for the next stage's model this run (the
+  all-models average, and a lower cutoff, while that model has none), against
+  thresholds that live only in `skills/staged-rollout/scripts/usage_limits.py`.
+  Running stages wrap themselves up: the driver writes `usage.json` and passes
+  `PSR_USAGE_FILE` and `PSR_WRAP_FILE`, and `effortlog.py check` exits `4`
+  at a window's wrap line (desktop `/stage-run` reads `get_usage` instead and
+  can sleep in `usage_limits.py wait`). A held, wrapped or limited stage is
+  waited out and run again up to `CLAUDE_STAGE_MAX_WAIT_HOURS` and once per
+  reset; a stage cut short or wrapped is left out of the averages.** — the
   driver runs in the background and wakes nobody between stages, and the
   stream is a source it already reads, with no secret and no extra session.
-  Rejected: waking the orchestrator before every stage to call `get_usage`
-  (a turn per stage, and no such tool in a terminal); calling the usage
-  endpoint with the login's token (the plugin never reads a secret); a
-  probe `claude -p` before each stage (a session's cost for one number).
-  The thresholds are starting values. Revisit: if a stage still runs past
-  the limit with the gate on, or if Claude Code gives scripts a usage
-  command. Source: #305
+  The per-model average replaces the largest single jump this run, which one
+  outlier stage could inflate for the rest of the run; wrapping up replaces
+  letting a stage run into the limit mid-change. Rejected: waking the
+  orchestrator before every stage to call `get_usage` (a turn per stage, and
+  no such tool in a terminal); calling the usage endpoint with the login's
+  token (the plugin never reads a secret); a probe `claude -p` before each
+  stage (a session's cost for one number); keep-alive pings to hold a
+  session's cache through a wait (spend for nothing the stage needs, since a
+  rerun resumes from its pushed branch). Not covered: cloud runs, `/stage-run`
+  in a plain terminal, per-model weekly limits. The thresholds are starting
+  values. Revisit: if a stage still runs past the limit with the gate on, or
+  if Claude Code gives scripts a usage command. Source: #305
 - **The local runner keeps its status file and logs in the clone's git
   directory (`plan-run-local/<slug>/`), never in `.plan/`, and stops at plan
   completion instead of running closeout.** — nothing to commit or ignore,

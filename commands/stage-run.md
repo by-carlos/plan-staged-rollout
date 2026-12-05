@@ -77,6 +77,9 @@ Work through these steps **in order**:
    **Operating protocol** verbatim for this stage — starting with its
    **Preflight & sync** block (protocol step 0) before reading any status or
    touching any branch; the ledger may only be trusted after it passes.
+   **Steps 3 to 6 of this command run before the first of the stage's own
+   Steps**, the spend and usage check (step 6) last among them: start no
+   stage work until it has run, and on its exit `4` end before any.
    Read-scope, dependency gate,
    `mode`/`exec` handling, scope discipline, and the finish protocol all come
    from that file, not from this command. `PLAN.md` is the single source of

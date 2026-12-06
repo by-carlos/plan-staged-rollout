@@ -51,6 +51,23 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    in the rubric, don't guess — state the exact model ID/name and ask the
    user which tier applies.
 
+   **Login check (still step 1, right after the gate).** Stage sessions
+   started later by `/plan-run-local` need their own login, and finding out
+   when the first stage fails costs a start-up. Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/plan_run_local.py" login`
+   and relay its one `LOGIN:` line, never its raw output elsewhere:
+   - `ready` — say nothing more than that stage sessions can log in.
+   - `user-scope` — tell the user in one line that the run will use the
+     token saved in their Windows user environment (the line says how it is
+     handled); nothing is saved or changed here.
+   - anything else (`not-logged-in`, `launcher-missing`, `version-too-old`) —
+     show the line as a warning and say what to fix before running the plan.
+     Planning carries on: nothing in the bootstrap needs the stage login, so
+     this never blocks the user and is asked about once, here.
+
+   The check reads no secret into the conversation: it never prints the
+   token, and a failed run of it is said in one line and skipped.
+
 2. **Requirements and playback — before any decision.** Capture what the user
    needs before deciding how to build it.
 

@@ -109,12 +109,25 @@ exits with one `STATUS:` line when a person is needed. It needs Claude Code
 
 | Setting (environment) | Default | What it does |
 |---|---|---|
-| `CLAUDE_STAGE_LAUNCHER` | `claude` | One executable, no arguments, run in place of `claude` with the same arguments: a wrapper that supplies a login for the stage sessions. The plugin never reads a secret. |
+| `CLAUDE_STAGE_LAUNCHER` | `claude` | One executable, no arguments, run in place of `claude` with the same arguments: a wrapper that supplies a login for the stage sessions. With a wrapper set, the driver adds no token of its own. |
 | `CLAUDE_STAGE_PERMISSION_MODE` | `auto` | The stage sessions' permission mode: `auto`, `manual`, `acceptEdits` or `dontAsk`. Nobody answers a prompt, so anything that would prompt is denied. |
 | `CLAUDE_STAGE_IDLE_MINUTES` | `15` | Minutes without output before a stage session is stopped and reported dead. |
 | `CLAUDE_STAGE_MAX_BUDGET_USD` | unset | Passed to each stage session as `--max-budget-usd`. Unset means no cap. |
 | `CLAUDE_STAGE_MAX_WAIT_HOURS` | `6` | The longest the driver waits on its own for a usage reset; a reset further off stops the run for you. |
 | `CLAUDE_STAGE_MAX_PARALLEL` | half the cores, at least 1 | The most stages in flight at once, a whole number from 1; `1` runs them one at a time. Anything else stops the run with `bad-setting`. |
+
+**The stage sessions' login.** Before the first stage the driver runs
+`claude auth status`. A session started from the desktop app does not pass
+a long-lived token saved at Windows user scope
+(`CLAUDE_CODE_OAUTH_TOKEN`) on to the commands it runs, so on Windows, when
+the check fails, no wrapper is set and the session carries no such token
+itself, the driver reads it from the user's registry environment and adds it
+to the stage sessions' environment only. It is used only if it makes the
+check pass, held in memory, and never printed, logged or written to a file;
+other platforms read nothing. `python3 skills/staged-rollout/scripts/plan_run_local.py login`
+runs the same check and prints one `LOGIN:` line, which `/plan-stages` shows
+when a plan is created, so a missing login is found there and not at the
+first stage.
 
 **The usage gate.** The driver watches two windows: the 5-hour usage limit
 and the weekly limit across all models. Every stage session's own output

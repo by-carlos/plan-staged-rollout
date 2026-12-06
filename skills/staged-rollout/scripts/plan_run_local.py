@@ -15,6 +15,8 @@ Subcommands:
   run     Run runnable stages, several side by side, until a person is needed.
   next    Say which stages `run` would start, and the exact command. Runs nothing.
   status  Print the status file: the stages run so far and those in flight.
+  login   Check the launcher, its version and the stage sessions' login, the
+          way `run` does before its first stage; starts nothing.
 
 Stages side by side. Every stage whose `depends` are all `done` or `skipped`
 is runnable, and the driver keeps several in flight, in index order. Each
@@ -54,8 +56,15 @@ and reports it rather than stopping it.
 
 What it never does: write `.plan/LEDGER.md` or `.plan/BLOCKED.md` (a stage's
 own push is the only completion signal), fire a stage whose `gate` is
-`human`, `live` or unknown, open or merge a pull request, or read a secret.
-Logging in is the launcher's job.
+`human`, `live` or unknown, open or merge a pull request, or write or print a
+secret. The one secret it reads is a long-lived login token saved at Windows
+user scope: a desktop-app session does not pass that on to the commands it
+runs, so when the stage sessions would not be logged in and no launcher is
+set, the driver reads `CLAUDE_CODE_OAUTH_TOKEN` from the user's registry
+environment, keeps it in memory and gives it to the stage sessions' environment
+alone. It is never printed, logged or written to a file, and on other
+platforms nothing changes. A launcher named by `CLAUDE_STAGE_LAUNCHER` keeps
+supplying its own login.
 
 The usage gate. Every stage session's stream carries `rate_limit_event`
 lines with the account's 5-hour and weekly (all models) windows: the share
@@ -127,6 +136,7 @@ the driver reads it.
 Invoke as `python3 <path>/plan_run_local.py <subcommand> [--repo <dir>]`.
 
 Exit codes: 0 a STATUS line was printed (whatever it says), 2 usage/IO failure.
+`login` exits 0 when stage sessions can log in, 1 when they cannot, 2 as above.
 """
 
 from __future__ import annotations
@@ -699,6 +709,85 @@ def settings(env: dict) -> dict:
     }
 
 
+TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
+
+
+def user_scope_token() -> str | None:
+    """The long-lived login token saved at Windows user scope, or None.
+
+    A desktop-app session does not pass it to the commands it runs, so the
+    driver reads it from the registry. Windows only. The value is returned to
+    the caller and goes nowhere else: never printed, logged or written.
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            value, _kind = winreg.QueryValueEx(key, TOKEN_VAR)
+    except (ImportError, OSError):
+        return None
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def auth_ok(launcher: list[str], env: dict) -> bool:
+    auth = subprocess.run([*launcher, "auth", "status"], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", env=env)
+    try:
+        logged_in = json.loads(auth.stdout).get("loggedIn") is True
+    except (ValueError, AttributeError):
+        logged_in = False
+    return not auth.returncode and logged_in
+
+
+NOT_LOGGED_IN = ("stage sessions are not logged in: run `claude auth login` in a terminal, set "
+                 f"{TOKEN_VAR} (on Windows at user scope, which the driver reads), or point "
+                 "CLAUDE_STAGE_LAUNCHER at a wrapper that supplies the login")
+
+
+def check_launcher(conf: dict, env: dict, launcher_argv: list[str] | None = None,
+                   token_reader=None) -> tuple[tuple[str, str] | None, list[str] | None, dict, str]:
+    """The checks before the first stage: the launcher exists, its version is new
+    enough, stage sessions are logged in.
+
+    Returns (problem, launcher, env, login). `problem` is None or a
+    (stop reason, detail) pair; `env` is what stage sessions run in, `env` plus
+    the user-scope token when that is what makes them logged in; `login` says
+    how they log in: `session` (they already are), `user-scope` (the token
+    read from Windows user scope) or `launcher` (the wrapper's own, unchecked).
+    """
+    launcher = launcher_argv
+    if not launcher:
+        found = shutil.which(conf["launcher"])
+        launcher = [found] if found else None
+    if not launcher:
+        return (("launcher-missing",
+                 f"{conf['launcher']!r} is not on PATH (CLAUDE_STAGE_LAUNCHER names the command)"),
+                None, env, "none")
+    if launcher_argv:
+        return None, launcher, env, "launcher"
+    ver = subprocess.run([*launcher, "--version"], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", env=env)
+    found = parse_version(ver.stdout)
+    if not found or found < MIN_VERSION:
+        want = ".".join(map(str, MIN_VERSION))
+        return (("version-too-old",
+                 f"Claude Code {ver.stdout.strip() or 'unknown'}; {want} or later is needed"),
+                launcher, env, "none")
+    wrapped = bool(env.get("CLAUDE_STAGE_LAUNCHER", "").strip())
+    if auth_ok(launcher, env):
+        return None, launcher, env, "launcher" if wrapped else "session"
+    # A wrapper supplies its own login, so the token is only tried without one,
+    # and never over a token the session already carries.
+    if not wrapped and not env.get(TOKEN_VAR, "").strip():
+        token = (token_reader or user_scope_token)()
+        if token:
+            with_token = {**env, TOKEN_VAR: token}
+            if auth_ok(launcher, with_token):
+                return None, launcher, with_token, "user-scope"
+    return ("not-logged-in", NOT_LOGGED_IN), launcher, env, "none"
+
+
 def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
     prompt = f"/plan-staged-rollout:stage-run {stage_arg(stage['id'])} --unattended --runner local"
     cmd = [*launcher, "-p", prompt]
@@ -1057,6 +1146,7 @@ class Driver:
                  grace_seconds: float = GRACE_SECONDS, usage: dict | None = None):
         self.repo = repo
         self.env = env
+        self.login = "none"
         self.launcher_argv = launcher_argv
         self.grace = grace_seconds
         self.branch = current_branch(repo)
@@ -1199,37 +1289,16 @@ class Driver:
             pass
 
     # preflight
-    def launcher(self, conf: dict) -> list[str] | None:
-        if self.launcher_argv:
-            return self.launcher_argv
-        found = shutil.which(conf["launcher"])
-        return [found] if found else None
-
     def preflight(self, conf: dict) -> tuple[str, str] | None:
-        launcher = self.launcher(conf)
-        if not launcher:
-            return ("launcher-missing",
-                    f"{conf['launcher']!r} is not on PATH (CLAUDE_STAGE_LAUNCHER names the command)")
-        self.cmd_prefix = launcher
-        if self.launcher_argv:
-            return None
-        ver = subprocess.run([*launcher, "--version"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace")
-        found = parse_version(ver.stdout)
-        if not found or found < MIN_VERSION:
-            want = ".".join(map(str, MIN_VERSION))
-            return ("version-too-old",
-                    f"Claude Code {ver.stdout.strip() or 'unknown'}; {want} or later is needed")
-        auth = subprocess.run([*launcher, "auth", "status"], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace")
-        try:
-            logged_in = json.loads(auth.stdout).get("loggedIn") is True
-        except (ValueError, AttributeError):
-            logged_in = False
-        if auth.returncode or not logged_in:
-            return ("not-logged-in",
-                    "stage sessions are not logged in: run `claude auth login` in a terminal, "
-                    "or point CLAUDE_STAGE_LAUNCHER at a wrapper that supplies the login")
+        problem, launcher, env, login = check_launcher(conf, self.env, self.launcher_argv)
+        if launcher:
+            self.cmd_prefix = launcher
+        if problem:
+            return problem
+        # The stage sessions run in the env that logged them in: the session's
+        # own, or with the user-scope token added. Neither is ever printed.
+        self.env = env
+        self.login = login
         return None
 
     def running_elsewhere(self) -> bool:
@@ -1808,6 +1877,25 @@ def cmd_next(args: argparse.Namespace) -> int:
     return 0
 
 
+LOGIN_LINES = {
+    "session": "ready · stage sessions are logged in",
+    "launcher": "ready · CLAUDE_STAGE_LAUNCHER supplies the login",
+    "user-scope": (f"ready · stage sessions are not logged in as they stand, but the {TOKEN_VAR} "
+                   "saved in your Windows user environment logs them in: the driver reads it "
+                   "into the stage sessions' environment only, and never prints or writes it"),
+}
+
+
+def cmd_login(args: argparse.Namespace) -> int:
+    env = dict(os.environ)
+    problem, _launcher, _env, login = check_launcher(settings(env), env)
+    if problem:
+        print(f"LOGIN: {problem[0]} · {problem[1]}")
+        return 1
+    print(f"LOGIN: {login} · {LOGIN_LINES[login]}")
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     path = state_dir(repo, current_branch(repo)) / "status.json"
@@ -1861,6 +1949,8 @@ def cmd_status(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="plan_run_local.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    login = sub.add_parser("login", help="check the launcher and the stage sessions' login; runs nothing")
+    login.set_defaults(fn=cmd_login)
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
                             ("status", cmd_status, "print the status file")):

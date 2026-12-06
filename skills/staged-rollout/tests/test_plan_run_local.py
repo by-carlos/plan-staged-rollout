@@ -415,6 +415,19 @@ class UsageGate(unittest.TestCase):
             prl.seed_reading(93, None, weekly)
         self.assertIn("--usage-weekly-percent and --usage-weekly-resets-at", str(caught.exception))
 
+    def test_load_names_branch_and_root_rule_when_plan_is_nested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            nested = repo / "docs" / ".plan"
+            nested.mkdir(parents=True)
+            (nested / "PLAN.md").write_text("# Plan\n", encoding="utf-8")
+            with self.assertRaises(prl.PlanError) as caught:
+                prl.PlanSource(repo, "plan-demo").load()
+        message = str(caught.exception)
+        self.assertIn("plan-demo", message)
+        self.assertIn("repo root", message)
+        self.assertIn("not supported", message)
+
     def test_gate_line(self):
         readings = {"five_hour": {"percent": 62.0, "resets_at": 1795449600.0},
                     "weekly": {"percent": 40.0, "resets_at": 1795518000.0}}

@@ -827,7 +827,9 @@ class PlanSource:
     def load(self) -> tuple[list[dict], dict, dict]:
         plan = self.read("PLAN.md")
         if plan is None:
-            raise PlanError(f"no {PLAN_DIR}/PLAN.md on {self.branch}")
+            raise PlanError(
+                f"no {PLAN_DIR}/PLAN.md on {self.branch}: the plan folder must be at "
+                "the repo root, and a plan folder nested in a subfolder is not supported")
         ledger = self.read("LEDGER.md") or ""
         blocked = self.read("BLOCKED.md") or ""
         return parse_index(plan), parse_ledger(ledger), parse_blocked(blocked)

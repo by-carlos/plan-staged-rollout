@@ -280,11 +280,25 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   (`CLAUDE_STAGE_LAUNCHER`, `CLAUDE_STAGE_PERMISSION_MODE`,
   `CLAUDE_STAGE_IDLE_MINUTES`, `CLAUDE_STAGE_MAX_BUDGET_USD`,
   `CLAUDE_STAGE_MAX_WAIT_HOURS`, `CLAUDE_STAGE_MAX_PARALLEL`); the launcher is
-  one executable with no arguments, and the plugin never reads a secret.** —
-  no shell-quoting rules that differ between PowerShell and POSIX, and a login
-  wrapper stays the user's. No dollar cap by default, in line with the
-  tokens-only usage rule. Revisit: if the plugin gains a settings file.
-  Source: #266, #305, #321
+  one executable with no arguments, and the plugin reads one secret only: the
+  long-lived login token saved at Windows user scope, and only when stage
+  sessions would otherwise not be logged in.** — no shell-quoting rules that
+  differ between PowerShell and POSIX, and a login wrapper stays the user's.
+  No dollar cap by default, in line with the tokens-only usage rule. The one
+  secret: a desktop-app session does not pass the user-scope token on, and
+  the repeated fix (a helper launcher written by hand mid-run) was the
+  problem. The driver reads it from the registry into the stage sessions'
+  environment, in memory, only when `claude auth status` fails first, no
+  wrapper is set and the session holds no token of its own; it is never
+  printed, logged or written, and other platforms read nothing. `/plan-stages`
+  runs the same check (`plan_run_local.py login`) so a missing login shows at
+  plan creation. Rejected: shipping or auto-writing a `.cmd` launcher (a file
+  to keep, and a process tree to stop through it); documenting a launcher each
+  user saves once (a manual step that returns on every new machine); writing a
+  launcher into the temporary folder on each run (the repeated fix itself).
+  Revisit: if Claude Code passes the token on itself, or if the plugin gains a
+  settings file. Not checked: a stage started and stopped on a real Windows
+  machine from the desktop app. Source: #266, #305, #321, #366
 - **The local runner's usage gate reads the 5-hour and the weekly
   (all models) shares from each stage session's own stream-json
   `rate_limit_event` lines, seeded for the first stage by the orchestrator
@@ -305,7 +319,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   letting a stage run into the limit mid-change. Rejected: waking the
   orchestrator before every stage to call `get_usage` (a turn per stage, and
   no such tool in a terminal); calling the usage endpoint with the login's
-  token (the plugin never reads a secret); a probe `claude -p` before each
+  token (the plugin reads no secret for the usage gate; the one secret it reads
+  is the login to pass on, above); a probe `claude -p` before each
   stage (a session's cost for one number); keep-alive pings to hold a
   session's cache through a wait (spend for nothing the stage needs, since a
   rerun resumes from its pushed branch). Not covered: cloud runs, `/stage-run`

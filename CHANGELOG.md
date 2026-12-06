@@ -12,6 +12,20 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **Local stage runs pick up a long-lived login saved at Windows user scope.**
+  A desktop-app session does not pass `CLAUDE_CODE_OAUTH_TOKEN` on to the
+  commands it runs, so `/plan-run-local` could stop with `not-logged-in` before
+  the first stage until someone wrote a helper launcher by hand. When the login
+  check fails, no `CLAUDE_STAGE_LAUNCHER` is set and the session carries no
+  token, the driver now reads the token from the Windows user environment into
+  the stage sessions' environment only, and uses it only if it makes the check
+  pass. It is never printed, logged or written to a file; other platforms are
+  unchanged. A new `plan_run_local.py login` runs the same check, and
+  `/plan-stages` runs it right after its weight gate, so a missing login or the
+  use of the saved token is shown when the plan is created, not at the first
+  stage. This amends the decision that the plugin never reads a secret
+  (`DECISIONS.md`, *Running stages*). Not yet tried on a real Windows machine.
+
 - **Unattended stages watch the weekly limit too, and wrap themselves up
   before a limit.** `/plan-run-local` checks both the 5-hour and the weekly
   (all models) usage windows before each stage, judged on the average

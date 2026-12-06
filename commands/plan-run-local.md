@@ -60,7 +60,10 @@ Before doing anything else, show this notice and stop for a yes/no answer:
 > - **Stage sessions need their own login.** A session does not hand its
 >   login to the commands it runs, so the driver checks
 >   `claude auth status` first and stops if stage sessions would not be
->   logged in. `CLAUDE_STAGE_LAUNCHER` can name a wrapper that supplies one.
+>   logged in. On Windows, when a long-lived token is saved at user scope and
+>   this session did not pass it on, the driver reads it from there for the
+>   stage sessions only; it never prints or writes it.
+>   `CLAUDE_STAGE_LAUNCHER` can name a wrapper that supplies a login instead.
 > - **Permissions.** Stage sessions run in `auto` permission mode with
 >   nobody to answer a prompt. If your organisation has turned auto mode
 >   off, the driver stops each stage before it does any work and says so.

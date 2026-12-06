@@ -34,7 +34,9 @@ end announcement, so that step is untested on Haiku. See `DECISIONS.md`
 (*Running stages*). This is a launch hint like a stage's: the session cannot
 switch its own model, and nothing here checks it.
 
-Before doing anything else, show this notice and stop for a yes/no answer:
+Before doing anything else, run step 1's repo-root check on `.plan/PLAN.md`
+and stop there if it fails: the notice below is shown only for a plan that
+can run. Then show this notice and stop for a yes/no answer:
 
 > **This runs all remaining stages of the plan on this machine, one fresh
 > session per stage, until nothing runnable is left or a stage needs you.**
@@ -100,6 +102,14 @@ only. Work through these steps **in order**:
    and the clone **stays** on it for the whole run. Two or more is a hard
    stop. None: tell the user to bootstrap one with
    `/plan-staged-rollout:plan-stages <idea>`.
+   After `.plan/` or the single `plan-*` branch is found, check that
+   `.plan/PLAN.md` exists at the repo root of that branch: in the working
+   tree, or with `git show origin/<branch>:.plan/PLAN.md` when the branch is
+   only remote. If it does not, stop before any notice or stage work and say
+   which branch and path were checked, that the plan folder must be at the
+   repo root by design, and to bootstrap one with
+   `/plan-staged-rollout:plan-stages <idea>`. If the user passed a path to a
+   `PLAN.md` elsewhere, say that location is not supported.
 
 2. **Refuse a protected branch.** If the checked-out branch is `main`,
    `master`, `release`, `trunk`, `develop`, or the repository's default, stop.

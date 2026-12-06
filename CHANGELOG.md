@@ -59,6 +59,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **A plan whose `.plan/PLAN.md` is not at the repo root now stops before
+  the confirmation notice.** `/plan-run-local`, `/plan-run-cloud` and
+  `/stage-run` check the root first and say the plan folder must be at the
+  repo root by design, and the driver's error names the branch (#370).
+
 - **The command `work-issue` prints for a ticket freed by a merge now runs, and
   names the right issue.** It is `/plan-staged-rollout:work-issue`, not
   `/tickets:work-issue`. A GitHub issue in another repository is printed as

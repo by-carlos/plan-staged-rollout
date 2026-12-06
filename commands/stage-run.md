@@ -56,6 +56,14 @@ Work through these steps **in order**:
    Only when no plan branch exists
    anywhere, stop and tell the user to bootstrap one with the typed command
    `/plan-staged-rollout:plan-stages <idea>`.
+   After `.plan/` or the single `plan-*` branch is found, check that
+   `.plan/PLAN.md` exists at the repo root of that branch: in the working
+   tree, or with `git show origin/<branch>:.plan/PLAN.md` when the branch is
+   only remote. If it does not, stop before any notice or stage work and say
+   which branch and path were checked, that the plan folder must be at the
+   repo root by design, and to bootstrap one with
+   `/plan-staged-rollout:plan-stages <idea>`. If the user passed a path to a
+   `PLAN.md` elsewhere, say that location is not supported.
    **Unattended**, the checkout is the declared default when exactly one
    `plan-*` branch matches, so take it without asking; two or more is a hard
    stop, because there is no way to guess which plan was meant.

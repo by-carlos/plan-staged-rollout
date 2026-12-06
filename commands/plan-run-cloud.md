@@ -13,7 +13,9 @@ to run one stage yourself, in this session, use **`/stage-run <N>`** instead;
 to run every stage as fresh sessions on this machine, use
 **`/plan-run-local`**.
 
-Before doing anything else, show this notice and stop for a yes/no answer:
+Before doing anything else, run step 1's repo-root check on `.plan/PLAN.md`
+and stop there if it fails: the notice below is shown only for a plan that
+can run. Then show this notice and stop for a yes/no answer:
 
 > **This drives all remaining stages of the plan on the cloud, one cloud
 > session per stage, until nothing runnable is left or a gate stops it.** It
@@ -46,7 +48,8 @@ the dead-run definition, and every refusal. Don't restate or duplicate it here
 — locate the plan, drive it stage by stage per that contract, and add only the
 loop and reporting below.
 
-Work through these steps **in order**, after the notice above is confirmed:
+Work through these steps **in order**, after the notice above is confirmed (step 1's root check has already run
+once, ahead of the notice):
 
 1. **Locate `.plan/`.** Find the `.plan/` directory at the repo root. If it is
    absent from the working tree, do **not** conclude there is no plan — you may
@@ -58,6 +61,14 @@ Work through these steps **in order**, after the notice above is confirmed:
    more matches is a hard stop: there is no way to guess which plan was meant.
    If none exists anywhere, stop and tell the user to bootstrap one with the
    typed command `/plan-staged-rollout:plan-stages <idea>`.
+   After `.plan/` or the single `plan-*` branch is found, check that
+   `.plan/PLAN.md` exists at the repo root of that branch: in the working
+   tree, or with `git show origin/<branch>:.plan/PLAN.md` when the branch is
+   only remote. If it does not, stop before any notice or stage work and say
+   which branch and path were checked, that the plan folder must be at the
+   repo root by design, and to bootstrap one with
+   `/plan-staged-rollout:plan-stages <idea>`. If the user passed a path to a
+   `PLAN.md` elsewhere, say that location is not supported.
 
 2. **Refuse a protected branch.** If the checked-out branch is `main`,
    `master`, `release`, `trunk`, `develop`, or the repository's default, stop —

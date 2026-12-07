@@ -247,7 +247,8 @@ first and follow `.plan/RUNNER.md`.
 reaches `main`. Nothing is lost: its full history stays in git, and the final
 PR body carries the plan's decisions and as-built story. To keep the folder
 (for a plan that doubles as documentation), set `plan-dir: keep` on the plan
-flags line in `PLAN.md`. See [Close](staged-rollout.md#4-close--plan-close)
+flags line in `PLAN.md`: closeout then moves it to `.plans/<slug>/`, where no
+later plan picks it up. See [Close](staged-rollout.md#4-close--plan-close)
 and [After it closes](staged-rollout.md#after-it-closes), which says what a
 change months later reads instead.
 

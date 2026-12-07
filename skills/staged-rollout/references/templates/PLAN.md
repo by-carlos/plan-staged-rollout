@@ -180,7 +180,8 @@ is the skill's `references/estimates.md`);
 `merge` = `manual` \| `auto` (does the session merge its own stage PR into the plan
 branch once checks are green, or offer it for your OK?); `plan-dir` =
 `delete` \| `keep` (at closeout, is `.plan/` removed as the last commit on the
-plan branch, or left in place because the plan doubles as documentation?);
+plan branch, or moved to `.plans/<slug>/` because the plan doubles as
+documentation?);
 `final-merge` = `merge` \| `squash` \| `squash-rule` \| `unchecked` (how the final plan→main PR
 is merged: a normal merge so each stage keeps its commit, a squash where the
 settings allow no merge commit, a squash by a branch rule where the settings

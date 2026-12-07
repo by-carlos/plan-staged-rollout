@@ -158,6 +158,14 @@ class PlanBranchTest(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", "no plan")
         self.assertEqual(run_hook(self.repo), "")
 
+    def test_kept_plan_under_plans_is_ignored(self):
+        (self.repo / ".plans").mkdir()
+        git(self.repo, "mv", ".plan", ".plans/demo")
+        git(self.repo, "commit", "-q", "-m", "keep this plan")
+        git(self.repo, "branch", "plan-next")
+        self.assertTrue((self.repo / ".plans" / "demo" / "LEDGER.md").exists())
+        self.assertEqual(run_hook(self.repo), "")
+
 
 if __name__ == "__main__":
     unittest.main()

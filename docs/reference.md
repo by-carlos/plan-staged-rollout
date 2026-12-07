@@ -70,7 +70,7 @@ stage index:
 | Flag | Values | Meaning |
 |---|---|---|
 | `merge` | `manual` \| `auto` | Under `auto`, the session squash-merges its own stage PR into the plan branch once checks are green, instead of offering it. Stage PRs only: the PR into `main` is manual whatever the plan flags. |
-| `plan-dir` | `delete` \| `keep` | What `plan-close` does with `.plan/`: remove it as the last commit on the plan branch, or leave it in place for a plan that doubles as documentation. |
+| `plan-dir` | `delete` \| `keep` | What `plan-close` does with `.plan/`: remove it as the last commit on the plan branch, or move it to `.plans/<slug>/` for a plan that doubles as documentation. |
 | `final-merge` | `merge` \| `squash` \| `squash-rule` \| `unchecked` | How the final PR into the default branch is merged. `/plan-stages` reads the repository's allowed merge methods (settings and branch rules) and writes `merge` when a merge commit is allowed, `squash` when the settings themselves allow none (the stage history then stays in the merged stage PRs), `squash-rule` when the settings allow one but a branch rule restricts the default branch to squash (the PR then says a normal merge needs the rule's bypass and shows the command to try, which the session never runs), or `unchecked` when the lookup failed. `plan-close` words the final PR's merge line from it; absent reads as `unchecked`, the normal merge with a note that the methods were not checked. If only rebase merges are allowed, bootstrap asks you. Never affects stage PRs. |
 
 `merge` and `plan-dir` are the plan's **declared defaults**: the answers a session applies

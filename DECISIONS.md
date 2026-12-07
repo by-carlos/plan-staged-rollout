@@ -206,6 +206,17 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   read the full check alone; keeping the old form unlabeled leaves plans in
   flight untouched. Revisit: if real plans show quick checks passed off as
   evidence. Source: #299
+- **A plan closed with `plan-dir: keep` moves to `.plans/<slug>/`, in its own
+  commit on the plan branch; nothing reads `.plans/`, and `/plan-stages` stops
+  when the default branch still carries a flat `.plan/`.** — a folder kept in
+  place reached `main`, and the next plan branched from it inherited it.
+  Rejected: `.plan/<slug>/` for every plan (every reference changes, and kept
+  and active plans side by side need a marker for the live one); a migration
+  step in `/plan-stages` (a one-time legacy case, cheaper as an operator's
+  `git mv`); a plan path on the command line or a configurable base folder (as
+  costly, and the session-start hook and `/plan-close` have no argument to
+  read it from). Revisit: if one repo legitimately runs several plans at once.
+  Source: #381
 
 ## Running stages
 

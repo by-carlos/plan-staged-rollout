@@ -205,12 +205,22 @@ Work through these steps **in order**:
    entry (or an absent flags line) reads as `delete`. That value is the
    plan's declared answer: delete `.plan/` as the last commit on the plan
    branch (nothing is lost — the full plan history remains in git and the
-   final PR shows the removal), or keep it in place for a project where the
-   plan doubles as documentation. Offer the user the choice with that value
-   as the recommendation, and act on their answer; if deleting, make it its
-   own commit (conventional message, e.g. `chore(plan): remove .plan/ at
-   closeout`) and wait for the user's OK before committing, same as any other
-   change.
+   final PR shows the removal), or keep it, for a project where the plan
+   doubles as documentation. Offer the user the choice with that value as the
+   recommendation, and act on their answer. Either way it is its own commit,
+   and it waits for the user's OK, same as any other change:
+
+   - **delete:** conventional message, e.g. `chore(plan): remove .plan/ at
+     closeout`.
+   - **keep:** move the folder to `.plans/<slug>/` (`<slug>` from the plan
+     branch `plan-<slug>`), so the next plan branched from the default branch
+     does not inherit it: `mkdir -p .plans`, then
+     `git mv .plan .plans/<slug>`, committed as e.g. `chore(plan): keep this
+     plan at .plans/<slug>/`. The final PR shows the move. If
+     `.plans/<slug>` already exists, do not run the move (`git mv` would nest
+     the folder inside it): attended, ask for another name; unattended, stop
+     and report it. Nothing reads `.plans/`. Read anything a later step still
+     needs from `PLAN.md` at its new path.
 
    **Unattended:** apply the flag without asking, and commit without waiting
    for an OK — declaring the flag *is* the OK, exactly as `merge: auto` is
@@ -281,7 +291,8 @@ Work through these steps **in order**:
 6. **End announcement.** State explicitly: the plan is **closed**, the final
    PR has been proposed (or opened, if the user acted on it during this
    session, or always under `--unattended`) with its URL, which worktrees
-   were removed, which `.plan/` decision was applied, the usage report's
+   were removed, which `.plan/` decision was applied (deleted, or kept and
+   moved to `.plans/<slug>/`), the usage report's
    three totals (estimate, actual, tokens) from step 3, the linked issues from
    step 2 (when any), and that there is
    nothing left to run **except the merge, which is the user's** — plus, when

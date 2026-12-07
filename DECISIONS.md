@@ -326,8 +326,11 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   session's cache through a wait (spend for nothing the stage needs, since a
   rerun resumes from its pushed branch). Not covered: cloud runs, `/stage-run`
   in a plain terminal, per-model weekly limits. The thresholds are starting
-  values. Revisit: if a stage still runs past the limit with the gate on, or
-  if Claude Code gives scripts a usage command. Source: #305
+  values. `run --ignore-usage-gate` starts what the gate would hold, only
+  when the user asks, and the final `STATUS:` line names those stages; it
+  is the person's call to spend the window, never the driver's. Revisit: if
+  a stage still runs past the limit with the gate on, or if Claude Code
+  gives scripts a usage command. Source: #305, #375
 - **The local runner keeps its status file and logs in the clone's git
   directory (`plan-run-local/<slug>/`), never in `.plan/`, and stops at plan
   completion instead of running closeout.** — nothing to commit or ignore,
@@ -368,8 +371,11 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   independent stages took as long one after another as the whole plan, and
   starting all of them at once would spend the window together and fail
   together. The jump is measured, never assumed, so an unmeasured stage is
-  never taken as cheap; it counts stages running beside it, so the ramp
-  errs towards fewer. Each session keeps its own worktree, `depends` still
+  never taken as cheap. Since #375 a stage's jump is its equal share of each
+  reading's rise among the stages streaming when it arrived, not the whole
+  window's rise across the stage: counting the stages beside it in full held
+  a stage over four hours at 60% used. Use outside the run still counts, so
+  it errs high. Each session keeps its own worktree, `depends` still
   orders the runnable set, the driver fires no `live` stage, and each
   session merges its own PR, so the merges stay one at a time. With several
   stages stopped at a merge, the orchestrator offers one merge per wake and

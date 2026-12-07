@@ -12,6 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`/plan-run-local` can start a stage the usage gate holds.** Ask for it
+  and the driver runs with `--ignore-usage-gate`: stages the gate would hold
+  until the usage reset start anyway, and the final status line names them
+  once. The machine's memory and parallel cap still apply.
+
 - **A wrong model or effort is fixed in one question, in the desktop app.**
   When `/stage-run`, `/plan-stages`, `/plan-run-local` or `work-issue` finds
   the session on the wrong model or effort, it now offers "Switch to
@@ -82,6 +87,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **Stages side by side no longer hold the next stage for hours.** The local
+  plan runner charged each stage every point of usage spent while it ran,
+  stages running beside it included, and then held the next stage until the
+  reset on that inflated cost: one real run waited over four hours at 60%
+  used. Each new usage reading's rise is now split equally between the
+  stages running at that moment, so a stage is charged its own share. A stage
+  running alone is charged as before.
 - **A plan whose `.plan/PLAN.md` is not at the repo root now stops before
   the confirmation notice.** `/plan-run-local`, `/plan-run-cloud` and
   `/stage-run` check the root first and say the plan folder must be at the

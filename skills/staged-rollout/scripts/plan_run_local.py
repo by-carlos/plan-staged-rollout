@@ -82,15 +82,24 @@ and a stage it does not start waits for one to end. A held stage with
 nothing in flight waits until the latest reset among the windows holding it
 when that falls within CLAUDE_STAGE_MAX_WAIT_HOURS, and is checked again
 after; further away the run ends `usage-held`. A wait clears only the
-readings whose window has reset. An increase is the change in the account's
-share across one stage, so other sessions' use counts in it, stages running
-beside it included: it errs high. One measured across a reset is discarded,
-and a stage cut short by the limit is left out of the averages. A weekly
+readings whose window has reset. A stage's increase is its share of the
+account's change while its session streams: each time a reading arrives,
+its change from the previous reading is split equally between the stages
+streaming at that moment, and each stage adds up its parts. So stages
+running beside it are not charged to it, but use by sessions outside the run
+still counts: it can err high. A change across a reset is discarded, and a
+stage cut short by the limit is left out of the averages. A weekly
 share of 85% or more is written once to the events file and added to
 `status` and the final STATUS line; it never holds anything by itself. With
 no reading at all the gate does not hold, the ramp-up stays at
 START_AT_ONCE, and the final STATUS line says once that the gate was
 skipped. Nothing estimates tokens or turns them into a share.
+
+`run --ignore-usage-gate` starts a stage the usage gate would hold, alone
+(no wait for the reset, no `usage-held`) or beside stages in flight; the
+gate's line says so, and the final STATUS line names once the stages it
+started that way. The machine's room still applies, and a stage that hits
+the limit is still waited out and run again.
 
 A stage session that ends on the usage limit (`stage-limited`) is waited out
 the same way and the stage is run again, which `/stage-run` treats as a
@@ -481,6 +490,21 @@ def stage_jump(start: dict | None, end: dict | None) -> float | None:
     if abs(start["resets_at"] - end["resets_at"]) > 60 or end["percent"] < start["percent"]:
         return None
     return round(end["percent"] - start["percent"], 1)
+
+
+def share_out(shares: dict, in_flight: list[str], window: str,
+              before: dict | None, after: dict | None) -> None:
+    """Split one window's change between two consecutive readings equally
+    between the stages in flight when the second arrives, adding each part to
+    that stage's total in `shares` (stage id -> window -> points). A change
+    that cannot be measured (no earlier reading, a reset between) is dropped."""
+    change = stage_jump(before, after)
+    if change is None or not in_flight:
+        return
+    part = change / len(in_flight)
+    for sid in in_flight:
+        totals = shares.setdefault(sid, {})
+        totals[window] = totals.get(window, 0.0) + part
 
 
 def percent_of(reading: dict | None) -> float | None:
@@ -1143,7 +1167,8 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
 
 class Driver:
     def __init__(self, repo: Path, env: dict, launcher_argv: list[str] | None = None,
-                 grace_seconds: float = GRACE_SECONDS, usage: dict | None = None):
+                 grace_seconds: float = GRACE_SECONDS, usage: dict | None = None,
+                 ignore_gate: bool = False):
         self.repo = repo
         self.env = env
         self.login = "none"
@@ -1163,6 +1188,15 @@ class Driver:
         self.pending_seeds = set(self.seeds)
         # Each finished stage's increase, by window: (model, points).
         self.samples: dict[str, list[tuple[str, float]]] = {w: [] for w in WINDOWS}
+        # Each stage's share of the readings' changes, by window (`share_out`),
+        # and the stages whose sessions are still streaming: each new reading's
+        # change is split between those.
+        self.shares: dict[str, dict[str, float]] = {}
+        self.metering: list[str] = []
+        # `run --ignore-usage-gate`: start what the gate would hold, and name it.
+        self.ignore_gate = ignore_gate
+        self.gate_held = False            # the last gate or ramp check would hold its stage
+        self.past_gate: list[str] = []    # stages started although the gate held them
         self.warning: str | None = None   # the weekly warning, once found
         self.warned = False               # written to the events file
         self.seed_note: str | None = None
@@ -1252,6 +1286,10 @@ class Driver:
             message += f" · {self.warning}"
         if self.seed_note:
             message += f" · {self.seed_note}"
+        if self.ignore_gate:
+            past = ", ".join(dict.fromkeys(self.past_gate))
+            message += (f" · --ignore-usage-gate: started {past} past the usage gate's hold" if past
+                        else " · --ignore-usage-gate: the usage gate held nothing")
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]
@@ -1332,6 +1370,7 @@ class Driver:
                             f"the {LABELS[w]} reading given to the run (resets {clock_text(seed['resets_at'])}) "
                             f"differs from the stage sessions' own (resets {clock_text(reading['resets_at'])}): "
                             "it came from another login or window, and the stages' reading replaced it")
+                share_out(self.shares, self.metering, w, self.readings.get(w), reading)
                 self.readings[w] = reading
                 self.stream[w] = reading
             self.write_usage()
@@ -1416,9 +1455,12 @@ class Driver:
             # A window with no reset time has nothing to wait for: it does not hold.
             line += (f" ({', '.join(LABELS[w] for w in no_reset)}: the window has just reset or gave no "
                      "reset time, so there is no later reset to wait for)")
+        self.gate_held = bool(holding)
+        if holding and self.ignore_gate:
+            line += "; --ignore-usage-gate starts it anyway"
         self.note_usage(gate=line)
         self.save()
-        if not holding:
+        if not holding or self.ignore_gate:
             return None, False
         until = max(readings[w]["resets_at"] for w in holding) + RESET_MARGIN_SECONDS
         if until - self.clock() > conf["max_wait_seconds"]:
@@ -1437,9 +1479,13 @@ class Driver:
                      + [self.applicable(w, model)] for w in WINDOWS}
         allowed = all(ul.allows_beside(w, percent_of(readings.get(w)), ul.average(self.samples[w], model),
                                        increases[w], len(entries)) for w in WINDOWS)
-        self.note_usage(gate=ramp_line(stage["id"], readings, increases, list(self.running), allowed))
+        line = ramp_line(stage["id"], readings, increases, list(self.running), allowed)
+        self.gate_held = not allowed
+        if not allowed and self.ignore_gate:
+            line += "; --ignore-usage-gate starts it anyway"
+        self.note_usage(gate=line)
         self.save()
-        return allowed
+        return allowed or self.ignore_gate
 
     def room(self, stage: dict, conf: dict) -> bool:
         """May `stage` start now, for the machine's memory and the cap?
@@ -1456,20 +1502,22 @@ class Driver:
         return allowed
 
     def measure(self, record: dict, start: dict | None, ran: dict) -> None:
-        """Record how far each window moved across a finished stage. The
-        readings themselves are kept current by `saw_window` as lines arrive;
-        the increase joins the averages once the outcome is known (`add_samples`)."""
+        """Record each window's increase for a finished stage: its share of
+        the readings' changes while it streamed (`share_out`), so what stages
+        beside it spent is not charged to it. The readings themselves are kept
+        current by `saw_window` as lines arrive; the increase joins the
+        averages once the outcome is known (`add_samples`)."""
         first, last = ran.get("window_first") or {}, ran.get("window_last") or {}
         if "five_hour" in last:
             self.state.setdefault("usage", {})["seen"] = True
+        with self.lock:
+            shares = self.shares.pop(record["id"], {})
         record["usage_window"] = {}
         for w in WINDOWS:
-            began = (start or {}).get(w)
-            jump = stage_jump(began, last.get(w))
-            if jump is None:  # no reading before the stage, or a reset between: its own first line
-                jump = stage_jump(first.get(w), last.get(w))
-            record["usage_window"][w] = {"start": began, "first": first.get(w), "last": last.get(w),
-                                         "jump": jump}
+            share = shares.get(w)
+            record["usage_window"][w] = {"start": (start or {}).get(w), "first": first.get(w),
+                                         "last": last.get(w),
+                                         "jump": None if share is None else round(share, 1)}
         self.note_usage()
 
     def add_samples(self, record: dict) -> None:
@@ -1651,6 +1699,8 @@ class Driver:
                     return held
                 if waited:
                     continue  # read the plan again after the wait
+            if self.gate_held:  # only reached with --ignore-usage-gate
+                self.past_gate.append(stage["id"])
             first = [sid for sid in first if sid != stage["id"]]
             self.retry.pop(stage["id"], None)
             self.start(stage, cmd, conf, ledger)
@@ -1678,7 +1728,15 @@ class Driver:
         with self.lock:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
-        proc = spawn_stage(cmd, self.repo, env)
+        with self.lock:  # from here, each new reading's change is shared with this stage too
+            self.shares.pop(sid, None)
+            self.metering.append(sid)
+        try:
+            proc = spawn_stage(cmd, self.repo, env)
+        except BaseException:
+            with self.lock:
+                self.metering.remove(sid)
+            raise
         record["pid"] = proc.pid
         with self.lock:
             self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads,
@@ -1696,6 +1754,8 @@ class Driver:
                 stop(proc)
                 ran = {**empty_result(), "killed": "error", "result": f"watching the session failed: {e}"[:500],
                        "exit_code": proc.returncode}
+            with self.lock:  # its stream has ended: later readings are no longer its own
+                self.metering.remove(sid)
             self.finished.put((sid, ran))
 
         threading.Thread(target=watch_one, name=f"stage-{sid}", daemon=True).start()
@@ -1836,7 +1896,8 @@ def resume_hint(stage_id: str) -> str:
 
 def cmd_run(args: argparse.Namespace) -> int:
     usage = seed_readings(args)
-    driver = Driver(Path(args.repo).resolve(), dict(os.environ), usage=usage)
+    driver = Driver(Path(args.repo).resolve(), dict(os.environ), usage=usage,
+                    ignore_gate=args.ignore_usage_gate)
     print(driver.run(resume=args.resume))
     return 0
 
@@ -1971,6 +2032,9 @@ def build_parser() -> argparse.ArgumentParser:
                             help="run this stage first: a `doing` row whose PR was merged outside "
                                  "the run, which the stage's preflight records `done`. Repeat it, "
                                  "or separate ids with commas, for several")
+            sp.add_argument("--ignore-usage-gate", action="store_true",
+                            help="start stages the usage gate would hold; the final STATUS line "
+                                 "names them. The machine's room still applies")
     return p
 
 

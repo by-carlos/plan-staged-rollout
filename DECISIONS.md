@@ -516,13 +516,17 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
 - **`work-issue` closes in one pass: gap and acceptance checks on the head
   before `Push?`, effort lowered to `low` for the mechanical rest, the
   checks watched without asking, and `Merge?` asked once, on green. The
-  effort is restored before any new work; `weight-check` is unchanged.** —
+  effort stays low after the run and is restored only when new work starts;
+  `weight-check` is unchanged.** —
   asking about watching and asking to merge before the checks reported cost
   the user extra turns, and checking before the push lets a finding be fixed
   without a second push. `Push?` stays, because this public plugin's users
   have not otherwise agreed to a push. Effort, never the model: an effort
   change keeps the prompt cache and a model switch rewrites it (measured,
-  2026-12-07). Restoring keeps the weight check's meaning, so a restore the
+  2026-12-07). Most runs finish at the merge, so restoring at the
+  end would ask for a change nothing uses; a session started from this one
+  may begin on low, where its weight check stops it and offers the switch.
+  Restoring before new work keeps the weight check's meaning, so a restore the
   user declines is a real mismatch and stops as one. In a run nobody is
   watching, acceptance never holds the push, so the work is not stranded on a
   machine nobody is at; it still gates the merge. Rejected: letting

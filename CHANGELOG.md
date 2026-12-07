@@ -17,7 +17,7 @@ elsewhere. See 0.4.0 for the split.
   are fixed before anything goes out. After the push it watches the pull
   request's checks without asking, and then asks **Merge?**. In the desktop
   app it lowers the session's effort to low for these closing steps (the
-  **Push?** question says so) and restores it before any new work; the model
+  **Push?** question says so) and leaves it low unless new work starts; the model
   is never changed. In a run nobody is watching, the effort is left as it is
   and a pending verification step does not hold the push.
 

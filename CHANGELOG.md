@@ -18,7 +18,8 @@ elsewhere. See 0.4.0 for the split.
   request's checks without asking, and then asks **Merge?**. In the desktop
   app it lowers the session's effort to low for these closing steps (the
   **Push?** question says so) and restores it before any new work; the model
-  is never changed.
+  is never changed. In a run nobody is watching, the effort is left as it is
+  and a pending verification step does not hold the push.
 
 ### Added
 

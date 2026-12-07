@@ -523,7 +523,9 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   have not otherwise agreed to a push. Effort, never the model: an effort
   change keeps the prompt cache and a model switch rewrites it (measured,
   2026-12-07). Restoring keeps the weight check's meaning, so a restore the
-  user declines is a real mismatch and stops as one. Rejected: letting
+  user declines is a real mismatch and stops as one. In a run nobody is
+  watching, acceptance never holds the push, so the work is not stranded on a
+  machine nobody is at; it still gates the merge. Rejected: letting
   `weight-check` accept a lowered session (it would no longer say what the
   session is on), and a machine-local readiness script (the wait must ship
   with the plugin). Revisit: if the effort confirmations cost more attention

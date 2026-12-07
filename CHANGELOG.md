@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **A kept plan moves to `.plans/<slug>/` at closeout.** With
+  `plan-dir: keep`, `/plan-close` no longer leaves `.plan/` in place, so the
+  next plan branched from `main` does not inherit it. `/plan-stages` now stops
+  when the default branch still has a `.plan/` folder. **If you kept a plan
+  before this change,** move it in its own commit on the default branch:
+  create `.plans/`, then run `git mv .plan .plans/<old-slug>`.
+
 ## [0.22.0] - 2026-12-07
 
 ### Changed

@@ -72,6 +72,18 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    The check reads no secret into the conversation: it never prints the
    token, and a failed run of it is said in one line and skipped.
 
+   **Kept plan check (still step 1).** A new plan's `.plan/` must not start on
+   top of an old one. Run `git fetch origin`, then
+   `git ls-tree --name-only origin/<default branch> -- .plan` (the local
+   default branch when there is no remote). If it prints `.plan`, **stop**:
+   tell the user it is a plan kept by an earlier closeout, which left the
+   folder in place, and that it moves to its own folder first, in its own
+   commit that reaches the default branch before this command is run again:
+   create `.plans/` if it is missing, then
+   `git mv .plan .plans/<old-slug>` (`<old-slug>` is that plan's slug, from
+   the `plan-<slug>` branch its `PLAN.md` names). Never move it yourself as
+   part of the bootstrap.
+
 2. **Requirements and playback — before any decision.** Capture what the user
    needs before deciding how to build it.
 

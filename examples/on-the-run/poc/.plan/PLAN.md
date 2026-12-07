@@ -80,7 +80,7 @@ Plan flags: `merge: auto` · `plan-dir: keep`
 style choice: under `merge: manual` a fired stage never reaches `done`, so the
 ledger never settles and the orchestrator cannot tell a finished stage from
 one that never ran. `plan-dir: keep` keeps the ledger, the manifest and the
-captured PR states on `main` after the final merge, so the run stays auditable
+captured PR states on `main` (under `.plans/<slug>/`) after the final merge, so the run stays auditable
 after the fact.
 
 S2's `gate: human` is the point of the exercise, and it must exercise the

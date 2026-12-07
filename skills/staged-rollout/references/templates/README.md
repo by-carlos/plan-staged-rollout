@@ -153,7 +153,8 @@ When every ledger row is `done` or `skipped`, close out the plan — type
 `/plan-staged-rollout:plan-close`, which is where the closeout steps live. It
 distills `PLAN.md` + the ledger into the final PR body, removes any stage
 worktree that is merged and fully pushed (anything holding unpushed work stops
-it instead), deletes `.plan/` as the last commit — or keeps it, per the
+it instead), deletes `.plan/` as the last commit — or moves it to
+`.plans/<slug>/`, per the
 `plan-dir` flag on `PLAN.md`'s plan flags line — and proposes the PR from
 `plan-<slug>` to `main`.
 

@@ -331,8 +331,9 @@ a person moves the Jira ticket to done.
   `plan-dir` says what happens to `.plan/` when the plan is closed: under
   `delete` it goes as the last commit on the plan branch (nothing is lost —
   the full plan history stays in git, and the final PR shows the removal);
-  under `keep` it stays, for a project where the plan doubles as its
-  documentation. This is the answer `/plan-close` already calls its default,
+  under `keep` it moves to `.plans/<slug>/` in its own commit, for a project
+  where the plan doubles as its documentation. Nothing reads `.plans/`, so the
+  next plan does not inherit it. This is the answer `/plan-close` already calls its default,
   written down in advance so an unattended closeout has it — an interactive
   closeout still asks, with this value as the recommendation. An **absent**
   `plan-dir` entry reads as `delete`, so nothing changes for a plan that
@@ -840,8 +841,8 @@ open or unmerged — a `done` row alone is not enough; the preflight's
 reconcile runs first and treats that mismatch as a gate failure. Then it: distills `PLAN.md` + the ledger into the
 final PR body so the *why* and the as-built story survive on `main`; deletes
 `.plan/` as the last commit on the plan branch (nothing is lost — the full plan
-history remains in git; keeping `.plan/` is the `plan-dir: keep` option, for a
-plan that doubles as documentation); and proposes the PR from `plan-<slug>` to
+history remains in git; `plan-dir: keep` instead moves it to `.plans/<slug>/`,
+for a plan that doubles as documentation); and proposes the PR from `plan-<slug>` to
 `main` for the human to review and merge.
 
 When the plan belongs to a programme, closeout also removes the plan's own line

@@ -462,7 +462,7 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   differs, offers once per check, and never runs unattended (the app refuses
   there). Still no hook: the switch is asked, never silent, so the decision
   above stands. Plans scaffolded before this keep the manual stop.
-  Revisit: if the tools reach the CLI or cloud sessions. Source: #PR
+  Revisit: if the tools reach the CLI or cloud sessions. Source: #373
 - **No path-limited commits of "only the files this session wrote".** — a
   worktree and a branch per stage already isolate each stage's changes.
   Revisit: if stages are ever run in a shared working tree. Source: #301

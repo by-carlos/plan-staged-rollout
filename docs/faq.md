@@ -157,7 +157,8 @@ problem: the design was not settled before it was decomposed. See
 
 Edit that stage's row in the stage index in `PLAN.md`, on the plan branch.
 When a session doesn't match its stage, the stage stops before any work and
-names what to switch to: change it in the model menu and type **go**.
+names what to switch to. In the desktop app it offers to switch for you;
+otherwise change it in the model menu and type **go**.
 
 ### How do I undo a stage?
 

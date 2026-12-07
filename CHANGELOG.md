@@ -12,6 +12,15 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A wrong model or effort is fixed in one question, in the desktop app.**
+  When `/stage-run`, `/plan-stages`, `/plan-run-local` or `work-issue` finds
+  the session on the wrong model or effort, it now offers "Switch to
+  \<model> / \<effort>" and, on yes, switches this session itself (the app
+  asks you to confirm), changing only what differs, then re-checks and
+  carries on. The `/plan-run-local` notice puts the switch first among its
+  answers, so a run is no longer started on the wrong model by answering
+  yes. In a terminal, in the cloud, unattended, and in plans scaffolded
+  before this version, the old "switch, then type **go**" stop stays.
 - **Local stage runs pick up a long-lived login saved at Windows user scope.**
   A desktop-app session does not pass `CLAUDE_CODE_OAUTH_TOKEN` on to the
   commands it runs, so `/plan-run-local` could stop with `not-logged-in` before

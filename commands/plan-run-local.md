@@ -31,8 +31,9 @@ recommended: in an attended trial on a real plan it skipped the usage-limit
 step without saying so (the driver started with no usage flags and the user
 was not told the first stage ran unchecked), and the trial did not reach the
 end announcement, so that step is untested on Haiku. See `DECISIONS.md`
-(*Running stages*). This is a launch hint like a stage's: the session cannot
-switch its own model, and nothing here checks it.
+(*Running stages*). This is a launch hint, not a gate: a session on anything
+else may still run the plan, but in the desktop app the notice's question
+offers to switch it first (see the paragraph after the notice).
 
 Before doing anything else, run step 1's repo-root check on `.plan/PLAN.md`
 and stop there if it fails: the notice below is shown only for a plan that
@@ -72,7 +73,8 @@ can run. Then show this notice and stop for a yes/no answer:
 > - **Usage.** Every stage is a full session on your plan's usage; this
 >   session costs little, so Sonnet at low effort is enough for it (the
 >   *Launch hint* above names it). If this session is on something else,
->   switch before you answer yes (the model picker in the desktop app, `/model` in a terminal).
+>   the question below offers to switch it for you; without that option,
+>   switch before you answer yes (`/model` in a terminal).
 >   Stages side by side spend the usage limit faster. Before each stage the
 >   driver checks the 5-hour and the weekly usage limits and holds a stage
 >   that would likely run past one until it resets; a stage that gets close
@@ -89,6 +91,17 @@ can run. Then show this notice and stop for a yes/no answer:
 
 Proceed only on an explicit yes. On no, or anything short of a clear yes,
 stop here — nothing has been touched yet.
+
+**When this session is not on the Launch hint's model and effort** — heavier
+or lighter, either one — and the switch tools of
+[`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
+load, the yes/no is asked as that file's question instead (header `Switch`),
+with three options: "Switch to Sonnet / low and run (Recommended)", "Run on
+\<current model> / \<effort>", "Stop". The first switches as that file says
+and then counts as the yes; the second is a yes as it stands; "Stop" is a
+no. Name the current model and effort in the question so the mismatch is
+not missed. When the session matches, or the tools do not load, the plain
+yes/no stands.
 
 The driver is `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/plan_run_local.py`,
 called `driver` below (`python`, or `python3` where that is the

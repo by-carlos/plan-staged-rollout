@@ -401,6 +401,47 @@ class UsageGate(unittest.TestCase):
         self.assertIsNone(prl.stage_jump({"percent": 0.0, "resets_at": None}, a))
         self.assertIsNone(prl.stage_jump(a, {"percent": 70.0, "resets_at": 1000.0}))
 
+    # Three overlapping stages, from a real run: D starts at 0%, E at 3, F at 6,
+    # F ends at 43, D at 47, E at 60. Each reading arrives with the stages in
+    # flight just before the start or end it marks.
+    OVERLAP = [(0.0, [], "+D"), (3.0, ["D"], "+E"), (6.0, ["D", "E"], "+F"),
+               (43.0, ["D", "E", "F"], "-F"), (47.0, ["D", "E"], "-D"), (60.0, ["E"], "-E")]
+
+    def replay(self, steps, reset=1000.0):
+        shares, before = {}, None
+        for percent, in_flight, _ in steps:
+            after = {"percent": percent, "resets_at": reset}
+            prl.share_out(shares, in_flight, "five_hour", before, after)
+            before = after
+        return {sid: totals["five_hour"] for sid, totals in shares.items()}
+
+    def test_stages_side_by_side_split_each_change(self):
+        totals = self.replay(self.OVERLAP)
+        self.assertAlmostEqual(sum(totals.values()), 60.0)
+        at = {mark: percent for percent, _, mark in self.OVERLAP}
+        old = {sid: prl.stage_jump({"percent": at["+" + sid], "resets_at": 1000.0},
+                                   {"percent": at["-" + sid], "resets_at": 1000.0}) for sid in "DEF"}
+        self.assertEqual(old, {"D": 47.0, "E": 57.0, "F": 37.0})  # what the whole-window change charged
+        for sid in "DEF":
+            self.assertLess(totals[sid], old[sid], sid)
+        self.assertAlmostEqual(totals["D"], 3 + 1.5 + 37 / 3 + 2)
+        self.assertAlmostEqual(totals["E"], 1.5 + 37 / 3 + 2 + 13)
+        self.assertAlmostEqual(totals["F"], 37 / 3)
+
+    def test_a_stage_alone_keeps_its_full_jump(self):
+        totals = self.replay([(20.0, [], "+D"), (25.0, ["D"], ""), (32.5, ["D"], "-D")])
+        self.assertEqual(totals, {"D": 12.5})
+
+    def test_a_change_across_a_reset_is_not_shared(self):
+        shares = {}
+        prl.share_out(shares, ["D", "E"], "five_hour", {"percent": 80.0, "resets_at": 1000.0},
+                      {"percent": 5.0, "resets_at": 19000.0})
+        prl.share_out(shares, ["D"], "five_hour", None, {"percent": 5.0, "resets_at": 19000.0})
+        self.assertEqual(shares, {})
+        prl.share_out(shares, ["D", "E"], "five_hour", {"percent": 5.0, "resets_at": 19000.0},
+                      {"percent": 9.0, "resets_at": 19000.0})
+        self.assertEqual(shares, {"D": {"five_hour": 2.0}, "E": {"five_hour": 2.0}})
+
     def test_seed_reading(self):
         self.assertIsNone(prl.seed_reading(None, None))
         seeded = prl.seed_reading(62, "2026-11-23T16:00:00.885Z")
@@ -678,7 +719,8 @@ class LoopBase(unittest.TestCase):
     def git(self, *args):
         subprocess.run(["git", "-C", str(self.repo), *args], check=True, capture_output=True)
 
-    def drive(self, env=None, resume=None, usage=None, clock=None, stagger=0, free=64_000.0):
+    def drive(self, env=None, resume=None, usage=None, clock=None, stagger=0, free=64_000.0,
+              ignore_gate=False):
         """`free` is the free memory the driver reads, in MB (None: unreadable);
         the cap defaults high so the machine running the tests decides nothing."""
         config = Path(self.tmp.name).parent / f"fake_config_{os.getpid()}_{id(self)}"
@@ -689,7 +731,8 @@ class LoopBase(unittest.TestCase):
         config.mkdir(exist_ok=True)
         with mock.patch.dict(os.environ, env):
             driver = prl.Driver(self.repo, dict(os.environ), usage=usage,
-                                launcher_argv=[sys.executable, str(self.fake)], grace_seconds=0)
+                                launcher_argv=[sys.executable, str(self.fake)], grace_seconds=0,
+                                ignore_gate=ignore_gate)
             driver.stagger = stagger
             driver.free_memory = lambda: free
             if clock:
@@ -1044,6 +1087,40 @@ class DriverLoop(LoopBase):
         self.assertEqual(self.outcomes(state)[:2], [("S0", "stage-limited"), ("S0", "done")])
         self.assertEqual(self.driver.samples["five_hour"], [("opus", 10.0)])
 
+    def test_the_driver_charges_each_stage_its_share(self):
+        driver = prl.Driver(self.repo, {})
+        for percent, in_flight, mark in UsageGate.OVERLAP:
+            driver.metering = list(in_flight)
+            driver.saw_window({"five_hour": {"percent": percent, "resets_at": 1000.0}})
+        jumps = {}
+        for sid in "DEF":
+            record = {"id": sid}
+            driver.measure(record, None, {})
+            jumps[sid] = record["usage_window"]["five_hour"]["jump"]
+        self.assertEqual(jumps, {"D": 18.8, "E": 28.8, "F": 12.3})
+        self.assertEqual(driver.shares, {})
+
+    def test_ignore_usage_gate_starts_a_held_stage(self):
+        clock = FakeClock()
+        usage = {"five_hour": {"percent": 92.0, "resets_at": clock.now + 10 * 3600}}
+        line, state = self.drive(usage=usage, clock=clock, ignore_gate=True)
+        self.assertTrue(line.startswith("STATUS: gated"), line)  # not usage-held
+        self.assertNotIn("waits", state)
+        self.assertEqual(clock.slept, [])
+        self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
+        self.assertEqual(line.count("--ignore-usage-gate"), 1)
+        self.assertIn("--ignore-usage-gate: started S0, S1 past the usage gate's hold", line)
+        self.assertIn("--ignore-usage-gate starts it anyway", state["usage"]["gate"])
+
+    def test_ignore_usage_gate_with_nothing_held_says_so(self):
+        line, state = self.drive(ignore_gate=True)
+        self.assertIn("--ignore-usage-gate: the usage gate held nothing", line)
+
+    def test_the_run_flag(self):
+        args = prl.build_parser().parse_args(["run", "--ignore-usage-gate"])
+        self.assertTrue(args.ignore_usage_gate)
+        self.assertFalse(prl.build_parser().parse_args(["run"]).ignore_usage_gate)
+
     def test_a_hold_with_no_reset_time_does_not_wait(self):
         clock = FakeClock()
         line, state = self.drive(usage={"five_hour": {"percent": 85.0, "resets_at": None}}, clock=clock)
@@ -1310,24 +1387,38 @@ class ParallelLoop(LoopBase):
         self.assertTrue(line.startswith("STATUS: gated"), line)
         self.assertGreaterEqual(self.span("S3")[1], self.span("S1")[2])
         self.assertGreater(self.most_at_once(), prl.START_AT_ONCE)
-        # The fake reports 10% then 15% for every stage: the first moves 5 points,
-        # a stage that starts once 15% is current moves none.
-        self.assertIn(("sonnet", 5.0), self.driver.samples["five_hour"])
-        self.assertLessEqual(set(self.driver.samples["five_hour"]), {("sonnet", 5.0), ("sonnet", 0.0)})
+        # Every stage is measured; the fake reports 10% then 15% for each, and each
+        # rise is split between the stages streaming when it arrives.
+        samples = self.driver.samples["five_hour"]
+        self.assertEqual(len(samples), 5)
+        self.assertTrue(all(model == "sonnet" and jump >= 0 for model, jump in samples), samples)
         self.assertNotIn("waits", state)
 
     def test_short_usage_starts_nothing_new_until_the_reset(self):
         clock = FakeClock()
         reset = clock.now + 3600
-        windows = {"S1": [0.50, 0.80], "S2": [0.50, 0.80]}
+        windows = {"S1": [0.50, 0.85], "S2": [0.50, 0.85]}
         line, state = self.drive({"FAKE_WINDOWS": json.dumps(windows), "FAKE_RESET": str(int(reset)),
                                   "FAKE_SLEEP": json.dumps({"S1": 1, "S2": 4})}, clock=clock)
         self.assertTrue(line.startswith("STATUS: gated"), line)
-        # 80% + 30 points for S2 in flight and for S3 passes the 90% side-by-side line: S3 waits for S2, then for the reset
+        # The 35-point rise is split between S1 and S2: 85% + 17.5 for S2 in flight and 17.5 for S3
+        # passes the 90% side-by-side line, so S3 waits for S2; alone, 85 + 17.5 passes 95: the reset
         self.assertEqual([(w["id"], w["why"]) for w in state["waits"]], [("S3", "gate")])
         self.assertGreaterEqual(self.span("S3")[1], self.span("S2")[2])
         self.assertGreaterEqual(clock.now, reset + prl.RESET_MARGIN_SECONDS)
         self.assertEqual(len(state["stages"]), 5)
+
+    def test_ignore_usage_gate_starts_beside_stages_in_flight(self):
+        clock = FakeClock()
+        reset = clock.now + 3600
+        windows = {"S1": [0.50, 0.85], "S2": [0.50, 0.85]}
+        line, state = self.drive({"FAKE_WINDOWS": json.dumps(windows), "FAKE_RESET": str(int(reset)),
+                                  "FAKE_SLEEP": json.dumps({"S1": 1, "S2": 4})}, clock=clock, ignore_gate=True)
+        self.assertTrue(line.startswith("STATUS: gated"), line)
+        self.assertNotIn("waits", state)
+        self.assertLess(clock.now, reset)
+        self.assertIn("S3", self.driver.past_gate)
+        self.assertEqual(line.count("--ignore-usage-gate"), 1)
 
     def test_a_stop_lets_the_stages_in_flight_finish_and_starts_nothing(self):
         line, state = self.drive({"FAKE_MODES": json.dumps({"S1": "block"}), "FAKE_AWAIT": json.dumps({"S1": "S2"}),

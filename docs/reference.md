@@ -138,12 +138,16 @@ same flags on `next`). A stage's own reading always replaces a seed, and when
 the reset times differ the final `STATUS:` line says the seed came from
 another login or window.
 
-After each stage the driver records its *increase*: how far each window moved
-while it ran, kept per model. The increase includes everything else using the
-account at the time, so it errs high. One measured across a reset is
-discarded, and a stage cut short by a limit or that wrapped itself up is left
+After each stage the driver records its *increase*, kept per model: its
+share of how far each window moved while it ran. Each time a reading arrives,
+its rise since the previous reading is split equally between the stages
+running at that moment, so stages side by side are not charged for each
+other. Use outside the run still counts, so it errs high. A rise across a
+reset is discarded, and a stage cut short by a limit or that wrapped itself up is left
 out. Before a stage starts, each window is checked against these lines (the
-values live in `skills/staged-rollout/scripts/usage_limits.py`):
+values live in `skills/staged-rollout/scripts/usage_limits.py`). `run
+--ignore-usage-gate` starts a stage these lines would hold, and the final
+`STATUS:` line names it:
 
 | Percent of the window | 5-hour | Weekly |
 |---|---|---|

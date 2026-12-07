@@ -10,6 +10,16 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Changed
+
+- **`work-issue` asks about merging once, when the checks are green.** The gap
+  check and the verification step now run before **Push?**, so their findings
+  are fixed before anything goes out. After the push it watches the pull
+  request's checks without asking, and then asks **Merge?**. In the desktop
+  app it lowers the session's effort to low for these closing steps (the
+  **Push?** question says so) and restores it before any new work; the model
+  is never changed.
+
 ### Added
 
 - **`/plan-run-local` can start a stage the usage gate holds.** Ask for it

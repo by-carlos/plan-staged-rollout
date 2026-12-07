@@ -46,7 +46,10 @@ On the first option, in **one message**, call only what differs:
   must change (`med` is `medium`).
 
 An effort-only mismatch never touches the model, and a model-only mismatch
-never touches the effort. The app asks the person to confirm each call, so
+never touches the effort; the ask's first option names only what will
+change ("Switch effort to low (Recommended)" when a heavier model is
+allowed to stay). A caller whose target is a model (the `/plan-run-local`
+notice) names both. The app asks the person to confirm each call, so
 an unneeded call costs them an extra confirmation.
 
 ## The re-check

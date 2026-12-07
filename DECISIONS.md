@@ -241,7 +241,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Source: #326
 - **The `/plan-run-local` orchestrator's recommended launch is `sonnet` at
   `low` effort, defined once in the command's *Launch hint*; the opening
-  notice points to it and says to switch model before answering yes.** — one
+  notice points to it, and its question offers to switch this session there
+  (desktop app) or says to switch before answering yes.** — one
   attended trial of the orchestrator on Haiku (a real multi-stage plan, one
   merge ask, 2026-11-24) was not clean: it skipped the usage-limit step with
   no flags and no word to the user, and never reached the end announcement,
@@ -449,6 +450,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   tie the plugin to a minimum Claude Code version, while `RUNNER.md` works
   with no plugin installed. Revisit: if Claude Code offers a documented,
   session-scoped model setter that a plan can honor. Source: #301
+- **An attended weight mismatch offers to switch the session in place, in
+  one question, where the desktop app's session tools exist; the manual
+  "switch, then type go" stays as the fallback.** — the desktop app's
+  `set_session_model` / `set_session_effort` tools take `"self"`, ask the
+  person to confirm each switch, and apply it mid-turn (four live rounds,
+  2026-12-07, read back with `get_session`; `CLAUDE_EFFORT` follows the
+  switch). One procedure,
+  [`self-switch.md`](skills/staged-rollout/references/self-switch.md), serves
+  every check; `RUNNER.md` keeps a compact copy. It switches only what
+  differs, offers once per check, and never runs unattended (the app refuses
+  there). Still no hook: the switch is asked, never silent, so the decision
+  above stands. Plans scaffolded before this keep the manual stop.
+  Revisit: if the tools reach the CLI or cloud sessions. Source: #373
 - **No path-limited commits of "only the files this session wrote".** — a
   worktree and a branch per stage already isolate each stage's changes.
   Revisit: if stages are ever run in a shared working tree. Source: #301

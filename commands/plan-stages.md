@@ -47,7 +47,11 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    say it could not be read rather than assuming it matched. If
    the model is lighter than Opus-class, warn and **offer to abort** so the
    user can relaunch on a heavier model, before doing any design or
-   scaffolding work. If the disclosed model doesn't recognizably match a tier
+   scaffolding work. Where the desktop app's switch tools load, offer to
+   switch in place instead, as
+   [`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
+   says: the target is Opus at the current effort, or medium if the current
+   one is lower; "Stop" is the abort. If the disclosed model doesn't recognizably match a tier
    in the rubric, don't guess — state the exact model ID/name and ask the
    user which tier applies.
 

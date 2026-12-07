@@ -137,7 +137,13 @@ and no `[work]` key can switch one off.
      the one thing to do (switch in the model menu, then type **go** or just
      **.**). Nothing is claimed, branched or written. There is no continue
      option: a ticket worked on the wrong tier is the failure this check
-     prevents. A heavier model alone is not a mismatch.
+     prevents. A heavier model alone is not a mismatch. Before that line,
+     offer to switch in place as
+     `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/self-switch.md`
+     says, taking the target from the JSON's `ticket.model` and
+     `ticket.effort` and the current values from `session`; `line` is the
+     fallback when the switch is unavailable or does not take. A switch
+     that takes re-runs this check, as a **go** would.
    - `ask`: the model or tier matches no known tier. Show `line`, name the
      exact model ID, and ask which tier applies (`AskUserQuestion`, header
      `Tier`); do not guess.
@@ -434,8 +440,8 @@ Act mode only, right after a confirmed merge and before the closing line. The me
    "Choose **Start locally**." Tell the user once, in one plain
    paragraph: click the chip and choose **Start locally**; the new
    session starts on this session's model and effort, and if the ticket
-   needs different ones it stops and says what to switch to, then they
-   type **go**. Without `spawn_task` (a terminal, a phone) only the
+   needs different ones it stops and offers to switch for them, or says
+   what to switch to and they type **go**. Without `spawn_task` (a terminal, a phone) only the
    printed command appears.
 
 ## 10. Defer (`--after`)

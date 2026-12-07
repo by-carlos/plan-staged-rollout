@@ -152,7 +152,14 @@ Work through these steps **in order**:
    stays `todo` for the relaunched session. A heavier model alone is not a
    mismatch.
 
-   **Switch and go.** An attended stop ends with one plain instruction the
+   **Offer the switch.** Attended, and before the manual line below, offer
+   to switch this session in place as
+   [`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
+   says: one question, and on yes the session changes only what differs and
+   re-runs this check from step 1. Where the app has no switch tools, or the
+   switch does not take, fall through to the manual line.
+
+   **Switch and go.** Otherwise an attended stop ends with one plain instruction the
    operator can act on in place, for example: *"This session is on Opus /
    high; stage 2 needs Sonnet / low. Switch the model and effort in this
    session's model menu, then type **go** (or just **.**)."* A **go** or
@@ -421,16 +428,16 @@ Work through these steps **in order**:
      For a `start_session` card, tell the operator instead: *"Click the card
      for the stage to start it here, or tell me to start it. It starts on
      \<model> / \<effort> unless the stage asks for lighter ones; if the stage
-     needs heavier ones it stops and tells you what to switch to, then you type
-     **go**."*
+     needs heavier ones it stops and offers to switch for you (or, without
+     that option, tells you what to switch to, then you type **go**)."*
 
      For a `spawn_task` chip, tell the operator how to use it, in one plain
      paragraph: *"In the
      desktop app, click the chip for the stage (top right of the window) and
      choose **Start locally** — Send to cloud may use additional credits.
      The new session starts on this session's model and effort (\<model> /
-     \<effort>); if the stage needs different ones it stops and tells you
-     what to switch to, then you type **go**. On a phone (Remote Control) or
+     \<effort>); if the stage needs different ones it stops and offers to
+     switch for you, or tells you what to switch to and you type **go**. On a phone (Remote Control) or
      in a terminal there is no chip — paste the command above into a fresh
      session instead."* The other two launch modes are covered in
      `docs/staged-rollout.md`, not repeated here: **Start with worktree**

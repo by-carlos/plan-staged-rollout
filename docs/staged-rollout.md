@@ -211,7 +211,7 @@ protocol in `PLAN.md`:
 ```mermaid
 flowchart TD
     start(["stage-run N, in a new session"]) --> w["Checks model and effort"]
-    w -->|mismatch| sw["Stops: switch, then type go"]
+    w -->|mismatch| sw["Offers to switch in place,<br/>or stops: switch, then type go"]
     w --> d["Checks its dependencies<br/>are done and merged"]
     d -->|not yet| st["Stops: names the blocker"]
     d --> work["Works in its own worktree,<br/>runs the acceptance check,<br/>records the output"]
@@ -230,8 +230,10 @@ What the picture leaves out:
   anything it can't explain, such as a crashed earlier attempt at this stage.
 - **The weight check is strict.** On a mismatch there is no "continue
   anyway". A heavier model alone is not a mismatch, and an unset
-  `CLAUDE_EFFORT` is reported, not treated as one. Why it can't switch for
-  you: [Reference](reference.md#why-model-and-effort-are-hints-not-automation).
+  `CLAUDE_EFFORT` is reported, not treated as one. In the desktop app it
+  offers to switch the session for you (one question, then the app asks you
+  to confirm); elsewhere you switch and type **go**. Why it can't do more:
+  [Reference](reference.md#why-model-and-effort-are-hints-not-automation).
 - **A linked issue is printed first.** If the stage file has an `Issue:`
   line, the session names that issue before anything else.
 - **The linked ticket's status follows the stage.** When your ticket
@@ -364,8 +366,9 @@ locally**:
 - **The chip usually starts on the finishing session's model and effort**,
   not the stage's. A `spawn_task` chip can't set them, and a `start_session`
   card can only set them *at or below* the finishing session's. If the next
-  stage needs something else, it stops before any work and tells you what to
-  switch to: switch in the model menu and type **go**.
+  stage needs something else, it stops before any work and offers to switch
+  the session for you; without that offer, switch in the model menu and type
+  **go**.
 - **Two chip tools exist, and a session may have only one.** Some desktop
   sessions offer `spawn_task`, others `start_session`; the stage uses
   whichever is there. A `start_session` card starts with a click, or by

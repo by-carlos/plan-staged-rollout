@@ -311,11 +311,15 @@ because the platform gives no other option.** Nothing available to a Claude
 Code session can start another local top-level session at a chosen model or
 effort:
 
-- a session can't switch its own model, so a stage that opens on the wrong
-  model can only report the mismatch, not fix it;
-- effort **is** readable, from `CLAUDE_EFFORT` in the environment, so the
-  protocol checks it rather than merely reminding, but a session still can't
-  *change* it, so a mismatch is reported, never corrected;
+- in the desktop app a session **can** switch its own model and effort,
+  through the app's session tools, with the person confirming each switch;
+  so an attended stage that opens on the wrong weight offers to fix it in
+  place ([`self-switch.md`](../skills/staged-rollout/references/self-switch.md)).
+  In a terminal, in the cloud and in any unattended session it can't, so
+  there a mismatch is reported, never corrected;
+- effort is readable from `CLAUDE_EFFORT` in the environment, which follows
+  a switch made mid-session, so the protocol checks it rather than merely
+  reminding;
 - the desktop app's suggestion chips, which a finished stage
   [offers](staged-rollout.md#from-a-chip-in-the-desktop-app), carry either
   only a title, a prompt and a working folder (`spawn_task`), or a model and

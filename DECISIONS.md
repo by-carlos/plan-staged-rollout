@@ -513,6 +513,24 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   distributions ship a `gh` that has them. Source: by-carlos/workstation#99,
   2026-11-27
 
+- **`work-issue` closes in one pass: gap and acceptance checks on the head
+  before `Push?`, effort lowered to `low` for the mechanical rest, the
+  checks watched without asking, and `Merge?` asked once, on green. The
+  effort is restored before any new work; `weight-check` is unchanged.** —
+  asking about watching and asking to merge before the checks reported cost
+  the user extra turns, and checking before the push lets a finding be fixed
+  without a second push. `Push?` stays, because this public plugin's users
+  have not otherwise agreed to a push. Effort, never the model: an effort
+  change keeps the prompt cache and a model switch rewrites it (measured,
+  2026-12-07). Restoring keeps the weight check's meaning, so a restore the
+  user declines is a real mismatch and stops as one. In a run nobody is
+  watching, acceptance never holds the push, so the work is not stranded on a
+  machine nobody is at; it still gates the merge. Rejected: letting
+  `weight-check` accept a lowered session (it would no longer say what the
+  session is on), and a machine-local readiness script (the wait must ship
+  with the plugin). Revisit: if the effort confirmations cost more attention
+  than the lowering saves.
+
 - **A follow-up issue is linked to the issue it came from with a GitHub
   `relates` link, made by the adapter's `link` op through GraphQL
   (`addRelatesTo`) and read back through `relatesTo`.** — GitHub has no REST

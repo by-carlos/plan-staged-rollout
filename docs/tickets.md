@@ -78,9 +78,11 @@ flowchart LR
     t([A ticket you name]) --> p{"Has an<br/>AI prompt?"}
     p -->|no| g["Guide only:<br/>a step plan,<br/>nothing changed"]
     p -->|yes| b["Branch, implement,<br/>commit"]
-    b --> push{"Push?"}
+    b --> c["Gap check,<br/>verification step"]
+    c --> push{"Push?"}
     push -->|yes| pr["Push and<br/>open the PR"]
-    pr --> m{"Merge?"}
+    pr --> w["Wait for<br/>green checks"]
+    w --> m{"Merge?"}
     m -->|yes| d([Merged])
     m -->|no| s([PR stays open])
 ```
@@ -108,9 +110,29 @@ flowchart LR
 |---|---|
 | Posting a comment on the ticket | **Post it?** |
 | Pushing, opening the PR and linking it from the ticket | **Push?** (one yes for all three) |
-| Merging | **Merge?**, always its own question, after a gap check and, when there is something a person can check, a verification step |
+| Watching the pull request's checks | No |
+| Merging | **Merge?**, always its own question, asked once the checks are green |
 | Status changes your template sets (for example, to in-progress) | No: naming the ticket authorizes them |
 | The blocked-by link that `--after` records | No: same reason |
+
+**How it closes.** Before **Push?** it runs a gap check and, when there is
+something a person can check, a verification step. In the desktop app it then
+lowers the session's effort to low for the mechanical rest (the **Push?**
+question says so, and the app asks you to confirm), and restores it
+afterwards. It never changes the model. A failed check is fixed and asked
+about with **Push?** again before the fix goes out.
+
+**Running headless or unattended.** `work-issue` has no unattended mode of its
+own, and nobody watching changes none of the yeses above:
+
+- The model is never changed, and the effort is left as it is.
+- Without a yes to the push, the branch stays local. Nothing is merged without
+  a yes to **Merge?**.
+- If the launch already gave the push yes, a pending verification step does
+  not hold it: the pull request opens, its body says the step is still open,
+  and it has to pass before any merge.
+- Watching the checks asks nothing. A repository with no checks ends the wait
+  after 3 minutes; a check that never finishes keeps it waiting.
 
 After a merge, it lists any tickets that were waiting on this one and are now
 free.

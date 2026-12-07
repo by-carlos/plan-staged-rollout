@@ -65,8 +65,10 @@ and no `[work]` key can switch one off.
   opens and the ticket comment linking it), and the merge (`Merge?`, always
   its own yes). The explicit request naming the ticket is the authority for
   the template's status writes and the `--after` dependency link only.
-- **Before the merge ask:** the gap check always, and the acceptance check
-  whenever the change has something a person can verify (section 8).
+  Watching the pull request's checks writes nothing and is never asked.
+- **Before the push and the merge ask:** the gap check always, and the
+  acceptance check whenever the change has something a person can verify
+  (section 7).
 - **Git:** never force-push, rewrite pushed history or alter remotes. Never
   commit to the default branch. One branch per ticket. No rebase and no
   local `git merge` without asking (a `git pull --ff-only` on the base after
@@ -151,6 +153,8 @@ and no `[work]` key can switch one off.
    A **go** (or **.**) as the next message restarts this same ticket from
    section 1, reading the model and `CLAUDE_EFFORT` afresh. It re-checks and
    never overrides: if they still differ, stop again with the same line.
+   An effort an earlier run in this session lowered for its close, and has
+   not restored, is restored first (section 8), then checked.
 5. **Route on `mode`:** `guide` goes to section 2, `ask` to section 3,
    `act` to section 4.
 
@@ -318,10 +322,10 @@ pull request and comments on the ticket. Continue from them:
   top. Then continue from section 7, editing the existing pull request body
   rather than adding a second one.
 - **Labels:** a label the earlier run set to mark itself stuck (commonly
-  `status:stuck`) is removed when the resume reaches section 7's pull
+  `status:stuck`) is removed when the resume reaches section 8's pull
   request step. Labels that describe the ticket stay.
 
-## 7. Implement, commit, push
+## 7. Implement, commit, check
 
 1. **Implement** what the AI prompt asks, following the repo's own
    conventions (its `CLAUDE.md`, existing style and dependencies). A finding
@@ -332,40 +336,24 @@ pull request and comments on the ticket. Continue from them:
    `commit_style`, adding `work.attribution.commit_trailer` when it is set.
 3. **Verify** the way the AI prompt says. Record each command and its result:
    the pull request body may claim only these.
-4. **Push gate.** Show the branch, base, commit list, pull request title and
-   body, and the ticket comment that will link the pull request. Then ask,
-   header `Push?`, options "Push and open the PR (Recommended)" / "Not yet".
-   On "Not yet", the branch stays local; go to section 9's no-merge ending.
-5. **Push and open.** `git push -u origin <branch>`, then
-   `gh pr create --base <base> --title "<title>" --body "<body>"`, with the
-   body inline: never `--body-file`, `-F` or `--body @file`, which
-   double-encode on Windows. The body says what changed and why, the
-   decisions worth a reviewer's time, each verification with its command,
-   and the ticket:
-   - GitHub, base is the default branch: `Closes #<N>`.
-   - GitHub, any other base: a plain `#<N>`; `Closes` fires only on the
-     default branch, and the later pull request into it carries it.
-   - Jira: the key and the ticket link, never `Closes`.
-   - `work.attribution.pr_footer` last, when it is set.
-6. **Link back.** Post one comment on the ticket naming this session and the
-   pull request, through the adapter as in section 4 (this is the comment
-   the push gate showed). One per session; a resumed session says it is
-   resuming and whose run it picked up.
-7. **Review status.** Set `[work].status.on_pr` the same way as the claim.
-
-## 8. Before the merge ask
-
-Both checks run on the pull request as it stands, before section 9.
+4. **Check the head that will be pushed**, with the pull request title and
+   body already drafted, so a finding is fixed and committed before anything
+   goes out:
 
 - **Acceptance.** When the change has a live, visual, interactive or
-  otherwise user-verifiable surface: deploy the exact pull request head
-  through the repo's documented pre-merge path, run basic health checks,
-  give the user the exact place to look, and keep that deployment running
-  until they accept. Tests, screenshots and this session's own checks
-  support acceptance; they never replace it. If the deployment is reverted
-  or overwritten first, redeploy the same head. If it cannot be deployed
-  safely, report why and do not merge. "Looks good, merge it" counts as
-  both acceptance and the merge yes, once the merge risk has been said.
+  otherwise user-verifiable surface: deploy the exact head through the repo's
+  documented pre-merge path, run basic health checks, give the user the exact
+  place to look, and keep that deployment running until they accept. Tests,
+  screenshots and this session's own checks support acceptance; they never
+  replace it. If the deployment is reverted or overwritten first, or the head
+  changes, redeploy. If it cannot be deployed safely, report why and do not
+  merge. A pre-merge path that needs the pushed branch or the open pull
+  request runs after section 8, before the merge ask. In a run nobody is
+  watching, acceptance never holds the push: it stays open, is said so in the
+  pull request body, and runs before any merge. "Looks good, merge it"
+  counts as both acceptance and the merge yes only once the pull request is
+  open, its checks are green and the merge risk has been said; given earlier,
+  it is acceptance alone.
 - **Gap check**, on every change. A search, not a checklist: open the
   amended files again rather than recalling them, read the change as merged,
   and say which files were opened. Look at least for: a rule the change
@@ -380,33 +368,108 @@ Both checks run on the pull request as it stands, before section 9.
 
 Fix what the gap check finds, or name it in the merge ask.
 
+## 8. Push, open, wait for green
+
+1. **Push gate.** Show the branch, base, commit list, pull request title and
+   body, the ticket comment that will link the pull request, and what section
+   7's checks found. Then ask, header `Push?`, options
+   "Push and open the PR (Recommended)" / "Not yet". When the effort will be
+   lowered (below), the question says so: "the session's effort drops to low
+   for the closing steps and is restored after". On "Not yet", the branch
+   stays local; go to section 9's no-merge ending.
+2. **Lower the effort for the close**, in the desktop app only, since what is
+   left is mechanical. Load
+   `select:mcp__ccd_session_mgmt__set_session_effort` with `ToolSearch`, note
+   the level in `CLAUDE_EFFORT`, and call it with `session_id: "self"` and
+   `effort: "low"`. Never switch the model: that re-reads the whole
+   conversation uncached. Skip this step, and the sentence in the push gate,
+   when the run is unattended, the tool does not exist, or the level cannot be
+   read or is already `low`. A declined or refused change is not retried.
+
+   **Restore it** (the noted level, the same call) before any new work: a fix
+   for a failed check, a review comment, anything the user asks next, and in
+   every case as the run's closing step, before "After the merge" offers
+   other tickets.
+3. **Push and open.** `git push -u origin <branch>`, then
+   `gh pr create --base <base> --title "<title>" --body "<body>"`, with the
+   body inline: never `--body-file`, `-F` or `--body @file`, which
+   double-encode on Windows. The body says what changed and why, the
+   decisions worth a reviewer's time, each verification with its command,
+   and the ticket:
+   - GitHub, base is the default branch: `Closes #<N>`.
+   - GitHub, any other base: a plain `#<N>`; `Closes` fires only on the
+     default branch, and the later pull request into it carries it.
+   - Jira: the key and the ticket link, never `Closes`.
+   - `work.attribution.pr_footer` last, when it is set.
+4. **Link back.** Post one comment on the ticket naming this session and the
+   pull request, through the adapter as in section 4 (this is the comment
+   the push gate showed). One per session; a resumed session says it is
+   resuming and whose run it picked up.
+5. **Review status.** Set `[work].status.on_pr` the same way as the claim.
+6. **Wait for the checks**, without asking whether to. Note
+   `git rev-parse HEAD`, then run this in the background
+   (`run_in_background`):
+
+   ```bash
+   tries=0
+   while :; do
+     out=$(gh pr checks <PR> --repo <owner/repo> 2>&1); rc=$?
+     case "$out" in
+       *"no checks reported"*)
+         tries=$(( tries + 1 ))
+         if [ "$tries" -ge 12 ]; then echo "no checks on pull request <PR> after 3 minutes"; exit 0; fi
+         sleep 15
+         continue ;;
+     esac
+     [ "$rc" -eq 8 ] || break
+     gh pr checks <PR> --repo <owner/repo> --watch >/dev/null 2>&1 || sleep 15
+   done
+   printf '%s\n' "$out"
+   exit "$rc"
+   ```
+
+   Say in one line that the checks are being watched, and wait for it.
+   - **Exit 0:** green, or no checks at all (then a warning in the merge ask).
+     Go to section 9.
+   - **A failed check:** restore the effort, say which one and why, fix and
+     commit, run section 7's checks on the new commits, then the push gate
+     again before pushing.
+   - **Any other error** (the lookup itself failed): show it and say the
+     checks were not confirmed; no merge ask until a run of the wait reports.
+
 ## 9. Merge ask, then merge
 
-1. **Findings first, in their own message:** the gap check, the acceptance
-   state and any check that has not reported. The merge ask follows as the
-   next turn, because the desktop app hides text written just before a
-   dialog.
-2. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<at most 60 plain words: the problem, what was done, the result>" [--warning "<risk>"]... [--acceptance-open]`.
+1. **Re-read the head:** `gh pr view <PR> --json headRefOid,state`. A head
+   other than the one noted before the wait means someone else pushed: read
+   the new commits, run section 7's checks on them and wait for the checks
+   again.
+2. **Findings first, in their own message:** the gap check, the acceptance
+   state and the checks' result. The merge ask follows as the next turn,
+   because the desktop app hides text written just before a dialog. It is
+   asked once, with the checks green.
+3. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<at most 60 plain words: the problem, what was done, the result>" [--warning "<risk>"]... [--acceptance-open]`.
    Every risk the user should know before answering goes in as a
    `--warning`, so it sits inside the question. The script refuses an
    empty, long or code-laden description: rewrite it, never skip the ask.
-3. **Ask** with `AskUserQuestion`, passing `header`, `question` and
+4. **Ask** with `AskUserQuestion`, passing `header`, `question` and
    `options` unchanged.
-4. **On "Merge now":** `work merge-command --template template.json --pr <PR> --confirm`,
+5. **On "Merge now":** `work merge-command --template template.json --pr <PR> --confirm`,
    then run the printed command as its own tool call, with nothing else in
    it. Never run it from inside a script: a permission rule or hook that
    gates `gh pr merge` must see it. Confirm with
    `gh pr view <PR> --json state` that it reads `MERGED`, then
    `git switch <base>`, `git pull --ff-only`, and `git branch -D <branch>`
    (the squash merge means git cannot see the branch as merged).
-   Then offer the tickets this merge freed ("After the merge" below), and
-   record the run as `merged` (section 11).
-5. **On "Deploy first":** run section 8's acceptance, then ask again.
-6. **On "Not yet", or no answer:** nothing is merged and nothing is cleaned
+   Then restore a lowered effort (section 8), offer the tickets this merge
+   freed ("After the merge" below), and record the run as `merged`
+   (section 11).
+6. **On "Deploy first":** run section 7's acceptance, then ask again.
+7. **On "Not yet", or no answer:** nothing is merged and nothing is cleaned
    up. Switch back to the base branch so the feature branch is not left
-   checked out. Record the run as `pr-open` (section 11), or as `abandoned`
-   when no pull request was opened, and end with one line: the branch is kept,
-   and so is its pull request when one was opened (a declined push opens none).
+   checked out, and restore a lowered effort (section 8). Record the run as
+   `pr-open` (section 11), or as `abandoned` when no pull request was opened,
+   and end with one line: the branch is kept, and so is its pull request when
+   one was opened (a declined push opens none).
 
 ### After the merge: the tickets it freed
 
@@ -603,6 +666,10 @@ plan is the whole answer.
 | Status write `skip`, or not `VERIFIED` | One line; the work continues. |
 | Unrouted repo and the template says to stop | One question for the board number, then `status --board N`. |
 | Adapter exit code 3 (write denied) | Show the message as is; that step stops; no fallback. |
+| A check fails | Restore the effort, fix, check again, then `Push?` before the fix goes out. |
+| The pull request's head moved while waiting | Read and check the new commits, wait for the checks again, then ask. |
+| No checks on the pull request | The wait ends after 3 minutes; the merge ask carries a warning. |
+| Effort cannot be lowered (no tool, unattended, declined) | Carry on at the session's effort; nothing is retried. |
 | `merge-ask` refuses the description | Rewrite it within 60 plain words. The ask is never skipped. |
 | `merge-command` without `--confirm` | Refused. There is no merge without the yes. |
 | Merge declined or unanswered | Pull request left open, base checked out, one closing line. |

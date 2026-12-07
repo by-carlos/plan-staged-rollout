@@ -16,8 +16,9 @@ here; command files only say what to run and what each exit means.
 | Don't start in any case, and wrap up a running stage    |  >= 90 |  >= 92 |
 
 The 5-hour sum alone may pass the wrap line, up to 95, because a running
-stage wraps itself up. An "increase" is how far a window moved while one stage
-ran; it includes everything else using the account then, so it errs high.
+stage wraps itself up. An "increase" is one stage's share of how far a window
+moved while it ran (the driver splits each rise between the stages in flight);
+use outside the run still counts in it, so it errs high.
 
 Run as a command, it waits for a reset, so a desktop stage can sleep in a
 background command and resume when it returns:

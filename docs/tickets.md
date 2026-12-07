@@ -118,8 +118,8 @@ flowchart LR
 **How it closes.** Before **Push?** it runs a gap check and, when there is
 something a person can check, a verification step. In the desktop app it then
 lowers the session's effort to low for the mechanical rest (the **Push?**
-question says so, and the app asks you to confirm), and restores it
-afterwards. It never changes the model. A failed check is fixed and asked
+question says so, and the app asks you to confirm), and leaves it there: it
+restores the effort only if new work starts in the same session. It never changes the model. A failed check is fixed and asked
 about with **Push?** again before the fix goes out.
 
 **Running headless or unattended.** `work-issue` has no unattended mode of its

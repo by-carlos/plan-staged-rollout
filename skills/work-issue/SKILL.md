@@ -375,7 +375,7 @@ Fix what the gap check finds, or name it in the merge ask.
    7's checks found. Then ask, header `Push?`, options
    "Push and open the PR (Recommended)" / "Not yet". When the effort will be
    lowered (below), the question says so: "the session's effort drops to low
-   for the closing steps and is restored after". On "Not yet", the branch
+   for the closing steps and stays low until new work starts". On "Not yet", the branch
    stays local; go to section 9's no-merge ending.
 2. **Lower the effort for the close**, in the desktop app only, since what is
    left is mechanical. Load
@@ -386,10 +386,11 @@ Fix what the gap check finds, or name it in the merge ask.
    when the run is unattended, the tool does not exist, or the level cannot be
    read or is already `low`. A declined or refused change is not retried.
 
-   **Restore it** (the noted level, the same call) before any new work: a fix
-   for a failed check, a review comment, anything the user asks next, and in
-   every case as the run's closing step, before "After the merge" offers
-   other tickets.
+   **It stays low** when the run ends: most runs finish at the merge. Restore
+   it (the noted level, the same call) only when new work starts in this
+   session: a fix for a failed check, a review comment, another ticket or
+   anything else the user asks to have built or changed. A question, the
+   merge yes and the run's own closing steps are not new work.
 3. **Push and open.** `git push -u origin <branch>`, then
    `gh pr create --base <base> --title "<title>" --body "<body>"`, with the
    body inline: never `--body-file`, `-F` or `--body @file`, which
@@ -460,13 +461,13 @@ Fix what the gap check finds, or name it in the merge ask.
    `gh pr view <PR> --json state` that it reads `MERGED`, then
    `git switch <base>`, `git pull --ff-only`, and `git branch -D <branch>`
    (the squash merge means git cannot see the branch as merged).
-   Then restore a lowered effort (section 8), offer the tickets this merge
+   Then offer the tickets this merge
    freed ("After the merge" below), and record the run as `merged`
    (section 11).
 6. **On "Deploy first":** run section 7's acceptance, then ask again.
 7. **On "Not yet", or no answer:** nothing is merged and nothing is cleaned
    up. Switch back to the base branch so the feature branch is not left
-   checked out, and restore a lowered effort (section 8). Record the run as
+   checked out. Record the run as
    `pr-open` (section 11), or as `abandoned` when no pull request was opened,
    and end with one line: the branch is kept, and so is its pull request when
    one was opened (a declined push opens none).

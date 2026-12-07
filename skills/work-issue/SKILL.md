@@ -348,7 +348,9 @@ pull request and comments on the ticket. Continue from them:
   replace it. If the deployment is reverted or overwritten first, or the head
   changes, redeploy. If it cannot be deployed safely, report why and do not
   merge. A pre-merge path that needs the pushed branch or the open pull
-  request runs after section 8, before the merge ask. "Looks good, merge it"
+  request runs after section 8, before the merge ask. In a run nobody is
+  watching, acceptance never holds the push: it stays open, is said so in the
+  pull request body, and runs before any merge. "Looks good, merge it"
   counts as both acceptance and the merge yes only once the pull request is
   open, its checks are green and the merge risk has been said; given earlier,
   it is acceptance alone.

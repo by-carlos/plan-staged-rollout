@@ -76,6 +76,9 @@ _(empty)_
               by the real output tail in a code block (a skip says why it did
               not run). Later stages read it as a record of what already
               failed (PLAN.md, finish protocol); nothing in it is fixed by S0.
+              A plan with a `## Repositories` table repeats the block once
+              per repository a stage changes, home first, each with its own
+              `Commit:` line (PLAN.md, *A stage in another repository*).
   doing     — tick the completed Steps checkboxes in the stage file; write a
               handoff note here (what's left, where to resume).
   blocked   — record exactly what human/external action unblocks it, as a

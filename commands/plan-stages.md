@@ -288,7 +288,10 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    command in Frozen decisions › Starting state on the commit this stage
    branch starts from, and fill LEDGER.md › S0 › Starting state with the
    commit, each command's result (pass, fail or skip) and the real output
-   tail. Fix nothing that fails here.` A failure found there is recorded, not
+   tail. Fix nothing that fails here.` In a plan with a `repos` table the
+   step says to record one block per repository a stage changes, home first,
+   each from that repository's `origin/plan-<slug>` and run in its clone
+   (`PLAN.md`, *A stage in another repository*). A failure found there is recorded, not
    repaired: repairing it is a stage of its own, added through the scope
    referee (`PLAN.md`, *Adding a stage*), or a follow-up. S0's Acceptance
    gains one check: the *Starting state* block lists every command with a

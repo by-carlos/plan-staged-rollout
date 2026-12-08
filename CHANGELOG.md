@@ -87,6 +87,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **Values shared between stages live in Frozen decisions (#336).** A value
+  that an earlier stage may still settle or change and a later stage uses (a
+  version, a name, a path) now gets its own entry, and stage files point to it
+  instead of copying it. A stage that replaces a value also swaps leftover
+  copies in unfinished stage files for that pointer. Applies to plans
+  scaffolded from now on; an existing plan keeps its own `PLAN.md`.
 - **The plan line is testable, and holds against a prescribed plan (#384).**
   `/plan-stages` now estimates sessions before decomposing (judged hours ÷
   1.5 hours per session, a stated starting value) and reads the range in

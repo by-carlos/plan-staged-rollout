@@ -39,6 +39,11 @@ external — asked in the one bootstrap batch, and the answer recorded) or
 decision still waiting for its answer names the stages that wait on it;
 only those stages are blocked.
 
+A value that an earlier stage may still settle or change and a later stage
+uses (a version, a name, a path) is a decision too: it gets its own entry
+here, and stage files point to that entry ("the version in D-5") instead of
+writing the value. `## Artifacts` still writes its paths out.
+
 `.plan/BRIEF.md` is the one-page brief generated from this file (stamp line
 first, never edited by hand). Whoever edits this file regenerates it in the
 same commit; feedback on the brief is applied here, never to the brief.
@@ -648,7 +653,11 @@ with the changes in *A stage in another repository*, below. Every other stage
       are committed, and it still opens its PR at step 4.
    3. If a decision changed or was added, amend **Frozen decisions in this
       file** — nowhere else — and, when `.plan/BRIEF.md` exists, regenerate
-      it in the same commit (as preflight step 0.6 does).
+      it in the same commit (as preflight step 0.6 does). If that replaced a
+      value, also search the stage files of every stage not yet `done` for the
+      old one (`git grep -nF '<old value>' -- '.plan/stage-*.md'`) and, in the
+      same commit, swap each copy outside `## Artifacts` for a pointer to the
+      entry; a path under `## Artifacts` takes the new value.
    4. Commit on the stage branch throughout the stage at logical units
       (conventional messages) — not one commit at the end. Everything in this
       step — commits, push, the PR, any sibling re-sync merge — happens
@@ -839,7 +848,7 @@ report the line as it stands. Unattended, record it as a block (below).
   clone>/.plan/<stage file> --base origin/plan-<slug>`, where `<skill>` is
   the `staged-rollout` skill's folder; the base is X's. Write the evidence,
   the row update and any frozen-decision amendment in the home clone, and
-  commit them there.
+  commit them there; step 3's search for an old value runs there too.
 - **Finish step 4.** Commit and push X's code from X's worktree. Open the PR
   into X's `plan-<slug>` with the adapter's `--repo <owner/name>` taken from
   the row's `url`. Then run `multi_repo.py record-pr --pr <url>`, and commit

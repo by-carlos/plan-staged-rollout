@@ -220,7 +220,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 |---|---|---|---|---|
 | S0 | done | 3d92f6e, bbe8e46 | validate OK · pytest 310 passed · fixtures unchanged | 2026-12-08 |
 | S1 | done | b3bda31 | validate OK · pytest 357 passed · fixtures unchanged | 2026-12-08 |
-| S2 | done | see git log | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
+| S2 | done | 9d3b3d9 | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
 | S3 | todo | — | — | — |
 | S4 | todo | — | — | — |
 | S5 | todo | — | — | — |

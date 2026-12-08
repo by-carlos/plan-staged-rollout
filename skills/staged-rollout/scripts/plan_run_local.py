@@ -55,7 +55,8 @@ session an earlier driver recorded is still running (`stage-session-alive`),
 and reports it rather than stopping it.
 
 What it never does: write `.plan/LEDGER.md` or `.plan/BLOCKED.md` (a stage's
-own push is the only completion signal), fire a stage whose `gate` is
+own push is the only completion signal; the one exception is the location
+row of a stage in another repository, below), fire a stage whose `gate` is
 `human`, `live` or unknown, open or merge a pull request, or write or print a
 secret. The one secret it reads is a long-lived login token saved at Windows
 user scope: a desktop-app session does not pass that on to the commands it
@@ -108,6 +109,31 @@ in flight have ended. The run stops instead when no reset time can be
 read, when the reset is more than CLAUDE_STAGE_MAX_WAIT_HOURS away (a weekly
 limit), when the same stage hits the limit again right after a reset, or
 when another stage has already stopped the run.
+
+A multi-repository plan (#382). A plan whose `PLAN.md` has a
+`## Repositories` table sends some stages, those with a `repo` cell, to the
+sibling clone `../<name>` beside this one. Before any stage starts, the
+driver checks every row: the clone is there and is a git repository, its
+`origin` matches the row URL, and `origin/plan-<slug>` exists; every problem
+found is named in one `repo-check` stop and nothing starts. A stage in
+another repository is started through `multi_repo.py`'s `start` (the
+`multi_repo` module): the home clone is fast-forwarded to
+`origin/<plan branch>`, `start` cuts or resumes the stage branch and its
+worktree `../<name>-<slug>-s<N>` from that repository's `plan-<slug>` and
+writes the stage's `## Stage locations` row in `.plan/LEDGER.md`, and the
+driver commits that row on the plan branch and pushes it. A failure there is
+a `stage-location` stop for that stage. The session still starts in the home
+clone, with `--add-dir` for the sibling clone and the worktree so it can
+edit them; its own `start` resumes. The stage's branches are read in the
+sibling clone, its events line and `status` row name the repository and
+branch (and the PR once the ledger row has one), and a halt names them too,
+with the PR's state from `gh` when a PR is recorded. A plan with no
+`## Repositories` table runs exactly as before, with no extra git call.
+
+The plan is the checked-out branch (D-8). On a protected or default branch
+the run is refused (`protected-branch`); when the clone has several plan
+branches it stops naming them (`several-plans`) instead of picking one, and
+`next` exits 2 with the same message.
 
 Settings, from the environment:
 
@@ -166,6 +192,7 @@ from pathlib import Path
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import multi_repo as mr  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
     LABELS, MAX_WAIT_HOURS, RESET_MARGIN_SECONDS, START_AT_ONCE, WINDOWS, clock_text, current)
@@ -253,14 +280,18 @@ def parse_index(text: str) -> list[dict]:
         row = dict(zip(header, cells))
         depends = row.get("depends", "")
         gate = row.get("gate", "").strip("` ").lower()
-        stages.append({
+        stage = {
             "id": m.group(1),
             "name": cells[0],
             "depends": [] if depends in NO_VALUE else DEP_RE.findall(depends),
             "model": "" if row.get("model", "") in NO_VALUE else row["model"].strip("` "),
             "effort": "" if row.get("effort", "") in NO_VALUE else row["effort"].strip("` ").lower(),
             "gate": "auto" if gate in NO_VALUE else gate,
-        })
+        }
+        repo = row.get("repo", "").strip("` ")
+        if repo not in NO_VALUE:  # a stage in another repository (#382); home stages carry no key
+            stage["repo"] = repo
+        stages.append(stage)
     if header is None or not stages:
         raise PlanError("the stage index has no rows")
     return stages
@@ -873,6 +904,93 @@ def stage_heads(repo: Path, plan_branch: str, stage_id: str) -> dict[str, str]:
     return {ref.strip(): sha for sha, ref in heads if want.match(ref.strip())}
 
 
+def stage_clone(repo: Path, plan_branch: str, stage_id: str, plan_text: str | None,
+                ledger_text: str | None) -> Path:
+    """The clone a stage's branches live in: `repo` (home), or, for a stage in
+    another repository, the sibling clone its `## Stage locations` row names
+    (validated), else its `repo` cell. Raises mr.StageStop or
+    mr.PlanFormatError when that cannot be told safely."""
+    if not plan_text:
+        return repo
+    slug = plan_branch.removeprefix("plan-")
+    where = mr.locate(repo, plan_text, ledger_text or "", slug, stage_id)
+    return repo if where is None else Path(where["clone"])
+
+
+STAGE_SUFFIX_RE = re.compile(r"-s(?:\d+[a-z]?|f)(?:-redo-\d+)?$")
+
+
+def plan_branches(repo: Path) -> list[str]:
+    """The plan branches (`plan-<slug>`) here and on origin, sorted; a stage
+    branch of one of them (`plan-<slug>-s<N>`, `-redo-<K>`) is left out."""
+    r = git(repo, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin")
+    names = set()
+    for ref in r.stdout.split():
+        name = ref.split("/", 2)[2] if ref.startswith("refs/heads/") else ref.split("/", 3)[-1]
+        if name.startswith("plan-"):
+            names.add(name)
+    return sorted(n for n in names if not (STAGE_SUFFIX_RE.search(n) and STAGE_SUFFIX_RE.sub("", n) in names))
+
+
+def refuse_branch(repo: Path, branch: str) -> tuple[str, str] | None:
+    """The plan is the checked-out branch (#382, D-8). A protected or default
+    branch is refused; when several plan branches exist the refusal names
+    them, since the driver never picks one."""
+    if branch not in PROTECTED and branch != default_branch(repo):
+        return None
+    names = plan_branches(repo)
+    if len(names) > 1:
+        return ("several-plans", (f"{branch} is checked out and this clone has several plan branches "
+                                  f"({', '.join(names)}); check out the one to run (`git switch <branch>`), "
+                                  "then run /plan-run-local again"))
+    return ("protected-branch", f"{branch} is protected; check out "
+            + (names[0] if names else "the plan branch"))
+
+
+def check_repos(home: Path, plan_text: str | None, slug: str) -> list[str]:
+    """Every row of the plan's `## Repositories`, checked before anything
+    starts (#382, D-4): the sibling clone `../<name>` is there and is a git
+    repository, its `origin` matches the row, and `origin/plan-<slug>`
+    exists. Returns every problem found, at most one per row; a plan with no
+    table returns [] without a git call."""
+    if not plan_text:
+        return []
+    try:
+        repos = mr.parse_repos(plan_text)
+    except mr.PlanFormatError as e:
+        return [str(e)]
+    problems = []
+    for row in repos:
+        try:
+            clone = mr.check_clone(home, row)
+        except (mr.StageStop, mr.PlanFormatError) as e:
+            problems.append(str(e))
+            continue
+        r = git(clone, "fetch", "--quiet", "origin")
+        if r.returncode:
+            problems.append(f"repo {row['name']}: `git -C {clone} fetch origin` failed: {r.stderr.strip()}")
+        elif git(clone, "rev-parse", "--verify", "--quiet",
+                 f"refs/remotes/origin/plan-{slug}").returncode:
+            problems.append(f"repo {row['name']}: {clone} has no origin/plan-{slug}; "
+                            "bootstrap (/plan-stages) creates it")
+    return problems
+
+
+def where_text(rec: dict) -> str:
+    """` in <repo> on <branch>[, PR <url>]` for a stage in another
+    repository; '' for a home stage."""
+    if not rec.get("repo"):
+        return ""
+    return (f" in {rec['repo']} on {rec.get('branch') or 'no branch yet'}"
+            + (f", PR {rec['pr']}" if rec.get("pr") else ""))
+
+
+def add_dirs(placed: dict) -> list[str]:
+    """`--add-dir` for the sibling clone and the stage's worktree there: the
+    session stays in the home clone and edits them by absolute path."""
+    return ["--add-dir", str(placed["clone"]), "--add-dir", str(placed["worktree"])]
+
+
 def current_branch(repo: Path) -> str:
     r = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     if r.returncode:
@@ -1175,6 +1293,8 @@ class Driver:
         self.launcher_argv = launcher_argv
         self.grace = grace_seconds
         self.branch = current_branch(repo)
+        self.slug = self.branch.removeprefix("plan-")
+        self.run_cmd = subprocess.run   # multi_repo's `gh` lookups; replaced in tests
         self.dir = state_dir(repo, self.branch)
         self.status_path = self.dir / "status.json"
         self.events_path = self.dir / EVENTS_FILE
@@ -1582,8 +1702,9 @@ class Driver:
                 self.save()
 
     def loop(self, resume: str | list[str] | None) -> str:
-        if self.branch in PROTECTED or self.branch == default_branch(self.repo):
-            return f"STATUS: protected-branch · {self.branch} is protected; check out the plan branch"
+        refused = refuse_branch(self.repo, self.branch)
+        if refused:
+            return f"STATUS: {refused[0]} · {refused[1]}"
         if self.running_elsewhere():
             return f"STATUS: already-running · a driver for {self.branch} updated {self.status_path} within {STALE_SECONDS // 60} min"
         alive = live_stage_sessions(read_json(self.status_path))
@@ -1620,6 +1741,14 @@ class Driver:
         if stopped:
             return self.finish(*stopped)
         source = PlanSource(self.repo, self.branch)
+        # The table changes only in an attended bootstrap (D-2), so the copy as
+        # last fetched is enough; the loop fetches before every start.
+        self.step("checking the plan's other repositories")
+        problems = check_repos(self.repo, source.read("PLAN.md"), self.slug)
+        if problems:
+            many = len(problems) > 1
+            return self.finish("repo-check", f"{len(problems)} problem{'s' if many else ''} with the plan's "
+                                             "other repositories, so no stage was started: " + "; ".join(problems))
         first = [sid for item in ([resume] if isinstance(resume, str) else resume or [])
                  for sid in item.replace(",", " ").split()]
         limit_runs: dict[str, int] = {}
@@ -1703,9 +1832,10 @@ class Driver:
                 self.past_gate.append(stage["id"])
             first = [sid for sid in first if sid != stage["id"]]
             self.retry.pop(stage["id"], None)
-            self.start(stage, cmd, conf, ledger)
+            self.start(stage, cmd, conf, ledger, source)
 
-    def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict) -> None:
+    def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict,
+              source: PlanSource | None = None) -> None:
         """Start one stage session and hand its stream to a watching thread."""
         sid = stage["id"]
         start = self.now_readings()
@@ -1714,7 +1844,25 @@ class Driver:
                   "gate": stage["gate"], "started": now(),
                   "log": str(self.dir / f"{sid}.jsonl"), "wrapped": None}
         self.step(f"listing {sid}'s stage branches before it starts")
-        heads = stage_heads(self.repo, self.branch, sid)
+        try:  # a stage in another repository has its branches in that clone
+            where = self.repo if source is None else stage_clone(
+                self.repo, self.branch, sid, source.read("PLAN.md"), source.read("LEDGER.md"))
+        except (mr.StageStop, mr.PlanFormatError) as e:
+            self.ended.add(sid)
+            self.halt("stage-location", f"{sid}: {e}", stage=sid)
+            return
+        heads = stage_heads(where, self.branch, sid)
+        if stage.get("repo"):
+            try:
+                placed = self.place(stage, source)
+            except (mr.StageStop, mr.PlanFormatError, OSError) as e:
+                self.ended.add(sid)
+                self.halt("stage-location", f"{sid}: {e}", stage=sid)
+                return
+            where = Path(placed["clone"])
+            cmd = [*cmd, *add_dirs(placed)]
+            record.update({"repo": placed["repo"], "branch": placed["branch"],
+                           "worktree": placed["worktree"], "pr": ""})
         self.doing = f"starting {sid}'s session"
         log = Path(record["log"])
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -1739,12 +1887,12 @@ class Driver:
             raise
         record["pid"] = proc.pid
         with self.lock:
-            self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads,
+            self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads, "where": where,
                                  "before": ledger.get(sid, {}).get("status", "todo"), "start": start,
                                  "marker": marker}
             self.state["in_flight"].append(record)
         self.last_start = self.clock()
-        self.event(f"{sid} started ({record['model']}, {record['effort']})")
+        self.event(f"{sid} started ({record['model']}, {record['effort']}){where_text(record)}")
         self.step(self.running_text())
 
         def watch_one():
@@ -1759,6 +1907,68 @@ class Driver:
             self.finished.put((sid, ran))
 
         threading.Thread(target=watch_one, name=f"stage-{sid}", daemon=True).start()
+
+    def place(self, stage: dict, source: PlanSource | None) -> dict:
+        """Start a stage in another repository the shared way (#382, D-4,
+        D-17): `multi_repo.py start` checks its sibling clone, cuts or
+        resumes its branch and worktree there and writes its row under the
+        home ledger's `## Stage locations`. That row is committed on the home
+        plan branch and pushed (D-6) before the session starts, whose own
+        `start` then resumes. Raises mr.StageStop."""
+        sid = stage["id"]
+        remote = source is not None and source.remote()
+        self.step(f"starting {sid} in {stage['repo']} (multi_repo.py start)")
+        if remote:  # stage merges land on origin: the row goes on top of them
+            r = git(self.repo, "merge", "--ff-only", "--quiet", f"origin/{self.branch}")
+            if r.returncode:
+                raise mr.StageStop(
+                    f"the home clone's {self.branch} cannot fast-forward to origin/{self.branch}, so "
+                    f"{sid}'s location row cannot be committed: {(r.stderr or r.stdout).strip()}")
+        placed = mr.start_stage(self.repo, self.slug, sid)
+        ledger = f"{PLAN_DIR}/LEDGER.md"
+        if git(self.repo, "status", "--porcelain", "--", ledger).stdout.strip():
+            r = git(self.repo, "commit", "--quiet", "-m",
+                    f"chore(plan): {sid} starts in {placed['repo']} on {placed['branch']}", "--", ledger)
+            if r.returncode:
+                raise mr.StageStop(f"committing {sid}'s location row on {self.branch} failed: "
+                                   f"{(r.stderr or r.stdout).strip()}")
+            if remote:
+                r = git(self.repo, "push", "--quiet", "origin", self.branch)
+                if r.returncode:
+                    raise mr.StageStop(f"sending {sid}'s location row to origin/{self.branch} failed: "
+                                       f"{r.stderr.strip()}")
+        return placed
+
+    def located(self, source: PlanSource, record: dict) -> None:
+        """Refresh a stage's branch and PR link from the pushed ledger's
+        `## Stage locations` row (the session adds the PR when it opens)."""
+        try:
+            row = mr.parse_records(source.read("LEDGER.md") or "").get(record["id"])
+        except mr.PlanFormatError:
+            return
+        if row:
+            record.update({"branch": row["branch"], "pr": row["pr"]})
+
+    def where_halt(self, record: dict, source: PlanSource) -> str:
+        """Where a stage in another repository stands, for its halt text:
+        the repo, the branch, and the PR with its state from `gh` (an
+        unreadable state is said, never guessed). '' for a home stage."""
+        if not record.get("repo"):
+            return ""
+        text = f"; it lives in {record['repo']} on {record.get('branch') or 'no branch yet'}"
+        pr = record.get("pr")
+        if not pr:
+            return text + ", no PR opened"
+        text += f", PR {pr}"
+        try:
+            row = next((r for r in mr.parse_repos(source.read("PLAN.md") or "")
+                        if r["name"] == record["repo"]), None)
+            if row is None:
+                raise mr.StageStop(f"repo {record['repo']!r} names no row of the plan's repositories")
+            state = mr.pr_state(row, pr, self.slug, record["branch"], run=self.run_cmd)
+        except (mr.StageStop, mr.PlanFormatError) as e:
+            return text + f" (its state is unknown: {e})"
+        return text + (" (merged)" if state["merged"] else f" ({state['state'].lower() or 'state unknown'})")
 
     def conclude(self, sid: str, ran: dict, source: PlanSource, conf: dict,
                  limit_runs: dict[str, int]) -> None:
@@ -1776,7 +1986,7 @@ class Driver:
         try:
             self.classify(sid, entry, ran, source, conf, limit_runs)
         finally:  # every way a stage ends, a git timeout while reading it included
-            self.event(f"{sid} finished: {record['outcome']}")
+            self.event(f"{sid} finished: {record['outcome']}{where_text(record)}")
 
     def classify(self, sid: str, entry: dict, ran: dict, source: PlanSource, conf: dict,
                  limit_runs: dict[str, int]) -> None:
@@ -1802,11 +2012,14 @@ class Driver:
             record["outcome"] = "launch-mismatch"
             self.ended.add(sid)
             self.halt("launch-mismatch",
-                      f"{sid} started with {'; '.join(ran['mismatch'])}; stopped before any work", stage=sid)
+                      f"{sid} started with {'; '.join(ran['mismatch'])}; stopped before any work"
+                      + (f"; its worktree is {record['worktree']}" if record.get("worktree") else ""), stage=sid)
             return
         source.refresh()
         after, now_blocked = self.read_row(source, sid)
-        pushed = stage_heads(self.repo, self.branch, sid) not in ({}, heads)
+        if record.get("repo"):
+            self.located(source, record)
+        pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
         limited = ran["limit"] is not None
         result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
         if result not in ("done", "stage-blocked") and self.grace:
@@ -1815,7 +2028,7 @@ class Driver:
             self.step(f"reading {sid}'s result from the pushed plan again")
             source.refresh()
             after, now_blocked = self.read_row(source, sid)
-            pushed = stage_heads(self.repo, self.branch, sid) not in ({}, heads)
+            pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
             result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
         record.update({"outcome": result, "pushed": pushed, "row": after})
         self.add_samples(record)
@@ -1828,7 +2041,7 @@ class Driver:
         if result == "stage-limited":
             stopped = self.limited(stage, ran["limit"], conf, limit_runs, bool(wrapped))
             if stopped:
-                self.halt("stage-limited", stopped, stage=sid)
+                self.halt("stage-limited", stopped + self.where_halt(record, source), stage=sid)
             return
         _, ledger, blocked = source.load()
         reason = blocked.get(sid) or ledger.get(sid, {}).get("result", "")
@@ -1841,7 +2054,7 @@ class Driver:
             "stage-dead": f"{sid} ended with its row still `{after}`"
                           + (" after going quiet for the idle threshold" if ran["killed"] == "idle" else "")
                           + "; nothing was written on its behalf",
-        }[result]
+        }[result] + self.where_halt(record, source)
         self.halt(result, msg, stage=sid)
 
     def limited(self, stage: dict, limit: dict, conf: dict, runs: dict[str, int],
@@ -1905,6 +2118,9 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_next(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     branch = current_branch(repo)
+    refused = refuse_branch(repo, branch)
+    if refused and refused[0] == "several-plans":
+        raise PlanError(refused[1])
     stages, ledger, blocked = PlanSource(repo, branch).load()
     pick = select(stages, ledger, blocked)
     conf = settings(dict(os.environ))
@@ -1975,7 +2191,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         lines = [f"Driver {state.get('state')} · started {state.get('started')} · updated {state.get('updated')}"]
     for s in state.get("stages", []):
         lines.append(f"  {s['id']}: {s.get('outcome')} · model {s['model']}, effort {s['effort']} · "
-                     f"{s['started']} → {s.get('finished')}")
+                     f"{s['started']} → {s.get('finished')}" + (f" ·{where_text(s)}" if s.get("repo") else ""))
     waiting = state.get("waiting")
     legacy = state.get("current")  # a status file from before stages ran side by side
     if not waiting and isinstance(legacy, dict) and legacy.get("waiting"):
@@ -1986,7 +2202,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         lines.append(f"  {', '.join(waiting['ids'])}: waiting until {waiting['until']} ({why}){then}")
     for cur in recorded_sessions(state):
         lines.append(f"  {cur['id']}: {'running' if not gone else 'was running'} since {cur['started']} · "
-                     f"model {cur['model']}, effort {cur['effort']}")
+                     f"model {cur['model']}, effort {cur['effort']}"
+                     + (f" ·{where_text(cur)}" if cur.get("repo") else ""))
         if cur.get("pid"):
             alive = pid_alive(cur["pid"])
             lines.append(f"  {cur['id']}'s session, process {cur['pid']}: "

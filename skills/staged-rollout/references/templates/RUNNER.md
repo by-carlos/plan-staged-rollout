@@ -90,6 +90,15 @@ scaffolded before them does not — once each, where the protocol places them:
   block. No decisions document, or no `## Artifacts` section: nothing to
   show, and the stage runs as it always has.
 
+**A stage in another repository** — its `repo` cell in the stage index
+names a row of `.plan/PLAN.md`'s `## Repositories` — follows that file's
+*A stage in another repository*. Its start, location and PR-link writes go
+through the plugin's `skills/staged-rollout/scripts/multi_repo.py`, and no
+hand-made worktree stands in for it. So in a cloud session
+(`CLAUDE_CODE_REMOTE` is `true`), or wherever that script is not on this
+machine, do not start the stage. Set its row `blocked` with that reason and
+commit it directly on the plan branch, as §4 does.
+
 The `plan-staged-rollout` plugin may not be installed where you are running —
 cloud containers never have it — so do not rely on any `/plan-run`,
 `/stage-run`, or other plugin command or skill. `.plan/PLAN.md` is complete on
@@ -154,7 +163,10 @@ per-action approval. Your blast radius is exactly: this clone, the plan
 branch, this stage's branch and worktree, and this stage's pull request into
 the plan branch. Do not touch another repository, another branch, repository
 or account settings, issues, other pull requests, or any routine or trigger
-configuration.
+configuration. A stage in another repository (§3) widens this by exactly
+one repository. It may also touch that repository's sibling clone, its
+stage branch and worktree, and its stage PR into that repository's plan
+branch, and nothing else there.
 
 Opening this stage's PR into the plan branch is compulsory. Cloud runs have
 no `gh` binary — GitHub is reached through the GitHub MCP server:

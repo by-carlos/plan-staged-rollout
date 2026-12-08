@@ -249,6 +249,16 @@ so the contract survives the scripts:
 - **Dependencies must be settled.** Fire a stage only when every stage in its
   `depends` list reads `done` or `skipped` in `.plan/LEDGER.md`. Firing out of
   order is an operator's deliberate choice, never a default.
+- **Never drive a multi-repository plan.** A plan whose `PLAN.md` has a
+  non-empty `## Repositories` table sends stages to sibling clones that a
+  cloud sandbox does not have: it holds one repository only. Refuse before
+  firing anything, with the message
+  `scripts/multi_repo_close.py cloud-check <PLAN.md>` prints, and point to
+  `/plan-run-local` or `/stage-run`. No flag overrides it.
+- **One plan per drive.** The plan is the checked-out `plan-<slug>` branch,
+  or the one `--plan <slug>` names. Several `plan-*` branches and no
+  `--plan` is a stop that names them all, never a guess
+  (`multi_repo_close.py pick-plan`).
 - **Never drive from a protected branch.** If the current branch is `main`,
   `master`, `release`, `trunk`, `develop`, or the remote's default, stop: stage
   branches are cut from the checked-out branch and, under `merge: auto`, merged

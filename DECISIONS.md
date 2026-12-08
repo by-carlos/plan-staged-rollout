@@ -500,6 +500,89 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   needs them. Revisit: if a stage needs a ledger entry the slice leaves out.
   Source: #341
 
+## Multi-repository plans
+
+Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scripts/multi_repo_close.py`, `skills/staged-rollout/scripts/plan_run_local.py`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/references/templates/PLAN.md`, `skills/staged-rollout/references/templates/LEDGER.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `commands/plan-stages.md`, `commands/stage-run.md`, `commands/plan-run-local.md`, `commands/plan-run-cloud.md`, `commands/plan-close.md`, `scripts/validate_plugin.py`, `examples/multi-repo/`
+
+- **A plan has one home repository: the plan, the ledger and every `.plan/`
+  write live there on `plan-<slug>`; other repositories get stage branches
+  and pull requests, never plan files.** — one progress record, read by one
+  session-start hook, with no cross-repository sync. Revisit: never.
+  Source: #382
+- **Stage evidence and every ledger write for a stage in another repository
+  (start record, PR link, `done`, blocks) are committed directly on the home
+  `plan-<slug>`, not on the stage branch.** — the stage branch lives in
+  another repository, where the ledger does not exist; this is the one
+  exception to "evidence is committed on the stage branch". Revisit: never.
+  Source: #382
+- **`PLAN.md`'s `## Repositories` table (`repo | url | final-merge`) lists
+  the other repositories only; an empty or absent table is a
+  single-repository plan with behaviour unchanged.** — home keeps its
+  `final-merge` on the plan flags line, so single-repository plans need no
+  edit. A row's URL identifies the repository and is never a push target on
+  its own; a URL carrying userinfo is rejected, and bootstrap strips it from
+  `origin`. Revisit: never. Source: #382
+- **A `repos` row is added only in an attended bootstrap; no stage and no
+  unattended runner adds one, and only bootstrap creates another
+  repository's `plan-<slug>`.** — a row grants a stage write access to
+  another repository. Revisit: never. Source: #382
+- **The stage index's `repo` column stays last (after `estimate`); empty
+  means home, and a value must name a `repos` row.** — `renumber_stages.py`,
+  the session-start hook and older readers read index columns by position.
+  Revisit: when every index reader maps columns by header name. Source: #382
+- **The `repos` table is parsed and validated in one module,
+  `skills/staged-rollout/scripts/multi_repo.py`, which every reader and the
+  validator call; another repository's stage starts only through
+  `multi_repo.py start`.** — the name regex (one safe path segment), the
+  child-of-parent path check and the branch and `origin` checks are security
+  checks, and a second copy would drift. Revisit: never. Source: #382
+- **Another repository's clone is the sibling folder `../<name>` of the home
+  clone; a missing clone or an `origin` that does not match the row URL
+  stops with the path or both URLs named, checked at bootstrap, stage start
+  and closeout.** — no clone-path map and no cloning keeps the per-machine
+  state at zero. A stage branch `plan-<slug>-s<N>(-redo-<K>)` is cut from
+  that repository's `origin/plan-<slug>` into the worktree
+  `../<name>-<slug>-s<N>`, so two plans never collide. Revisit: if clones
+  must live elsewhere than beside the home clone. Source: #382
+- **Where a stage outside home lives is the `## Stage locations` table of
+  the home `LEDGER.md` (`| Stage | Repo | Branch | PR |`, between `## Status`
+  and `## Notes`), written only by `multi_repo.py`; every check that looks
+  for a stage branch reads it, validated, before use.** — the four ledger
+  readers read only `## Status` as status, so the section is never under it.
+  A PR lookup that fails or is unauthorised is a stop naming the repository
+  and the call, never read as merged or not merged. Revisit: never.
+  Source: #382
+- **A session for a stage in another repository stays in the home clone and
+  edits that repository's worktree by path; its blocks go straight on the
+  home ledger, never in `.plan/BLOCKED.md`.** — the ledger and the protocol
+  live at home, and a block written to the stage branch would land in the
+  wrong repository. Revisit: never. Source: #382
+- **The plan is the checked-out `plan-*` branch: `/stage-run` asks when
+  several exist and none is checked out, `/plan-run-local` stops with
+  `several-plans`, and `/plan-run-cloud` takes `--plan <slug>`.** — one
+  active plan per clone keeps `.plan/` at the root of its plan branch.
+  Revisit: if one repo legitimately runs several plans at once. Source: #382
+- **`/plan-run-local` checks every `repos` row before any stage starts and
+  stops the whole run on any problem, naming all of them at once.** — holding
+  only the stages in a bad repository would let a half-plan run unseen.
+  Revisit: if real runs show whole-run stops too costly. Source: #382
+- **`/plan-run-cloud` refuses a plan whose `repos` table is not empty.** — a
+  cloud session has no sibling clones. Revisit: if cloud sessions can check
+  out several repositories. Source: #382
+- **`/plan-close` opens one plan→default-branch PR per touched repository,
+  in `repos` row order with home last, and merges none on its own: each
+  merge is its own yes, with that repository's `final-merge` type.** — row
+  order is the dependency order, and atomic merges across repositories do
+  not exist. "Touched" means its `plan-<slug>` is ahead of its default
+  branch; an untouched row is reported "no changes, no PR". Revisit: never.
+  Source: #382
+- **Closeout logic lives in `multi_repo_close.py`, which never merges or
+  opens a PR; other repositories' PRs open before `/plan-close` removes
+  `.plan/`, their links go in the ledger's `## Closeout PRs`, and the home PR
+  opens last.** — a partial round leaves the ledger in place, so closeout is
+  re-runnable: it skips a merged PR and reuses an open one. Revisit: never.
+  Source: #382
+
 ## Tickets
 
 Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`

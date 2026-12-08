@@ -651,6 +651,19 @@ when a merge is declined today. **The plan→main PR is manual in every mode.**
 creates a path that merges into `main` without a person's explicit OK. That is
 the one human gate that survives even a fully unattended plan.
 
+**A plan that changes several repositories** keeps the same model in each
+one. The plan and its ledger live in the home repository. Each other
+repository has a `## Repositories` row in `PLAN.md`, its own `plan-<slug>`
+(made only by bootstrap) and its clone beside the home clone as
+`../<name>`. A stage whose `repo` cell names that row gets its branch from
+that repository's `origin/plan-<slug>`, its worktree at
+`../<name>-<slug>-s<N>` and its PR into that repository's plan branch. Its
+ledger writes are committed directly on the home `plan-<slug>`, and the home
+ledger's `## Stage locations` records where it lives. The shared
+`scripts/multi_repo.py` does the start and keeps that record. The template
+`PLAN.md`'s *A stage in another repository* has the full rule, and
+`/plan-close` opens one plan→default PR per repository it touched, home last.
+
 ### Worktree-per-stage
 
 **The clone holds the plan; worktrees hold the work.** The main clone is

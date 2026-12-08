@@ -129,7 +129,12 @@ only. Work through these steps **in order**:
 
 2. **Refuse a protected branch.** If the checked-out branch is `main`,
    `master`, `release`, `trunk`, `develop`, or the repository's default, stop.
-   The driver refuses it too; saying so here costs nothing.
+   The driver refuses it too; saying so here costs nothing. The plan is the
+   checked-out plan branch, never one picked from a list: on a protected
+   branch the driver names the single `plan-*` branch to check out
+   (`protected-branch`), or, when the clone holds several, stops and names
+   them all (`several-plans`; `driver next` exits 2 with the same text).
+   A stage branch (`plan-<slug>-s<N>`) never counts as a plan of its own.
 
 3. **Push the plan branch.** The driver reads the ledger as pushed
    (`origin/<plan branch>`), because a stage's own push is the only
@@ -158,6 +163,26 @@ only. Work through these steps **in order**:
    whether the first stage starts now or waits for the reset. When it gives a
    `usage_warning` (the weekly limit is high), relay it as it is, once; it
    never holds anything by itself. If it reports `complete`, skip to step 8.
+   A `runnable` row with a `repo` value is a stage in another repository
+   (a multi-repository plan): name it with that repository. The `command`
+   that `next` shows for it lacks the `--add-dir`
+   pair, which `run` adds once the stage's worktree exists.
+
+   **A plan with other repositories.** When `.plan/PLAN.md` has a
+   `## Repositories` table, `driver run` first checks every row: the sibling
+   clone at `../<name>` is there and is a git repository, its `origin` URL
+   matches the row, and it has `origin/plan-<slug>` after a fetch. It reports
+   every problem in one `repo-check` stop and starts nothing. Each stage
+   whose `repo` cell names a row is started through `multi_repo.py start`:
+   the driver fast-forwards the home clone to `origin/<plan branch>`, lets
+   `start` cut or resume the stage's branch and worktree in that clone
+   (`../<name>-<slug>-s<N>`), commits the stage's `## Stage locations` row on
+   the plan branch and pushes it, and only then launches the session — in
+   the home clone, with `--add-dir <sibling clone> --add-dir <worktree>` so it
+   can work there. The events line, the `driver status` row and any halt
+   message name the repository and branch (`S0 started (sonnet, medium) in
+   notify-client on plan-notify-hub-s0`), and a halt adds the stage's PR and
+   its state as `gh` reports it, or says it could not be read.
 
 5. **Start the driver** with the Bash tool, `run_in_background: true`:
    `driver run` with the usage flags from step 4 (or `driver run --resume
@@ -226,10 +251,15 @@ only. Work through these steps **in order**:
    | `git-timeout` | A git command (most often the fetch before each stage) gave no answer within its time limit. Report the command and the step it names; usually the network or the remote is down. Stages that were in flight ran to their end without the driver reading their result, and the message names them: never guess how they ended; `driver status` shows each one's log. A fresh `/plan-run-local` carries on once git answers again. Step 8. |
    | `stage-session-alive` | One or more stage sessions started by an earlier driver are still running, so nothing was started. Name each stage and its log path from the message. The driver reports those sessions and leaves them running. Letting them end or stopping them is the user's call, then a fresh `/plan-run-local`. If a log has stopped growing, the process id may belong to another program now: say so, and never stop a process on that guess. Step 8. |
    | no `STATUS:` line | The driver exited without a status: a crash, or the process was stopped. Report that it ended without a status, with the last lines of its output, and point at `driver status` and the stage's log. Never guess the outcome or write the ledger. `driver status` may read `running` for up to 5 minutes after the exit; its background command has ended, so nothing is running these stages. Step 8. |
+   | `repo-check` | A multi-repository plan's sibling clones are not ready, so no stage started. Report every problem the message lists, as it is: a missing clone, a folder that is not a git repository, an `origin` that does not match the plan's row, or a clone without `origin/plan-<slug>` (bootstrap creates it). Fixing them is the user's call; a fresh `/plan-run-local` checks again. Step 8. |
+   | `stage-location` | A stage in another repository could not be placed: its worktree path is taken by something else, its branch cannot be cut or resumed, or its location row could not be committed or pushed on the plan branch. Report the message as it is; the stage never started. Step 8. |
+   | `several-plans` | The clone is on a protected branch and holds several `plan-*` branches. Name them as the message does and tell the user to `git switch` to the one to run, then run `/plan-run-local` again. Step 8. |
    | anything else | `not-logged-in`, `launcher-missing`, `version-too-old`, `bad-setting`, `bad-index`, `no-plan`, `protected-branch`, `branch-changed`, `already-running`: report the message as it is, with the fix it names. Step 8. |
 
    **A merge the stage could not make.** Look for the stage's open pull
-   request into the plan branch (`gh pr list --base <plan branch> --state open`).
+   request into the plan branch (`gh pr list --base <plan branch> --state open`;
+   for a stage in another repository, add `--repo <owner>/<repo>` from that
+   repository's row, since its PR lives there).
    If there is one, show it and ask (`AskUserQuestion`, header `Merge?`); on
    yes, run `gh pr merge <N> --squash --delete-branch` as its own command,
    where the user's own rule prompts them, then go back to step 5 with

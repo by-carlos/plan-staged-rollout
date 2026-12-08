@@ -1,7 +1,7 @@
 ---
 description: Drive every remaining stage of a staged-rollout .plan/ to completion, firing each one as a cloud session. Typed command only.
 disable-model-invocation: true
-argument-hint: (no arguments — drives the plan's current runnable set, and keeps going)
+argument-hint: "[--plan <slug>] — drives the plan's current runnable set, and keeps going"
 ---
 
 # /plan-run-cloud — drive the whole plan remotely
@@ -14,8 +14,8 @@ to run every stage as fresh sessions on this machine, use
 **`/plan-run-local`**.
 
 Before doing anything else, run step 1's repo-root check on `.plan/PLAN.md`
-and stop there if it fails: the notice below is shown only for a plan that
-can run. Then show this notice and stop for a yes/no answer:
+and its multi-repository refusal, and stop there if either fails: the notice
+below is shown only for a plan that can run. Then show this notice and stop for a yes/no answer:
 
 > **This drives all remaining stages of the plan on the cloud, one cloud
 > session per stage, until nothing runnable is left or a gate stops it.** It
@@ -58,9 +58,20 @@ once, ahead of the notice):
    remote. If exactly one exists, offer to check it out (that makes `.plan/`
    appear) and continue from there — the clone then **stays** on the plan
    branch for the rest of this run, exactly as `/stage-run` requires. Two or
-   more matches is a hard stop: there is no way to guess which plan was meant.
-   If none exists anywhere, stop and tell the user to bootstrap one with the
-   typed command `/plan-staged-rollout:plan-stages <idea>`.
+   more matches is a hard stop without `--plan`: there is no way to guess
+   which plan was meant, so name them all and say to re-run with
+   `--plan <slug>`. If none exists anywhere, stop and tell the user to
+   bootstrap one with the typed command
+   `/plan-staged-rollout:plan-stages <idea>`.
+
+   **`--plan <slug>`** in `$ARGUMENTS` names the plan: its branch
+   `plan-<slug>` (local or remote) is used whatever else exists, and a name
+   that matches no branch is a hard stop naming the branches there are.
+   When the clone is on another branch, offer to check `plan-<slug>` out, as
+   for a single match. The choice is
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/multi_repo_close.py" pick-plan [--plan <slug>] <branch>...`,
+   given every local and `origin/` branch name: it prints the branch, or a
+   `multi-repo: STOP ·` line to report as it stands.
    After `.plan/` or the single `plan-*` branch is found, check that
    `.plan/PLAN.md` exists at the repo root of that branch: in the working
    tree, or with `git show origin/<branch>:.plan/PLAN.md` when the branch is
@@ -69,6 +80,15 @@ once, ahead of the notice):
    repo root by design, and to bootstrap one with
    `/plan-staged-rollout:plan-stages <idea>`. If the user passed a path to a
    `PLAN.md` elsewhere, say that location is not supported.
+
+   **Refuse a multi-repository plan.** Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/multi_repo_close.py" cloud-check .plan/PLAN.md`
+   (on a remote-only branch, write `git show origin/<branch>:.plan/PLAN.md`
+   to a scratch file and check that). Exit 1 means `PLAN.md` lists other
+   repositories under `## Repositories`: stop before the notice and print
+   its message as it stands — a cloud session holds one repository only, so
+   the plan runs on this machine with `/plan-run-local` or stage by stage
+   with `/stage-run`. This refusal has no override.
 
 2. **Refuse a protected branch.** If the checked-out branch is `main`,
    `master`, `release`, `trunk`, `develop`, or the repository's default, stop —

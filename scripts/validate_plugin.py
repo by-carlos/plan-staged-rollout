@@ -20,6 +20,11 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 errors = []
 
+# The shared multi-repository parser (issue #382): the validator and every
+# runtime reader call the same check.
+sys.path.insert(0, str(ROOT / "skills" / "staged-rollout" / "scripts"))
+import multi_repo  # noqa: E402
+
 
 def err(msg):
     errors.append(msg)
@@ -161,8 +166,23 @@ def validate_hook_modes():
             err(f"{name}: mode {meta.split()[0]} in git, expected 100755 (hooks run on Linux and WSL2)")
 
 
+def validate_example_plans():
+    # Every tracked example plan must pass the multi-repository format check:
+    # `repos` rows well-formed and every `repo` cell naming a row.
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "examples"], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode("utf-8").split("\0")
+    for name in filter(None, tracked):
+        if not name.endswith(".plan/PLAN.md"):
+            continue
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for problem in multi_repo.validate_plan(text):
+            err(f"{name}: {problem}")
+
+
 def main():
     validate_hook_modes()
+    validate_example_plans()
     validate_utf8()
     validate_manifest()
     validate_commands()

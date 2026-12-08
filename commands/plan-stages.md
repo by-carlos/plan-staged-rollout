@@ -288,7 +288,10 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    command in Frozen decisions › Starting state on the commit this stage
    branch starts from, and fill LEDGER.md › S0 › Starting state with the
    commit, each command's result (pass, fail or skip) and the real output
-   tail. Fix nothing that fails here.` A failure found there is recorded, not
+   tail. Fix nothing that fails here.` In a plan with a `repos` table the
+   step says to record one block per repository a stage changes, home first,
+   each from that repository's `origin/plan-<slug>` and run in its clone
+   (`PLAN.md`, *A stage in another repository*). A failure found there is recorded, not
    repaired: repairing it is a stage of its own, added through the scope
    referee (`PLAN.md`, *Adding a stage*), or a follow-up. S0's Acceptance
    gains one check: the *Starting state* block lists every command with a
@@ -443,6 +446,32 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    So the finished line reads
    ``Plan flags: `merge: auto` · `plan-dir: delete` · `final-merge: merge```
    (with whichever values this plan chose).
+
+   **Other repositories — the `repos` table (multi-repository plans only).**
+   When decomposition sends a stage to a repository other than this (home)
+   one, `PLAN.md` gets a `## Repositories` table (`repo | url | final-merge`,
+   format in the template) listing the OTHER repositories in closing order —
+   home is never a row and always closes last — and each such stage's
+   trailing `repo` index cell names its row. A plan touching only home has no
+   table and an empty `repo` column, and every step below is skipped. For
+   each row:
+
+   1. `repo` is the folder name of that repository's clone beside this one,
+      `../<name>`; it must pass the shared check (`python3
+      <skill>/scripts/multi_repo.py validate .plan/PLAN.md --home .`). A
+      missing clone **stops bootstrap and names the path** — bootstrap never
+      clones.
+   2. `url` is read from that clone's `origin` (`git -C ../<name> remote
+      get-url origin`) and recorded **without userinfo**: pass it through
+      `multi_repo.py strip-userinfo <url>` first. When the user named the
+      repository by URL, compare the two (both stripped); a mismatch **stops
+      bootstrap**, naming both values.
+   3. `final-merge` is looked up for that repository exactly as for home
+      above (steps 1–4, with its own `<owner>/<repo>`), and an `ask` there is
+      asked the same way.
+
+   Adding a row after bootstrap is attended-only: no stage and no unattended
+   runner adds one.
 
    **Worktree model (also fixed, also not a question).** Record it alongside
    the git model: the clone is parked on `plan-<slug>` for the life of the
@@ -615,6 +644,18 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    later preflight's fetch and fast-forward a silent no-op. Then confirm the
    scaffold is really tracked: `git ls-files .plan/` must list the files the
    manifest said were written, plus `BRIEF.md`.
+
+   **Other repositories.** For a plan with a `## Repositories` table, the
+   same commit OK also covers creating each listed repository's plan branch
+   — say so in the proposal, naming every repository. For each row, in row
+   order: re-check that `../<name>`'s `origin`, stripped of userinfo, matches
+   the row URL (a mismatch stops, naming both values), `git -C ../<name>
+   fetch origin`, create `plan-<slug>` there off `origin/<default branch>`
+   without checking it out (`git -C ../<name> branch plan-<slug>
+   origin/<default>`), and push it with an upstream (`git -C ../<name> push
+   -u origin plan-<slug>`). Bootstrap is the **only** place that creates
+   another repository's `plan-<slug>`; a stage never does. Report each
+   repository's branch in the end announcement.
 
 10. **Run record.** Append one effort-log row for the bootstrap, so the
     planning overhead can be read off the log after a real plan (call

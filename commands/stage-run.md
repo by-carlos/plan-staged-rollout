@@ -53,6 +53,10 @@ Work through these steps **in order**:
    `.plan/` appear) and continue from there — the clone then **stays** on the
    plan branch for the life of the plan, because stage work happens in
    per-stage worktrees, never in the clone (`PLAN.md`, protocol step 4).
+   **One plan per clone:** the plan is the checked-out branch. When two or
+   more `plan-*` branches exist (local or on `origin`) and none is checked
+   out, ask which one to check out, listing them all — never pick one
+   yourself.
    Only when no plan branch exists
    anywhere, stop and tell the user to bootstrap one with the typed command
    `/plan-staged-rollout:plan-stages <idea>`.
@@ -134,6 +138,31 @@ Work through these steps **in order**:
    the repository root. ADRs are never read here; a `DECISIONS.md` entry
    links the ADR it rests on. The format, `Paths:` lines included, is the
    `staged-rollout` skill's `references/decisions-format.md`.
+
+   **A stage in another repository (ergonomic add).** When the stage's
+   `repo` cell in the stage index names a row of `PLAN.md`'s
+   `## Repositories`, the stage's code lives in that repository's sibling
+   clone, and `PLAN.md`'s *A stage in another repository* says which steps
+   change. A plan whose `PLAN.md` predates that section follows the plugin's
+   copy, `skills/staged-rollout/references/templates/PLAN.md`. In a cloud
+   session (`CLAUDE_CODE_REMOTE` is `true`), stop: a multi-repository plan
+   does not run in the cloud. The session stays in the home clone. The
+   protocol's start, location and PR-link writes are calls to the shared
+   module, from the home clone:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/multi_repo.py" \
+     <start [--redo <K>] | pr-state | record-pr --pr <url>> \
+     --home . --slug <slug> --stage <id>
+   ```
+
+   `start` replaces protocol step 4's worktree creation (and resumes a stage
+   that already has a branch); `pr-state` answers the preflight reconcile,
+   the dependency gate and teardown for a stage in another repository;
+   `record-pr` follows the stage PR's opening. After each `start` and
+   `record-pr`, commit `.plan/LEDGER.md` on the home `plan-<slug>` and push.
+   A `multi-repo: STOP ·` line is reported as it stands and stops the stage
+   (unattended, it is a block, recorded on the home `plan-<slug>`).
 
 3. **Weight check (ergonomic add).** Before doing any stage work, compare the
    session against the stage's `model` and `effort` flags in `.plan/PLAN.md`'s
@@ -221,7 +250,8 @@ Work through these steps **in order**:
 4. **Dependency gate (ergonomic surfacing of the protocol's rule).** Apply
    `PLAN.md`'s dependency gate for every stage this one `depends` on. If a
    prerequisite is not satisfied, stop and say exactly which one and why — do
-   not start the stage.
+   not start the stage. A prerequisite in another repository counts as merged
+   only when `multi_repo.py pr-state` reports `merged: true` for it.
 
 5. **Resume support.** Check the stage's status and blocks in the **ledger
    slice** — the protocol's read scope, which a stage reads in place of
@@ -238,7 +268,9 @@ Work through these steps **in order**:
    the stage back up, and leave the section for the operator to delete. If
    it is already `doing`, this is a resume: enter that stage's existing
    worktree (preflight step 0.4 names it — never check the stage branch out
-   in the clone), then pick up from the **unticked** checkboxes in the stage
+   in the clone; a stage in another repository runs `multi_repo.py start`
+   again, which resumes its branch and worktree, and stays in the home
+   clone), then pick up from the **unticked** checkboxes in the stage
    file's Steps and honor the handoff note in the stage's ledger notes
    block. If it is `done`, confirm with the user before
    redoing anything — a redo follows the protocol's redo rule (a fresh

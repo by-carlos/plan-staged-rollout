@@ -162,6 +162,15 @@ for the full mechanism.
   closeout), plus `verify_run.py`, which makes the run's pass/fail a command
   result rather than a transcript to read.
 
+## [`multi-repo/`](multi-repo/) — a plan whose stages change two repositories
+
+A home plan, [`PLAN.md`](multi-repo/.plan/PLAN.md), with a `## Repositories`
+table naming one other repository, `notify-client`, and a stage index whose
+last column, `repo`, sends the first stage there (empty means home). The
+ledger stays at home for every stage. The URL is a placeholder on a reserved
+`.invalid` host, with no userinfo; the plugin validator runs the shared
+`multi_repo.py` check on this plan.
+
 ## [`tickets/`](tickets/) — a custom ticket template and the draft it produces
 
 The examples above are about plans. This one covers the ticket skills

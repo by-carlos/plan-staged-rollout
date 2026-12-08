@@ -10,6 +10,76 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **The plan format can name other repositories (#382, part 1).** A plan kept
+  in a home repository may list the other repositories its stages change in
+  a `## Repositories` table (`repo | url | final-merge`), and mark each
+  stage's repository in a new last stage-index column, `repo` (empty means
+  home). One shared module, `scripts/multi_repo.py`, parses and checks both:
+  a repository name must be one safe folder name, a URL may not carry a user
+  or token, and every `repo` cell must name a row. The plugin validator runs
+  it on the example plans, and `/plan-stages` bootstrap fills the table,
+  strips userinfo from URLs it reads, and creates `plan-<slug>` in each listed
+  repository's sibling clone after the same commit OK. A plan without the
+  table works exactly as before. Running stages in other repositories comes
+  in later parts.
+- **A stage in another repository can be started and found (#382, part 2).**
+  The ledger gains a `## Stage locations` section, one row per stage outside
+  home (`Stage | Repo | Branch | PR`), written when the stage starts and
+  given its PR link when the PR opens. `scripts/multi_repo.py start` checks
+  the sibling clone `../<name>` (present, a git repository, `origin` matching
+  the plan's URL), fetches it, cuts `plan-<slug>-s<N>` from
+  `origin/plan-<slug>` with no upstream, makes the worktree
+  `../<name>-<slug>-s<N>` and writes the row; a branch the stage already has
+  is resumed. Every reader validates a row first (the repository is a listed
+  one, the branch is the stage's, the PR belongs to that repository), and a
+  PR lookup that fails stops with the repository and the call named instead
+  of guessing. The local runner looks for a stage's branches in the clone it
+  lives in, stopping with `STATUS: stage-location` when that cannot be told
+  safely, and `renumber_stages.py` counts a stage in another repository as
+  started. Nothing changes for a plan without a `## Repositories` table.
+- **Closeout opens one PR per repository, and the cloud runner refuses
+  multi-repository plans (#382, part 3).** `/plan-close` on a plan with a
+  `## Repositories` table checks every sibling clone's `origin`, refuses
+  while a stage is in flight or a stage PR is open in any repository, then
+  opens one plan→default-branch PR per repository whose `plan-<slug>` is
+  ahead, in the table's order with home last; an untouched repository is
+  reported "no changes, no PR". Each merge stays a person's yes, with that
+  repository's own `final-merge` method; closeout merges none. Each PR's link
+  goes into a new `## Closeout PRs` ledger section, so a re-run skips a merged
+  PR, reuses an open one and opens the rest. `/plan-run-cloud` refuses a plan
+  that lists other repositories, and gains `--plan <slug>` to pick one plan
+  branch when several exist. The decisions live in a new script,
+  `scripts/multi_repo_close.py`.
+- **Stages run in another repository (#382, part 4).** The plan template's
+  operating protocol gains *A stage in another repository*. Such a stage's
+  branch is cut from that repository's `origin/plan-<slug>`, its worktree
+  sits at `../<name>-<slug>-s<N>`, and its PR goes into that repository's
+  plan branch. The session stays in the home clone, and every ledger write
+  for the stage, evidence included, is committed directly on the home
+  `plan-<slug>`. The preflight check, the dependency gate and teardown read
+  the stage's recorded PR through the new `scripts/multi_repo.py pr-state`.
+  A lookup that fails stops the stage and is never read as merged or not
+  merged. `/stage-run` runs these steps and asks which plan to use when
+  several `plan-*` branches exist and none is checked out. `RUNNER.md` stops
+  such a stage in the cloud or wherever the plugin's script is missing. A
+  scripted test runs two stages of the multi-repository example end to end.
+  The steps for a single-repository plan are unchanged.
+- **`/plan-run-local` drives stages in other repositories (#382, part 5).**
+  Before starting anything, the local driver checks every row of a plan's
+  `## Repositories` table: the sibling clone is present and is a git
+  repository, its `origin` matches the row, and it has
+  `origin/plan-<slug>`. It reports every problem in one `repo-check` stop.
+  A stage in another repository starts through `multi_repo.py start`: its
+  location row is committed and pushed on the home plan branch first, and
+  the session gets the sibling clone and the stage's worktree through
+  `--add-dir`. Events, `driver status` rows and halt messages name the
+  repository and branch, and a halt adds the stage's PR and its state. The
+  driver runs the checked-out plan branch only: on a protected branch it
+  names the plan branch to check out, or stops with `several-plans` and
+  names them all when the clone has more than one.
+
 ### Changed
 
 - **A kept plan moves to `.plans/<slug>/` at closeout.** With

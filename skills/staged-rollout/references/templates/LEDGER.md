@@ -19,6 +19,31 @@ protocol, finish protocol).
 | ... | ... | ... | ... | ... |
 | SF Plan review | todo | — | — | — |
 
+## Stage locations
+
+One row per stage that lives in another repository (PLAN.md's
+`## Repositories`), written when the stage starts; `—` in PR means the
+stage is in flight. A stage in this repository has no row.
+
+| Stage | Repo | Branch | PR |
+|---|---|---|---|
+
+<!-- Keep this section only when PLAN.md has a `## Repositories` table;
+delete it from a single-repository plan. Its own `##` section, never under
+`## Status`: the status readers stop at the next `##`.
+
+  Stage  — the stage ID alone (`S0`), no name.
+  Repo   — a row of `## Repositories`, the same as the stage's `repo` cell.
+  Branch — `plan-<slug>-s<N>`, or `plan-<slug>-s<N>-redo-<K>` for a redo
+           (the row is updated in place, one row per stage).
+  PR     — the stage PR's URL in that repository, into its `plan-<slug>`,
+           added when the PR opens; `—` until then.
+
+  Written only by `scripts/multi_repo.py` (`start` adds the row,
+  `record-pr` adds the link) and committed on the home `plan-<slug>`.
+  Every reader validates a row before using it, and a row that fails is a
+  stop, never a guess. -->
+
 ## Notes
 
 As-built notes, acceptance evidence, gotchas, handoff notes, follow-ups. One
@@ -51,6 +76,9 @@ _(empty)_
               by the real output tail in a code block (a skip says why it did
               not run). Later stages read it as a record of what already
               failed (PLAN.md, finish protocol); nothing in it is fixed by S0.
+              A plan with a `## Repositories` table repeats the block once
+              per repository a stage changes, home first, each with its own
+              `Commit:` line (PLAN.md, *A stage in another repository*).
   doing     — tick the completed Steps checkboxes in the stage file; write a
               handoff note here (what's left, where to resume).
   blocked   — record exactly what human/external action unblocks it, as a

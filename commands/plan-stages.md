@@ -395,6 +395,11 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    **Needs you** decision names must be one that genuinely consumes it — the
    same naming rule as for edges above.
 
+   **A shared value is a decision.** Where an earlier stage may still settle
+   or change a value that a later stage uses (a version, a name, a path), add
+   it to the decisions from step 3 as its own entry, so no stage file has to
+   carry a copy that can go stale.
+
    **Then estimate every stage**, `SF` included, as a range in hours for the
    index's `estimate` column. First run the `staged-rollout` skill's
    `scripts/estimates.py calibrate`; then judge each range from the stage's
@@ -584,6 +589,8 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    remove the unused copy without filling it. Every stage
    file's `## Artifacts` lists the paths the stage writes — step 7 reads them
    for lens triggers, and the close-time decision triage reads them for paths.
+   Anywhere else in a stage file, a value a frozen decision holds is never
+   written out: the file names the entry (`the version in D-5`).
    `RUNNER.md` is kept **whole with its placeholders filled and its header
    comment's `<version>` set** — it is the stage-runner contract the plan
    carries so any session, cloud included, can run a stage from the one-line

@@ -236,6 +236,15 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   costly, and the session-start hook and `/plan-close` have no argument to
   read it from). Revisit: if one repo legitimately runs several plans at once.
   Source: #381
+- **A value an earlier stage may still settle or change and a later stage uses
+  is a frozen decision: stage files point to its entry, and a stage that
+  replaces a value swaps leftover copies in unfinished stage files for that
+  pointer; `## Artifacts` keeps its paths written out, because tooling reads
+  them.** — a copy of an unlisted package version went stale and only the
+  final review caught it. Rejected: writing the new value into the later stage
+  file (keeps the copy that drifts); a preflight search or script (nothing
+  records the old value for it to look for). Revisit: if a stale value in a
+  stage file reaches a final review again. Source: #336
 
 ## Running stages
 

@@ -222,7 +222,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 | S1 | done | b3bda31 | validate OK · pytest 357 passed · fixtures unchanged | 2026-12-08 |
 | S2 | done | 9d3b3d9 | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
 | S3 | done | 1b775d2 | validate OK · pytest 380 passed · fixtures unchanged | 2026-12-08 |
-| S4 | todo | — | — | — |
+| S4 | done | a15ed68 | validate OK · pytest 394 passed · fixtures unchanged | 2026-12-08 |
 | S5 | todo | — | — | — |
 | SF | todo | — | — | — |
 
@@ -449,4 +449,66 @@ Left for the final link:
   S3's Artifacts.
 - `multi_repo.py` was outside S3's Artifacts list too (the `pr-state`
   addition above).
+- Not reviewed through the plan-review lenses (in-link under D-16).
+
+#### S4
+
+Built:
+
+- `plan_run_local.py`:
+  - `check_repos(home, plan_text, slug)`: at the start of `run`, for each
+    `## Repositories` row, `multi_repo.check_clone`, then `git fetch origin`
+    and `origin/plan-<slug>`. All problems go in one
+    `STATUS: repo-check · N problem(s) …` and no stage starts. A plan
+    without the table makes no git call. It reads the pushed `PLAN.md`
+    without a refresh (the table only changes in an attended bootstrap).
+  - `Driver.place()`: for a stage with a `repo`, fast-forwards the home
+    clone to `origin/<plan branch>`, calls `mr.start_stage`, then commits
+    `.plan/LEDGER.md` as `chore(plan): S<N> starts in <repo> on <branch>`
+    and pushes it (D-6). Any failure is `STATUS: stage-location`, and the
+    stage never launches. The session still starts in the home clone, with
+    `add_dirs(placed)` = `--add-dir <sibling clone> --add-dir <worktree>`.
+  - `where_text(record)` adds ` in <repo> on <branch>[, PR <url>]` to the
+    started and finished events and to `driver status` rows. `located()`
+    refreshes branch and PR from the pushed ledger's `## Stage locations`.
+    `where_halt()` adds `; it lives in <repo> on <branch>, no PR opened` or
+    `, PR <url> (merged | open | closed | its state is unknown: …)` to the
+    stage-blocked, stage-stopped, stage-dead and stage-limited halts. A
+    launch mismatch names the worktree.
+  - D-8: `refuse_branch()` on a protected branch names the single plan
+    branch (`protected-branch`), or stops with `several-plans` naming them
+    all; `plan_branches()` excludes stage branches (`-s<N>`, `-sf`,
+    `-redo-<K>`). `driver next` exits 2 on `several-plans`.
+- `commands/plan-run-local.md`: step 2 (D-8), step 4 (*A plan with other
+  repositories*; `next`'s `command` lacks `--add-dir`), status rows
+  `repo-check`, `stage-location` and `several-plans`, and `--repo` on the
+  merge step's `gh pr list`. `docs/reference.md` gains the two new
+  statuses and a wider `stage-location` row.
+- Tests: 14 new in `test_plan_run_local.py` (`MultiRepoLaunch`,
+  `MultiRepoStartCheck`, `MultiRepoPrState`, `SeveralPlans`), with two
+  local repos and bare remotes and their own fake launcher; no existing case
+  edited.
+
+For later links:
+
+- `--add-dir` carries the worktree itself, not its parent folder as S3's
+  note said: `start` runs before the launch, so the worktree already exists.
+- The halt text reads the PR state with `mr.pr_state` on the pushed
+  `PLAN.md`/`LEDGER.md`, not `stage_state` or `multi_repo.py pr-state`
+  (both read the working tree, which the driver does not trust).
+- The start check stops the whole run rather than holding only the stages
+  in a bad repository: the safer reading of D-4.
+- The location-row commit runs in the home clone while an earlier X-stage
+  session may commit there too. The start stagger keeps them apart; an
+  `index.lock` clash would surface as `stage-location`.
+- S5: the D-8 rule now has the driver side (checked-out branch only,
+  `several-plans`), worth a `DECISIONS.md` line with the S3 rules.
+- No frozen decision amended.
+
+Left for the final link:
+
+- `docs/reference.md` was outside S4's Artifacts list (the two new status
+  rows above).
+- `/plan-run-local` was not run against real sibling clones with a real
+  `claude`; only the scripted fake launcher drove it.
 - Not reviewed through the plan-review lenses (in-link under D-16).

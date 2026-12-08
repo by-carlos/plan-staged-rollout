@@ -39,6 +39,19 @@ elsewhere. See 0.4.0 for the split.
   lives in, stopping with `STATUS: stage-location` when that cannot be told
   safely, and `renumber_stages.py` counts a stage in another repository as
   started. Nothing changes for a plan without a `## Repositories` table.
+- **Closeout opens one PR per repository, and the cloud runner refuses
+  multi-repository plans (#382, part 3).** `/plan-close` on a plan with a
+  `## Repositories` table checks every sibling clone's `origin`, refuses
+  while a stage is in flight or a stage PR is open in any repository, then
+  opens one plan→default-branch PR per repository whose `plan-<slug>` is
+  ahead, in the table's order with home last; an untouched repository is
+  reported "no changes, no PR". Each merge stays a person's yes, with that
+  repository's own `final-merge` method; closeout merges none. Each PR's link
+  goes into a new `## Closeout PRs` ledger section, so a re-run skips a merged
+  PR, reuses an open one and opens the rest. `/plan-run-cloud` refuses a plan
+  that lists other repositories, and gains `--plan <slug>` to pick one plan
+  branch when several exist. The decisions live in a new script,
+  `scripts/multi_repo_close.py`.
 
 ### Changed
 

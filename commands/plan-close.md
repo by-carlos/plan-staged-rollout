@@ -113,6 +113,25 @@ Work through these steps **in order**:
    vanishing, but they do not by themselves make a merged, fully-pushed
    worktree unsafe.
 
+   **Other repositories (a multi-repository plan).** When `PLAN.md` has a
+   non-empty `## Repositories` table, some stages lived in sibling clones
+   `../<name>`, and the gate covers them too. Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/multi_repo_close.py" plan --slug <slug>`
+   from the home clone. It checks every row's clone (present, a git
+   repository, its `origin` the same repository as the row's URL), fetches
+   each, and reads the ledger's `## Stage locations` record: a stage in
+   flight there (branch, no PR), a recorded stage PR not merged, or any PR
+   still open into a repository's `plan-<slug>` is listed under `blockers`
+   and makes `ready` false. A `multi-repo: STOP ·` line — a missing clone,
+   an `origin` that does not match (both URLs named), a `gh` lookup that
+   failed — and `ready: false` are both gate failures, hard stops in both
+   modes: report every line and end. A `gh` failure is never read as "no
+   open PRs". The worktree rule above applies in each sibling clone as well
+   (`git -C ../<name> worktree list`, stage worktrees
+   `../<name>-<slug>-s<N>`). Keep the script's JSON: step 5 acts on its
+   `repos` list. A plan without the table prints `{"multi": false}`, and
+   nothing in this command changes for it.
+
    **Linked issues.** Once the gate has passed, read the optional `Issue:` line
    of every `.plan/stage-*.md` file (the `staged-rollout` skill's *Linking a
    stage to its issue* defines the format) — before step 4 can delete them —
@@ -200,7 +219,13 @@ Work through these steps **in order**:
    (step 5). Only dispatch after step 2's gate has passed — a gate failure is
    a decision that cannot leave this session.
 
-4. **Clean up `.plan/`.** Read the **`plan-dir`** entry on `PLAN.md`'s plan
+4. **Clean up `.plan/`.** A multi-repository plan first opens the other
+   repositories' PRs (step 5's *Other repositories*), before this cleanup:
+   their links go into the home ledger, and a partial result leaves `.plan/`
+   in place for a re-run. Clean up only once every repository the script
+   listed has its PR open or merged, or reads `no-changes`.
+
+   Read the **`plan-dir`** entry on `PLAN.md`'s plan
    flags line, under the stage index — `delete` or `keep`, and an absent
    entry (or an absent flags line) reads as `delete`. That value is the
    plan's declared answer: delete `.plan/` as the last commit on the plan
@@ -288,6 +313,45 @@ Work through these steps **in order**:
    argument or runner may take it. Print the PR URL in the end announcement
    so an unattended runner's notification carries it.
 
+   **Other repositories (a multi-repository plan).** One plan→default-branch
+   PR per touched repository, in the `repos` order step 2's script printed —
+   the `## Repositories` rows in order, the home repository last. These run
+   before step 4's cleanup; the home PR above runs after it, last. For each
+   row, by its `action`:
+
+   - **`no-changes`** — its `plan-<slug>` is not ahead of its default
+     branch. No PR; report it as "no changes, no PR".
+   - **`merged`** — its PR merged on an earlier pass. Skip it and name the PR.
+   - **`reuse`** — its PR is already open (`pr`). Report the URL; never open a
+     second one.
+   - **`open`** — open it from that sibling clone's `plan-<slug>` into its
+     `default`, with the adapter's `pr-create` as above (`--repo` the row's
+     `owner/name`, `--base <default>`, `--head plan-<slug>`) and a short body:
+     what this plan changed in that repository, a link to the home
+     repository's plan branch, and the merge-method line
+     `final_merge.py line --method <final_merge>` prints for that row's own
+     `final-merge`, never home's. Step 2 already compared the clone's
+     `origin` with the row URL; push nothing to that clone (bootstrap pushed
+     `plan-<slug>` and the stage PRs moved it). Attended, show the list of
+     PRs to open and open them on one OK; unattended, open them.
+
+   Record each new PR's link in the home ledger, right after it opens:
+   `multi_repo_close.py record --slug <slug> --repo <name> --pr <url>` checks
+   it is that repository's PR from `plan-<slug>` into its default branch and
+   writes the row to `## Closeout PRs`. Commit `.plan/LEDGER.md` on the home
+   `plan-<slug>` once the round is done (bookkeeping: unattended needs no
+   OK). If a PR fails to open, stop the round there, commit the links that
+   did land, skip step 4, and report the partial state: a re-run of
+   `/plan-close` skips the merged, reuses the open and opens the rest. The
+   home PR's body lists every other repository's PR with its state, in the
+   same order, and says the merges go in that order, home last.
+
+   **Each merge is its own yes**, one repository at a time, using that
+   repository's `final-merge` method. This command merges none of them, in
+   any mode. Cross-repository merges are not atomic, and the rule is
+   forward-only: a merged PR is never reverted to match a repository that
+   failed; fix forward with a new PR in the repository that needs it.
+
 6. **End announcement.** State explicitly: the plan is **closed**, the final
    PR has been proposed (or opened, if the user acted on it during this
    session, or always under `--unattended`) with its URL, which worktrees
@@ -298,6 +362,15 @@ Work through these steps **in order**:
    nothing left to run **except the merge, which is the user's** — plus, when
    a linked issue is on Jira, moving each such ticket to done after the merge,
    because the PR's `Refs` line does not close it.
+
+   A multi-repository plan's announcement carries one row per repository, in
+   the `repos` order with home last: its PR URL and state (opened, reused,
+   merged earlier) or "no changes, no PR", and its merge method. A partial
+   state is named as one: which repositories have a PR and which do not, and
+   why. The announcement ends with the next command — `/plan-close` again
+   when a PR is missing, otherwise "merge the PRs in this order, each on its
+   own yes" — and the forward-only rule: a merged PR is not reverted to match
+   another repository; a fix goes forward as a new PR.
 
    **Lessons.** Print the `## Lessons` section from step 3's body in the chat,
    exactly as it stands in the PR body, after the announcement and set apart

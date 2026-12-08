@@ -183,6 +183,16 @@ In force for every link. "Stage" below means a stage of the multi-repository
   readers — the session-start hook, `plan_run_local.py`,
   `renumber_stages.py` and `ledger_slice.py` — read only that section as
   status; `ledger_slice.py` prints this one in its plan-wide part).
+- **D-18 — Closeout record and script** *(Decided — S2)*. Closeout's PR
+  links go in a `## Closeout PRs` section of the home `LEDGER.md`, after
+  `## Stage locations` and before `## Notes`, holding `| Repo | PR |`: one
+  row per OTHER repository whose plan→default PR opened (the home PR is the
+  one from the plan branch and has no row). The decisions live in
+  `scripts/multi_repo_close.py` (`plan`, `record`, `cloud-check`,
+  `pick-plan`), which imports `multi_repo.py` and never merges or opens a PR.
+  The other repositories' PRs open **before** `/plan-close` step 4's
+  `.plan/` cleanup, so a partial round leaves the ledger in place for a
+  re-run; the home PR opens last, after cleanup.
 - **D-17 — One shared multi-repository module** *(Decided — review F1, F2)*.
   `skills/staged-rollout/scripts/multi_repo.py` holds the `repos` table
   parser and validator (S0 creates the parser, S1 extends it) and the
@@ -210,7 +220,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 |---|---|---|---|---|
 | S0 | done | 3d92f6e, bbe8e46 | validate OK · pytest 310 passed · fixtures unchanged | 2026-12-08 |
 | S1 | done | b3bda31 | validate OK · pytest 357 passed · fixtures unchanged | 2026-12-08 |
-| S2 | todo | — | — | — |
+| S2 | done | see git log | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
 | S3 | todo | — | — | — |
 | S4 | todo | — | — | — |
 | S5 | todo | — | — | — |
@@ -331,3 +341,52 @@ For later links:
   local-path URL cannot have its PR checked; the S3 end-to-end test stubs PR
   creation, as planned.
 - Nothing left for the final link.
+
+#### S2
+
+Built:
+
+- D-18 decided (added above): `## Closeout PRs` in `LEDGER.md`
+  (`| Repo | PR |`, other repositories only) and the new
+  `skills/staged-rollout/scripts/multi_repo_close.py`:
+  `closeout_plan(home, slug, run, fetch)` → `{multi, ready, blockers,
+  repos}`; every `repos` row in order with an `action` (`no-changes`,
+  `open`, `reuse`, `merged`), then home last (`action: home`, its
+  `final_merge` from the plan flags line). It checks every clone first and
+  names all clone/`origin` problems in one `StageStop`; `stage_blockers`
+  reads `## Stage locations` (in flight, stage PR not merged via `pr_state`)
+  and `gh pr list --base plan-<slug> --state open` per repository.
+  `closeout_pr_state` is the plan→default check (base = the clone's
+  default branch, head `plan-<slug>`, head owner). `default_branch` reads
+  `origin/HEAD`, else `git ls-remote --symref origin HEAD`. `record_closeout`
+  validates a link and writes its row (the caller commits it). Also
+  `cloud_refusal(plan_text)` and `pick_plan(branches, plan)`. CLI: `plan`,
+  `record`, `cloud-check`, `pick-plan`; stops exit 1 with
+  `multi-repo: STOP ·`.
+- `commands/plan-close.md`: step 2 runs `plan` as part of the gate (STOP or
+  `ready: false` is a hard stop in both modes; worktree rule per sibling
+  clone); step 4 opens the other repositories' PRs first; step 5's *Other
+  repositories* acts per `action`, records links, stops a round on a failed
+  PR (partial state, re-run), each merge its own yes with that row's
+  `final-merge`, forward-only rule; step 6 reports per repository and ends
+  with the next command and the forward-only rule.
+- `commands/plan-run-cloud.md`: `cloud-check` refusal before the notice;
+  `--plan <slug>` via `pick-plan`. `references/remote-driver.md`: both added
+  to *What the orchestrator refuses*.
+- Tests: `skills/staged-rollout/tests/test_multi_repo_close.py` (16). Two
+  sibling clones whose `origin` is a hosted-looking URL; the test `run`
+  rewrites it to a local bare remote with `-c url.<bare>.insteadOf=<url>`
+  on every git call except `remote get-url` (which expands `insteadOf`), and
+  answers `gh` from a dict.
+
+For later links:
+
+- S3/S4: `multi_repo_close.py` is closeout and cloud only; nothing there is
+  needed by the stage protocol or the runner, except that `/plan-run-local`
+  could reuse `pick_plan` for D-8's "stops and names them".
+- Not reviewed through the plan-review lenses: D-18 follows D-14's pattern
+  and was decided in-link under D-16.
+- Left for the final link: the home PR's own link is not written to the
+  ledger (the ledger is deleted or moved in step 4 before that PR opens);
+  closeout finds it as today with `gh pr list --head plan-<slug>`. Confirm
+  that reading of D-7's "records each PR link in the home ledger".

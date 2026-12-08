@@ -113,14 +113,35 @@ outcomes are defined in the `staged-rollout` skill's
 - <Where> — <finding, one line> → **changed** <what> | **follow-up** <issue> |
   **accepted** — <reason>.
 
+## Repositories
+
+<Only for a plan whose stages change more than one repository; leave this
+section out otherwise. The plan lives in this (home) repository; each row
+names one OTHER repository a stage changes. Home is never listed here — its
+`final-merge` stays on the plan flags line.>
+
+| repo | url | final-merge |
+|---|---|---|
+| <name> | <remote URL, no `user:token@`> | <merge \| squash \| squash-rule \| unchecked> |
+
+`repo` = the folder name of that repository's clone beside the home clone
+(`../<name>`): one safe path segment — letters, digits, `.`, `_` and `-`,
+not starting with `-` or `.`, never `/`, `\`, `:` or `..`. `url` identifies
+the repository (compared with the clone's `origin`); it is never a push target
+on its own, and a URL carrying userinfo is rejected. `final-merge` is that
+repository's own lookup, with the same values as the plan flag. Row order is
+the closing order; home always closes last. An empty or absent table is a
+single-repository plan. The shared parser and validator is the `staged-rollout`
+skill's `scripts/multi_repo.py`.
+
 ## Stage index & dependencies
 
-| Stage | File | Depends | mode | exec | model | effort | gate | estimate |
-|---|---|---|---|---|---|---|---|---|
-| S0 <keystone stage — the piece everything needs> | `stage-0-<slug>.md` | — | direct | inline | <model> | <effort> | auto | <lo>–<hi>h |
-| S1 <stage name> | `stage-1-<slug>.md` | S0 | direct | inline | <model> | <effort> | auto | <lo>–<hi>h |
-| ... | ... | ... | ... | ... | ... | ... | ... | ... |
-| SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h |
+| Stage | File | Depends | mode | exec | model | effort | gate | estimate | repo |
+|---|---|---|---|---|---|---|---|---|---|
+| S0 <keystone stage — the piece everything needs> | `stage-0-<slug>.md` | — | direct | inline | <model> | <effort> | auto | <lo>–<hi>h | |
+| S1 <stage name> | `stage-1-<slug>.md` | S0 | direct | inline | <model> | <effort> | auto | <lo>–<hi>h | <name, or empty for home> |
+| ... | ... | ... | ... | ... | ... | ... | ... | ... | ... |
+| SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h | |
 
 Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
 
@@ -186,7 +207,10 @@ documentation?);
 is merged: a normal merge so each stage keeps its commit, a squash where the
 settings allow no merge commit, a squash by a branch rule where the settings
 allow one (a normal merge needs the rule's bypass), or a normal merge whose allowed methods
-bootstrap could not check; absent reads as `unchecked`).
+bootstrap could not check; absent reads as `unchecked`);
+`repo` = the repository the stage changes — empty (or `—`) for home, else a
+row of `## Repositories`. It is the LAST column because readers find the
+earlier columns by position; a plan without it is a single-repository plan.
 Defaults stay cheap where cheap is safe, and preserve the fully-manual flow — `direct`,
 `inline`, a model sized to finish the stage, `gate: auto`, `merge: manual`,
 `plan-dir: delete`; a missing `gate` column, a missing plan-flags line, or a

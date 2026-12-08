@@ -95,6 +95,36 @@ out and the number of measured sessions. Then the plan's estimate, its
 actual summed and elapsed hours, its token totals, and every stage with no
 `Actuals:` line, named rather than guessed.
 
+### Runner-measured stages
+
+A stage session that crashes or times out ends before it writes its
+`Actuals:` line. When the local runner (`/plan-run-local`) started it, the
+report can still fill the gap:
+
+- **Where from.** The runner appends one line per ended stage session to
+  `history.jsonl`, beside its status file in the clone's git directory
+  (`plan-run-local/<plan slug>/`). Unlike the status file, a new run never
+  resets it. The report finds it from the branch the clone is on, so run it
+  on the plan branch in the clone the runner ran in, or pass
+  `--runner-history <path>`.
+- **Which stages.** Only a stage with no `Actuals:` line and no
+  `Actuals waived:` line. A measured stage is never topped up, and a waived
+  stage stays waived: it was waived because its transcript could not be read,
+  so the same lookup would usually fail again.
+- **How.** For each session the runner recorded for the stage, the session's
+  own transcript first, measured exactly as `effortlog.py usage --session <id>`
+  measures it. When no transcript is found, the runner's start and finish
+  times and the token counts from the session's final result, blank when it
+  never got that far. A session that started before this plan's `PLAN.md`
+  was committed belongs to an older plan under the same slug and is skipped.
+- **Marking.** The row's Sessions cell reads `<n> runner`, and a
+  **Runner-measured** line names each such stage and where its figures came
+  from. **Not measured** lists only the stages still blank.
+- **Reach.** Local-runner runs only, closed out from the same clone while the
+  transcripts are still on disk. Attended `/stage-run` sessions and cloud runs
+  leave no runner history. Calibration reads the effort log, not the ledger,
+  so it does not change.
+
 ## Calibration
 
 The ledger is deleted at closeout, so what later plans learn from is the

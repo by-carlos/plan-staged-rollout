@@ -848,7 +848,7 @@ report the line as it stands. Unattended, record it as a block (below).
   clone>/.plan/<stage file> --base origin/plan-<slug>`, where `<skill>` is
   the `staged-rollout` skill's folder; the base is X's. Write the evidence,
   the row update and any frozen-decision amendment in the home clone, and
-  commit them there.
+  commit them there; step 3's search for an old value runs there too.
 - **Finish step 4.** Commit and push X's code from X's worktree. Open the PR
   into X's `plan-<slug>` with the adapter's `--repo <owner/name>` taken from
   the row's `url`. Then run `multi_repo.py record-pr --pr <url>`, and commit

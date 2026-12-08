@@ -572,3 +572,63 @@ For the final link:
   (#381) and the new D-8 entry share the revisit condition "if one repo
   legitimately runs several plans at once"; confirm keeping both or folding
   one into the other.
+
+#### SF
+
+Done checks, run on `e9bdf10`, 2026-12-08:
+
+| Check | Result | Evidence |
+|---|---|---|
+| 1 validate + pytest | pass | `validate-plugin: OK`; `394 passed`; the three unittest suites of the Starting state also pass (218, 87, 394) |
+| 2 fixtures unchanged | pass | `git diff main -- skills/staged-rollout/tests/fixtures` is empty |
+| 3 cloud refusal | pass | `test_multi_repo_close.py` › `test_refuses_a_plan_with_other_repositories` (and the single-repository accept case) |
+| 4 closeout per repository | pass | `test_one_pr_per_touched_repository_in_row_order_home_last_none_merged`: order client, docs, hub; actions `open, open, home`; no `gh pr merge` or `create` call |
+| 5 scripted two-repository stage | pass | `test_multi_repo_e2e.py` › `test_first_stage_lives_in_the_sibling_and_its_record_and_evidence_at_home`: worktree `../notify-client-<slug>-s0` from the sibling, branch cut from `origin/plan-<slug>`, ledger row with repo/branch/PR, evidence commits on the home plan branch |
+| 6 each final PR merges on its own | pass | `commands/plan-close.md` step 5 *Other repositories*: each PR goes from that clone's `plan-<slug>` into its own default branch, each merge is its own yes with that row's `final-merge`, and the command merges none. The check's text in Requirements was cut off mid-sentence since `a79e103`; the brief's wording was used. Mergeability (conflicts) is not computed by closeout; GitHub shows it on each PR. |
+
+Smoke run (not a gate; script kept out of the repo): two scratch
+repositories `notify-hub` and `notify-client` as sibling folders, each with a
+local bare remote; the example `.plan/` copied into the hub on
+`plan-notify-hub`, the row URL pointed at the client's bare remote; the real
+`plan_run_local.py run` with `CLAUDE_STAGE_LAUNCHER` set to a stub that
+answers `--version` and `auth status` and does nothing else. It showed:
+
+- `multi_repo.py validate` passes; `next` names S0 with `repo: notify-client`.
+- `run` checked the row, cut `plan-notify-hub-s0` in `../notify-client` with
+  worktree `../notify-client-notify-hub-s0`, committed and pushed
+  `chore(plan): S0 starts in notify-client on plan-notify-hub-s0` on the
+  home plan branch with the row `| S0 | notify-client | plan-notify-hub-s0 | — |`,
+  and launched the session from the home clone with `--add-dir` for the
+  sibling clone and the worktree.
+- The stub wrote nothing, so the run halted
+  `stage-dead · … it lives in notify-client on plan-notify-hub-s0, no PR opened`.
+- With the sibling clone moved away, `run` stopped with
+  `repo-check · 1 problem …: no clone at …` and launched nothing.
+
+Not exercised: a real `claude` stage session, PR creation and closeout
+against a hosted repository (no GitHub test repository, per D-16).
+
+Loose ends and proposed outcomes:
+
+1. Home closeout PR link not in the ledger (S2) — accept, won't fix: the
+   ledger is deleted or moved in `/plan-close` step 4 before that PR opens,
+   and closeout finds it with `gh pr list --head plan-<slug>`.
+2. `multi_repo.py` not copied into `.plan/` (S3) — accept, won't fix:
+   `RUNNER.md` §3 stops such a stage with a block, the cloud already refuses
+   these plans, and a multi-repository plan needs local sibling clones,
+   where the plugin is the normal route.
+3. Per-repository Starting state described only in the template `PLAN.md`
+   (S3) — fix here: one sentence each in `references/templates/LEDGER.md`'s
+   `starting` note and `/plan-stages`' S0 wording.
+4. Files changed outside a link's Artifacts list (S3, S4: `multi_repo.py`,
+   `docs/reference.md`) — accept: both changes were needed, are tested and
+   named in the notes above.
+5. `/plan-run-local` not run with a real `claude` (S4) — accept: the smoke
+   run above drove the real runner to the session launch; a full session
+   needs a hosted repository for its PR.
+6. S2–S4 decisions not reviewed through the plan-review lenses — accept:
+   D-14 and D-18 follow the reviewed D-5 and D-7 and are covered by tests.
+7. Shared revisit condition (S5) — keep all: it is three entries, not two
+   (kept plans, the session-start hook, D-8), each governing different
+   paths; folding them would drop path coverage.
+8. Done check 6's truncated text — no action: this folder is deleted in SF.

@@ -82,6 +82,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **The plan line is testable, and holds against a prescribed plan (#384).**
+  `/plan-stages` now estimates sessions before decomposing (judged hours ÷
+  1.5 hours per session, a stated starting value) and reads the range in
+  three bands: low end 10 or more passes, a range straddling 10 counts as
+  below and is scaffolded only on your explicit yes, high end under 10
+  fails. The check runs even when a ticket or design document asks for a
+  plan. Below the line it offers the cheapest fitting shape from a ranked
+  table — single session, chain of sessions with handoffs, side sessions,
+  subagents, chain of linked issues, plan — now the same in `/plan-stages`
+  and the skill.
 - **A kept plan moves to `.plans/<slug>/` at closeout.** With
   `plan-dir: keep`, `/plan-close` no longer leaves `.plan/` in place, so the
   next plan branched from `main` does not inherit it. `/plan-stages` now stops

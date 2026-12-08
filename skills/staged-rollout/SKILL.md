@@ -23,23 +23,45 @@ the templates here.
 
 ## When to use it
 
-All of these true: the work spans multiple sessions (hours/days, about 10 or more
-sessions of work); it decomposes into ordered units with dependencies; you want
-to stop and resume freely; you care about keeping per-session token cost flat;
+All of these true: the work spans multiple sessions (hours/days, 10 or more
+sessions of work by the estimate below); it decomposes into ordered units
+with dependencies; you want to stop and resume freely; you care about keeping per-session token cost flat;
 the design is settle-able (there are decisions worth freezing); and it
 needs something only a plan gives (parallel waves, risky writes needing the
 evidence ledger, a review worth its cost).
 
 ## When NOT to use it
 
-- **Work under about 10 sessions, or that needs nothing only a plan gives**
+- **Work under 10 sessions, or that needs nothing only a plan gives**
   (parallel waves, risky writes needing the evidence ledger, a review worth
-  its cost). The scaffold has a floor cost; below that line, do the work as
-  one session or as linked tickets run as a chain of sessions with handoffs.
+  its cost). The scaffold has a floor cost; below that line, use the
+  cheapest shape in the table below that fits. The sessions figure is an
+  estimate made before decomposing: judged hours, corrected by
+  `estimates.py calibrate` when it reports a ratio, divided by 1.5 hours per
+  session (a starting value with no measured basis), as a range. A range
+  whose low end is 10 or more passes; one that straddles 10 is borderline
+  and counts as below, so a plan goes ahead only on the user's explicit yes;
+  one whose high end is under 10 is below. The full procedure is
+  `/plan-stages` step 2.
+- **A prescription does not skip the check.** When a ticket's AI prompt or a
+  design document says to set up a plan, the size check still runs and may
+  recommend a cheaper shape against it; only the user's explicit yes, after
+  seeing the estimate, scaffolds work below the line.
 - **Exploratory work with no settle-able design.** If every session would
   legitimately rewrite the frozen decisions, there's nothing to freeze yet.
 - **Work that can't be decomposed.** One giant inseparable step gains nothing
   from a ledger around it.
+
+Shapes, cheapest first — pick the first that fits:
+
+| Shape | When it fits |
+|---|---|
+| Single session | One deliverable that fits one context window: a sessions estimate of 1. `work-issue` when it has a ticket. |
+| Chain of sessions with handoffs | Dependent steps, each one session, run one after another; nothing to run in parallel and nothing worth tracking apart. Each session ends on a handoff record scoped to the exact next step. A handoff skill (planned port into this plugin) will write it; until then, end each session with a short note naming the branch, the exact next step and what is and is not verified (a comment on the ticket when there is one), and open the next session on it. |
+| Side sessions started from one session | Independent pieces that each end in something of their own (a branch, a pull request), started in parallel from one session that keeps the shared context and checks each result. |
+| Subagents inside one session | One change whose wide reading, independent checks or parallel parts can each come back as a digest, so the finished work still fits one session. |
+| Chain of linked issues | Pieces worth tracking apart — worked by different people or on different days, or each needing its own review — linked as child issues, "blocked by" or related links (the link table in `/plan-stages` step 2), each worked as its own session, usually through `work-issue`. |
+| Staged-rollout plan | Above the plan line: 10 or more sessions, a solution design, and something only a plan gives. |
 
 Two honest limits even when it fits: decomposition quality gates everything (bad
 stage boundaries cause cross-stage churn no protocol fixes — the final review
@@ -95,7 +117,7 @@ commit — there is no extra stage.
   [`plan-review.md`](references/plan-review.md).
 
 **Depth by size.** No new size metric: the line is the one *When NOT to use
-it* already draws. Work that warrants a plan (about 10 or more sessions) is
+it* already draws. Work that warrants a plan (10 or more sessions) is
 big and gets all of the above. Work handled as a single issue is small — its
 acceptance criteria are the spec, with no brief and no plan review; tiny work
 has no ticket at all. Within a plan, depth scales by what the plan touches —

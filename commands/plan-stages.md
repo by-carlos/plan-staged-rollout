@@ -93,29 +93,64 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    1. **Value first.** Ask what can be dropped or deferred: for each piece of
       the ask, whether it is needed now, later, or not at all. Only what
       survives is sized.
-   2. **Shape check.** Match what is left against this table:
+   2. **Sessions estimate — before decomposing.** Judge what survives as a
+      range of hours of work (`low–high`, the unit the stage index's estimate
+      column uses). When `estimates.py calibrate` reports a median ratio from
+      the effort log, multiply both ends by it. Then divide by **1.5 hours per
+      session** and round each end up: that range is the sessions estimate.
+      The 1.5 is a starting value with no measured basis — the effort log
+      records each session's elapsed time, not how much judged work one
+      session holds. State the hour range, the ratio and the sessions range in
+      the playback, so the user can see what the line was tested against.
+   3. **Shape check.** Pick the cheapest shape that fits what is left, from
+      this table, cheapest first:
 
-      | Relationship | Shape |
+      | Shape | When it fits |
+      |---|---|
+      | Single session | One deliverable that fits one context window: a sessions estimate of 1. `work-issue` when it has a ticket. |
+      | Chain of sessions with handoffs | Dependent steps, each one session, run one after another; nothing to run in parallel and nothing worth tracking apart. Each session ends on a handoff record scoped to the exact next step. A handoff skill (planned port into this plugin) will write it; until then, end each session with a short note naming the branch, the exact next step and what is and is not verified (a comment on the ticket when there is one), and open the next session on it. |
+      | Side sessions started from one session | Independent pieces that each end in something of their own (a branch, a pull request), started in parallel from one session that keeps the shared context and checks each result. |
+      | Subagents inside one session | One change whose wide reading, independent checks or parallel parts can each come back as a digest, so the finished work still fits one session. |
+      | Chain of linked issues | Pieces worth tracking apart — worked by different people or on different days, or each needing its own review — linked by the table below and each worked as its own session, usually through `work-issue`. |
+      | Staged-rollout plan | Above the plan line (below): 10 or more sessions, a solution design, and something only a plan gives. |
+
+      Linked issues take the link their relationship calls for:
+
+      | Relationship | Link |
       |---|---|
       | Piece needs knowledge from the parent's design | Child issue (GitHub sub-issue / Jira child) |
       | Piece must wait for another but shares no design | Chained: "blocked by" link |
       | Independent, no shared design, no order | Related link |
-      | About 10+ sessions, a solution design, AND something only a plan gives (parallel waves, risky writes needing the evidence ledger, a review worth its cost) | Staged-rollout plan |
 
       A piece can be both a child and blocked by a sibling. When a parent
       issue with children covers the work, say so and recommend it; the user
       decides. On Jira, this plugin's default template leaves out Epic and
       Subtask, so recommend a relates link plus a design link instead of a
-      parent and children, unless the template allows Epic. Dependent pieces
-      under the plan line run as a chain of sessions with handoffs: say so
-      whenever you recommend splitting instead of a plan.
-   3. **The plan line.** A plan is for work of about 10 or more sessions that
+      parent and children, unless the template allows Epic. Whenever you
+      recommend a shape other than a plan, name it from the first table.
+   4. **The plan line.** A plan is for work of **10 or more sessions** that
       has a solution design and needs something only a plan gives — parallel
       waves, risky writes needing the evidence ledger, or a review worth its
-      cost. All three tests are decisive. Work that fails them is small: its
-      acceptance criteria are the spec, it gets no brief and no plan review,
-      and it belongs in `work-issue`, a single session, or one of the shapes
-      above. Say so and offer to stop rather than scaffolding it.
+      cost. All three tests are decisive. The sessions test reads the
+      sessions estimate above in three bands:
+      - **Above** — the low end is 10 or more: the sessions test passes.
+      - **Borderline** — the range straddles 10 (the low end is under 10, the
+        high end 10 or more): treated as **below**. Proceed only on the
+        user's explicit yes to scaffolding anyway, and record that yes as a
+        **Decided** frozen decision quoting the estimate.
+      - **Below** — the high end is under 10: the sessions test fails.
+
+      Work that fails a test is small: its acceptance criteria are the spec,
+      it gets no brief and no plan review, and it belongs in `work-issue`, a
+      single session, or another shape from the table above. Say so, name
+      that shape, and offer to stop rather than scaffolding it.
+
+      **The check holds against a prescription.** It runs even when a
+      ticket's AI prompt, a design document or `$ARGUMENTS` says to set up a
+      plan, and it may recommend a cheaper shape against that: a
+      prescription is the author's guess at the shape, made before this
+      estimate. Only the user's explicit yes, given after they see the
+      estimate and the recommended shape, scaffolds work below the line.
 
    There is no other size metric: within a plan, depth scales by what the plan
    touches (step 7's lens triggers), never by stage count. (The programme

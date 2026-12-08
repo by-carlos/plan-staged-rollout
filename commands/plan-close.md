@@ -19,7 +19,7 @@ walking away.
 The token selects **declared default over ask**, never "proceed anyway": every
 question below either has an answer already written on `PLAN.md`'s plan flags
 line or is a hard stop, per the `staged-rollout` skill's *Unattended mode*.
-Honour it in steps 1, 2, 4, 5 and 6. Without the token nothing changes — every
+Honour it in steps 1, 2, 3, 4, 5 and 6. Without the token nothing changes — every
 gate and offer below works exactly as it always has. **In neither mode does
 this command merge the plan→main PR**; that gate survives every mode and has
 no flag.
@@ -146,7 +146,39 @@ Work through these steps **in order**:
    an issue from a pull request, so move these tickets to done by hand after
    the merge.*
 
-3. **Distill the story — dispatch a subagent.** `.plan/PLAN.md` and the full
+3. **First, the parked work.** `.plan/PARKED.md` holds the work the plan
+   found and did not do, and, under `## Proposed issue set`, the issues the
+   final review (`SF`) proposes for it. Nothing in it has been filed: no
+   stage files an issue. This runs before the distill below, because the PR
+   body shows where each entry went.
+
+   - **Attended:** present the proposed set in **one pass**: each proposed
+     issue's title, kind, the entries it absorbs, its shared cause and its
+     links, then the `### Not proposed` lines. The person may drop, merge or
+     reword proposals in that pass. Then hand the agreed set to
+     `create-issue` as **one batch** (its *Batch mode*): a parent before its
+     children, a child named to its parent as `@batch:<subfolder>`, a
+     tracking issue for a later plan filed like any other issue. Its
+     `Post all?` table is the person's yes; nothing is filed without it.
+   - **Record where each entry went**, once the batch is done: fill every
+     entry's `Went to:` line in `.plan/PARKED.md` — the link of the issue
+     that absorbed it, `later plan: <plan>`, or `dropped because <reason>`
+     (the person's reason, or the `### Not proposed` one). Commit it on the
+     plan branch (e.g. `chore(plan): record where parked work went`) before
+     the PR body is written. An entry whose `Went to:` line is already
+     filled is never filed again, so a re-run after a stop picks up only the
+     rest.
+   - **Unattended:** file nothing and write no `Went to:` line. The PR body
+     shows the set as *proposed, not applied*.
+   - **No analysis to present.** A plan whose `## Proposed issue set` is
+     empty, or that has no `PARKED.md` (scaffolded before it existed; its
+     items sit under `SF`'s `closeout will list` heading), is walked flat:
+     one proposed issue per entry, in the same single pass. Say so in one
+     line. With no `PARKED.md`, record where each item went beside its line
+     in `SF`'s notes block.
+   - **No entries at all:** say so in one line and go on.
+
+   **Then distill the story — dispatch a subagent.** `.plan/PLAN.md` and the full
    `.plan/LEDGER.md` are the largest material this command touches, and
    nothing after this step needs them once the PR body exists — so don't keep
    them resident. Dispatch a `sonnet` subagent (not a cheaper tier: turning
@@ -161,12 +193,20 @@ Work through these steps **in order**:
      (`git log --diff-filter=A --format=%H plan-<slug> -- .plan/PLAN.md`,
      the last hash printed, then `git show <hash>:.plan/PLAN.md`), written by
      the parent so the subagent runs no git;
-   - the required body shape — what was built and why (from `PLAN.md`'s
-     opening + frozen decisions), the stage-by-stage as-built summary (from
-     the ledger notes), a **Kept decisions** section, and the items an
-     unattended `SF` listed under its `closeout will list` heading (issues, later plans,
-     dated follow-ups) and the accepted-won't-fix items it recorded, called out
-     explicitly as follow-up work;
+   - the path to `.plan/PARKED.md`, and the required body shape — what was
+     built and why (from `PLAN.md`'s opening + frozen decisions), the
+     stage-by-stage as-built summary (from the ledger notes), a **Kept
+     decisions** section, a **Parked work** section, and the
+     accepted-won't-fix items `SF` recorded, called out explicitly as
+     follow-up work;
+   - the rule for **Parked work**: list **every** entry under `## Entries`
+     and show the mapping — a link for each one filed (grouped under the
+     issue that absorbed it), the later plan or the drop reason its
+     `Went to:` line gives, and the full write-up for each one not filed.
+     When nothing was filed (unattended), show the proposed set under the
+     heading *proposed, not applied*, each entry under the issue that would
+     absorb it. A plan with no `PARKED.md` lists the items under `SF`'s
+     `closeout will list` heading instead;
    - the rule for **Kept decisions**: copy the `#### Kept decisions` list from
      the `SF` notes block — every frozen decision with its outcome (drop,
      entry or ADR) and target path — line for line, never summarized, since
@@ -197,6 +237,8 @@ Work through these steps **in order**:
      *Lessons at close* — its fixed layout, its evidence (the scaffold's
      `PLAN.md` against the final one, the `Added by` lines and their referee
      verdicts, skipped and blocked stages, unverified rows, `SF`'s fixes,
+     the `### For the closeout Lessons` lines in `.plan/PARKED.md` (causes
+     of parked work that lie in the plan's own shape),
      and the usage report below: the stages whose actual hours fell outside
      their estimate range, and the plan's actual total against its
      estimate), three to six lines in all, and its tone rule: blunt, no praise, every
@@ -357,7 +399,9 @@ Work through these steps **in order**:
    session, or always under `--unattended`) with its URL, which worktrees
    were removed, which `.plan/` decision was applied (deleted, or kept and
    moved to `.plans/<slug>/`), the usage report's
-   three totals (estimate, actual, tokens) from step 3, the linked issues from
+   three totals (estimate, actual, tokens) from step 3, the parked work from
+   step 3 (how many issues were filed, or that the set is proposed, not
+   applied), the linked issues from
    step 2 (when any), and that there is
    nothing left to run **except the merge, which is the user's** — plus, when
    a linked issue is on Jira, moving each such ticket to done after the merge,

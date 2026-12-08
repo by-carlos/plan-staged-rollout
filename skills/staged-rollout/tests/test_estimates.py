@@ -208,6 +208,122 @@ class Usage(unittest.TestCase):
         self.assertIsNotNone(m)
         self.assertEqual((m["min"], m["out"], m["cw"]), ("20", "100", "20"))
 
+    def test_usage_measures_a_named_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / ".claude" / "projects" / "demo"
+            folder.mkdir(parents=True)
+            (folder / "other.jsonl").write_text("\n".join(json.dumps(r) for r in TRANSCRIPT), encoding="utf-8")
+            with mock.patch("pathlib.Path.home", return_value=Path(tmp)), \
+                    mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "this-one"}):
+                code, out = run(el, "usage", "--session", "other")
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        self.assertEqual((data["session_id"], data["elapsed_minutes"]), ("other", 20))
+        self.assertEqual(data["tokens"]["out"], 70)
+
+
+# One session's transcript: 20 minutes, two messages.
+TRANSCRIPT = [
+    {"type": "user", "timestamp": "2026-10-03T08:00:00Z"},
+    {"type": "assistant", "timestamp": "2026-10-03T08:05:00Z",
+     "message": {"id": "m1", "usage": {"input_tokens": 3, "output_tokens": 30,
+                                       "cache_read_input_tokens": 300, "cache_creation_input_tokens": 30}}},
+    {"type": "assistant", "timestamp": "2026-10-03T08:20:00Z",
+     "message": {"id": "m2", "usage": {"input_tokens": 4, "output_tokens": 40,
+                                       "cache_read_input_tokens": 400, "cache_creation_input_tokens": 40}}},
+]
+
+
+class RunnerFill(unittest.TestCase):
+    """`report` fills stages with no `Actuals:` line and no waiver from the
+    local runner's history: the transcript first, then the runner's times."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "plan"
+        self.dir.mkdir()
+        (self.dir / "PLAN.md").write_text(PLAN, encoding="utf-8")
+        (self.dir / "LEDGER.md").write_text(LEDGER, encoding="utf-8")
+        self.home = Path(self.tmp.name) / "home"
+        folder = self.home / ".claude" / "projects" / "demo"
+        folder.mkdir(parents=True)
+        (folder / "sess-s2.jsonl").write_text("\n".join(json.dumps(r) for r in TRANSCRIPT), encoding="utf-8")
+        self.history = Path(self.tmp.name) / "history.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_history(self, *records):
+        self.history.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+
+    def report(self, *extra):
+        with mock.patch("pathlib.Path.home", return_value=self.home):
+            code, out = run(est, "report", "--plan-dir", str(self.dir), *extra)
+        self.assertEqual(code, 0)
+        return out
+
+    S2 = {"id": "S2", "session_id": "sess-s2", "started": "2026-10-03T07:59:00Z",
+          "finished": "2026-10-03T08:21:00Z", "outcome": "stage-dead", "usage": None}
+    SF = {"id": "SF", "session_id": "sess-gone", "started": "2026-10-04T10:00:00Z",
+          "finished": "2026-10-04T10:30:00Z", "outcome": "stage-dead",
+          "usage": {"input_tokens": 5, "output_tokens": 50,
+                    "cache_read_input_tokens": 500, "cache_creation_input_tokens": 5}}
+
+    def test_fills_from_the_transcript_then_the_runner_times(self):
+        self.write_history(self.S2, self.SF)
+        out = self.report("--runner-history", str(self.history))
+        # S2: the transcript's own span and tokens, not the runner's 22 minutes.
+        self.assertIn("| S2 Writer | skipped | 0.5h | 0.3h | 777 | 70 | 1 runner |", out)
+        # SF: no transcript, so the runner's start and finish and its result usage.
+        self.assertIn("| SF Plan review | todo | — | 0.5h | 510 | 50 | 1 runner |", out)
+        self.assertIn("summed 3.8h over 4 measured stage(s)", out)
+        self.assertIn("out 370", out)
+        self.assertIn("**Runner-measured:** S2 (1 from the session transcript); "
+                      "SF (1 from the runner's start and finish times)", out)
+        self.assertNotIn("Not measured", out)
+
+    def test_no_result_usage_leaves_tokens_blank(self):
+        self.write_history({**self.SF, "usage": None})
+        out = self.report("--runner-history", str(self.history))
+        self.assertIn("| SF Plan review | todo | — | 0.5h | — | — | 1 runner |", out)
+        self.assertIn("1 with no token figures", out)
+        self.assertIn("**Not measured:** S2", out)
+
+    def test_measured_and_waived_stages_are_left_alone(self):
+        ledger = LEDGER.replace("### SF Plan review\n_(empty)_",
+                                "### SF Plan review\nActuals waived: transcript unreadable")
+        (self.dir / "LEDGER.md").write_text(ledger, encoding="utf-8")
+        self.write_history({**self.S2, "id": "S0"}, {**self.SF, "session_id": "sess-other"},
+                           {"id": "S2", "session_id": None, "started": "2026-10-03T07:59:00Z"})
+        out = self.report("--runner-history", str(self.history))
+        self.assertIn("| S0 Keystone | done | 1–2h | 1.5h | 3410 | 200 | 1 |", out)
+        self.assertIn("| SF Plan review | todo | — | — | — | — | 0 |", out)
+        # A record with no session id fills nothing.
+        self.assertIn("| S2 Writer | skipped | 0.5h | — | — | — | 0 |", out)
+        self.assertNotIn("Runner-measured", out)
+        self.assertIn("**Not measured:** S2, SF", out)
+
+    def test_no_history_changes_nothing(self):
+        plain = self.report()
+        self.assertEqual(self.report("--runner-history", str(self.history)), plain)
+        self.history.write_text("not json\n{\"id\": \"S2\"}\n", encoding="utf-8")
+        self.assertEqual(self.report("--runner-history", str(self.history)), plain)
+        self.assertIn("**Not measured:** S2, SF", plain)
+
+    def test_sessions_older_than_the_plan_are_skipped(self):
+        # The history is kept per plan branch name: a session that started
+        # before this plan's PLAN.md was committed belongs to an older plan.
+        git = ["git", "-C", str(self.dir), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        import subprocess
+        subprocess.run(["git", "-C", str(self.dir), "init", "-q"], check=True)
+        subprocess.run([*git, "add", "PLAN.md"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "plan"], check=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": "2026-10-03T12:00:00Z"})
+        self.write_history(self.S2, self.SF)
+        out = self.report("--runner-history", str(self.history))
+        self.assertIn("**Runner-measured:** SF (", out)
+        self.assertIn("**Not measured:** S2", out)
+
 
 class Calibrate(unittest.TestCase):
     def write_log(self, rows):

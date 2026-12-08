@@ -472,6 +472,17 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   shared with other sessions, which is why a gate may read the account's
   share but a report may not split it by stage. Revisit: if Claude Code
   exposes a per-session cost or limit share everywhere. Source: #228, #305
+- **A stage with no `Actuals:` line and no waiver is filled at closeout
+  from the local runner's history, marked as runner-measured: each
+  recorded session's transcript first, the runner's start and finish times
+  only when no transcript is found. The runner never writes the ledger,
+  and a waived stage stays waived.** — a session that crashes or times out
+  never writes its own line, but the runner knows its session id; the
+  history file is never reset because a restart is exactly when that id
+  would be lost. Rejected: reading the status file (a restart wipes it),
+  and the runner writing `Actuals:` lines. Revisit: if stages that already
+  have some `Actuals:` lines need a crashed session's share added, which
+  needs a session id on each line. Source: #335
 - **Estimates are ranges in hours, judged against written anchors and scaled
   by the median actual-to-estimate ratio of past `stage-run` rows (three or
   more) in the effort log; the plan total is computed by

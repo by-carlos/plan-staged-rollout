@@ -12,6 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A `handoff` skill (#385).** `/plan-staged-rollout:handoff` writes a record
+  scoped to the exact next step and prints the prompt that starts a fresh
+  session on it. The record goes to the project's Daikenja ledger when a
+  Daikenja config covers the project, and to a file under the Claude home's
+  `handoffs/` folder otherwise; Daikenja is not a dependency.
 - **The plan format can name other repositories (#382, part 1).** A plan kept
   in a home repository may list the other repositories its stages change in
   a `## Repositories` table (`repo | url | final-merge`), and mark each

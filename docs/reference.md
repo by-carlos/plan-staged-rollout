@@ -9,6 +9,7 @@ Look things up here. For how the pieces fit together, read
 [Stage flags](#stage-flags) · [Plan flags](#plan-flags) ·
 [Defaults](#defaults) · [The local runner](#the-local-runner) · [Naming](#naming) ·
 [Brief, review and decisions formats](#brief-review-and-decisions-formats) ·
+[Handoff records](#handoff-records) ·
 [The ledger, kept slim](#the-ledger-kept-slim) ·
 [Why model and effort are hints](#why-model-and-effort-are-hints-not-automation)
 
@@ -285,6 +286,22 @@ Two things the formats imply:
 `plan-stages`), including the tokens its review subagents used, so the cost of
 the planning steps can be read off after a real plan. Writing is opt-in, as for
 stage runs.
+
+## Handoff records
+
+`/plan-staged-rollout:handoff [step]` writes what a fresh session needs to
+take the next step, then prints the prompt that starts that session. It needs
+no `.plan/`. It runs only when you type it, or say yes to a dialog that offers
+a handoff before auto-compaction; the plugin adds no such dialog itself.
+
+| The record goes to | When |
+|---|---|
+| The project's Daikenja ledger, through `daikenja:project-log`, which proposes the entries and waits for you | `~/.claude/daikenja/daikenja.yaml` lists a project that covers the working directory |
+| `<claude-home>/handoffs/<repo>/handoff-<YYMMDD>-<HHmm>-<sid8>.md`, never inside the repository | Otherwise. `<claude-home>` is `$CLAUDE_CONFIG_DIR` when set, `~/.claude` if not; `<sid8>` is the start of the session id |
+
+Daikenja is optional: without it every record is a file. The record's fields
+and the rule for what gets in are in
+[`SKILL.md`](../skills/handoff/SKILL.md).
 
 ## The ledger, kept slim
 

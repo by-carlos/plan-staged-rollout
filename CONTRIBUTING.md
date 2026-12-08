@@ -87,10 +87,10 @@ hand.
 
 ## Status and layout
 
-**Shipped.** The skill, the five commands, the two ticket skills and the
-templates are implemented; the user documentation is the README plus the
-pages in `docs/`. The staged-rollout pieces were built with the method
-itself — decomposed into a `.plan/` and executed stage by stage in this repo
+**Shipped.** The skill, the five commands, the two ticket skills, the handoff
+skill and the templates are implemented; the user documentation is the README
+plus the pages in `docs/`. The staged-rollout pieces were built with the
+method itself — decomposed into a `.plan/` and executed stage by stage in this repo
 (the plan folder was removed at close, as the method prescribes; its full
 history is in git). See [`CHANGELOG.md`](CHANGELOG.md) for what shipped when.
 
@@ -127,6 +127,9 @@ Layout:
     plan-close.md                # plan-close          — final PR + cleanup
   skills/create-issue/SKILL.md   # draft, review, post and verify one ticket
   skills/work-issue/SKILL.md     # work one named ticket to a confirmed merge
+  skills/handoff/
+    SKILL.md                     # record the next step for a fresh session
+    docs/rationale.md            # why the handoff rules are what they are
   tickets/
     scripts/                     # template loader, core, GitHub and Jira adapters
     references/                  # template schema, adapter contract, gap rubric

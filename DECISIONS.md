@@ -765,6 +765,18 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   itself, or issue statuses change before leaving preview. Source:
   by-carlos/claude-plugins#18
 
+## Handoff
+
+Paths: `skills/handoff/SKILL.md`, `skills/handoff/docs/rationale.md`
+
+- **The handoff skill lives in this plugin and is always on: no `userConfig`
+  switch, and Daikenja is never a `plugin.json` dependency.** — the chain of
+  sessions this plugin recommends for work under the plan line assumes the
+  tool, so an opt-in would leave that path without it; the Daikenja ledger is
+  used only when a Daikenja config covers the project, with a file under the
+  Claude home otherwise. Revisit: if the skill starts unasked or users ask to
+  turn it off. Source: #385
+
 ## Designs
 
 Paths: `skills/staged-rollout/references/designs.md`, `docs/ticket-templates.md`

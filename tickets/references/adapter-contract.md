@@ -106,6 +106,34 @@ A link's `direction` is from this ticket's side: `outward` means "this
 ticket blocks the target", `inward` means "the target blocks this ticket".
 A `relates` link has no direction: it is symmetric, and the draft may omit it.
 
+**Batch references.** In a batch run every draft has its own subfolder of
+one run folder, and a draft may name a sibling draft that has no key yet as
+`@batch:<subfolder>`, where `<subfolder>` is the sibling's folder name
+(letters, digits, `.`, `_` and `-`, starting and ending with a letter or
+digit):
+
+- as the whole value of `parent`, or of a link's `target`;
+- anywhere in a section's text, for the link to the parent in the body.
+
+`check` (with the draft's folder, which it takes from the `draft.json` path)
+accepts a reference only when `<run folder>/<subfolder>/draft.json` exists,
+is not the draft's own folder, and following the references from draft to
+draft never leads back to this one. A creating adapter writes `posted.json`
+in the draft's folder as soon as the ticket exists:
+`{"key": "...", "url": "...", "repo": "owner/name"}` (`repo` on GitHub
+only). `build` (`ticket_core.resolve_batch`) reads each referenced
+sibling's record and puts its key in place of the reference: on GitHub the
+number in `parent`, the number or `owner/name#N` in a link target, and
+`#N` or `owner/name#N` in the text; on Jira the key everywhere. A GitHub
+parent must be in the same repository. A sibling with no record yet stays
+pending: `render` and the review prompts show it as `new: <its title>`, and
+GitHub's `build` lists it in the payload's `batch_pending` with a warning so
+the approval preview still builds; `create`, `update`, `link` and `post`
+refuse such a payload with exit 1, naming the draft to post first. Jira's
+`build` is the step before the create, so it refuses a pending reference
+itself. The draft file is never rewritten: the references stay, and the
+posting order follows them. A plain key or number behaves as before.
+
 **Result** comes from every write operation:
 
 ```json
@@ -122,9 +150,9 @@ Input comes as a JSON file path or on stdin; output goes to stdout as JSON.
 | Op | Writes? | What it does |
 |---|---|---|
 | `detect` | no | Checks what this session can reach. GitHub: `gh auth status`, plus the repo's visibility (a public repo raises the publication warning). Jira: takes the list of tool names the session has, and returns the tool-name prefix and the v2 tools to call. With no Atlassian tools present, it returns `not-configured`; with only the retired v1 tool set, it returns `unsupported` and names the v2 endpoint to reconnect to. |
-| `build` | no | Takes a draft Ticket and the resolved template, and returns the create payload: a call spec for relay, or the exact `gh api` input for direct. Returns every validation error at once: a missing required section, a value outside a scale, an unknown field, or a guarded value with no recorded confirmation. |
+| `build` | no | Takes a draft Ticket and the resolved template, and returns the create payload: a call spec for relay, or the exact `gh api` input for direct. Returns every validation error at once: a missing required section, a value outside a scale, an unknown field, or a guarded value with no recorded confirmation. Batch references are resolved here (see **Batch references** above). |
 | `duplicates` | no | Returns a search for likely duplicates (same title words, same source ticket, same external reference). Jira searches children first, then the draft's `source_key` in the key and text fields, then the title's keywords: every word longer than three letters that is not a common stop word, combined with OR. Hits come back with `words_matched` and are ranked source key first, then by words matched. The skill shows the hits and asks before creating. |
-| `create` | **yes** | Posts the built payload. It needs `--confirm`, which the skill passes only after the user's yes. |
+| `create` | **yes** | Posts the built payload. It needs `--confirm`, which the skill passes only after the user's yes. Once the ticket exists it writes `posted.json` in the draft's folder (GitHub: beside the payload), for a sibling's batch reference. |
 | `post` | **yes** | GitHub only. A new ticket's whole write sequence in one call: `detect`, `build` (saved as `payload.json` beside the draft), `create`, `set-fields`, `link` when the draft has links or a parent, and `comment` when `--comment-file` is given. It takes `--template`, `--draft`, optional `--repo`, `--board` and `--comment-file`, and `--confirm`. Each step is the same op as its own subcommand, so each ends in its own read-back and diff. It stops at the first step that fails or does not verify and reports every step, with `remaining` naming the ops that did not run. |
 | `update` | **yes** | GitHub: rewrites an existing issue's title and body from a `build` payload (`--payload`, `--number`, `--confirm`), reads it back, diffs title and body and makes at most one repair, like `create`. Labels, type, board fields and links are not touched. Jira has its own `update` (see below). |
 | `set-fields` | **yes** | Sets fields that the create call cannot carry: GitHub Projects board fields, or Jira fields that are not on the create screen. |

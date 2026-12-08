@@ -38,6 +38,10 @@ A draft is a Ticket (references/adapter-contract.md) plus an optional
       "light_review": "<the already-reviewed design this child comes from>"
     }
 
+A draft may name a sibling draft of the same batch run that is not posted yet
+as `@batch:<subfolder>` (see resolve_batch); `check` and `render` take the
+draft's folder from the DRAFT.json path.
+
 A draft with `light_review` set is a child of a design that already passed
 the gap review: its review skips the design questions (LIGHT_REVIEW_SKIPS)
 on what the parent carries, and its rendered body is capped at
@@ -148,9 +152,11 @@ def _scale_index(scale: list, value) -> int | None:
 
 # ------------------------------------------------------------------- check
 
-def check_draft(t: dict, d: dict) -> tuple[list[str], list[str]]:
+def check_draft(t: dict, d: dict, draft_dir: Path | None = None) -> tuple[list[str], list[str]]:
     """Return (errors, warnings). Errors block posting; warnings are what a
-    script can see of the rubric's title rules, left for the review."""
+    script can see of the rubric's title rules, left for the review.
+    `draft_dir` is the draft's folder; a batch reference (`@batch:<subfolder>`)
+    is accepted only when it names a sibling folder that holds a draft."""
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -269,6 +275,8 @@ def check_draft(t: dict, d: dict) -> tuple[list[str], list[str]]:
             errors.append(f"body: {size} bytes; a child of a reviewed design is capped at {CHILD_BODY_CAP}: "
                           "keep 3-5 design lines and point to the parent for the rest")
 
+    errors += check_batch_refs(d, draft_dir)
+
     return errors, warnings
 
 
@@ -285,6 +293,197 @@ def _above(est_t: dict, value, key: str) -> bool:
         return False
     vi, li = _scale_index(scale, value), _scale_index(scale, limit)
     return vi is not None and li is not None and vi > li
+
+
+# ------------------------------------------------------- batch references
+#
+# A batch run gives each draft its own subfolder of one run folder. A draft
+# may name a sibling that is not posted yet by `@batch:<subfolder>`: as the
+# whole value of `parent` or of a `links[].target`, or anywhere in a section's
+# text. When a draft is posted, its adapter records the new key in
+# `posted.json` beside it; building a draft that references a sibling reads
+# that record and puts the key in place of the reference. A reference to a
+# sibling with no record yet stays pending, and the adapters refuse to create
+# from a payload that still has one, so the posting order follows the
+# references.
+
+BATCH_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+BATCH_REF_RE = re.compile(rf"@batch:({BATCH_NAME})")
+BATCH_PREFIX = "@batch:"
+POSTED_FILE = "posted.json"
+
+
+def _batch_name(value) -> str | None:
+    """The subfolder a whole-value batch reference names, or None."""
+    m = BATCH_REF_RE.fullmatch(str(value).strip()) if isinstance(value, str) else None
+    return m.group(1) if m else None
+
+
+def batch_refs(d: dict) -> list[tuple[str, str]]:
+    """Every batch reference in a draft, as (where, subfolder name). A value
+    that starts with `@batch:` but is not a well-formed reference comes back
+    with an empty name, so `check` can report it."""
+    found: list[tuple[str, str]] = []
+    parent = d.get("parent")
+    if isinstance(parent, str) and parent.strip().startswith(BATCH_PREFIX):
+        found.append(("parent", _batch_name(parent) or ""))
+    for index, link in enumerate(d.get("links") or []):
+        target = (link or {}).get("target") if isinstance(link, dict) else None
+        if isinstance(target, str) and target.strip().startswith(BATCH_PREFIX):
+            found.append((f"links[{index}].target", _batch_name(target) or ""))
+    for title, text in (d.get("sections") or {}).items():
+        for name in BATCH_REF_RE.findall(str(text or "")):
+            found.append((f"sections.{title}", name))
+    return found
+
+
+def _sibling_draft(draft_dir: Path, name: str) -> dict | None:
+    path = draft_dir.parent / name / "draft.json"
+    if not path.is_file():
+        return None
+    try:
+        data = load_json(str(path))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def for_review(t: dict, d: dict, draft_dir: Path | None) -> dict:
+    """The draft as a reviewer or the preview should read it: each batch
+    reference shown as the sibling's key, or `new: <its title>` before it is
+    posted, rather than as the raw `@batch:` form."""
+    tracker = d.get("tracker") or t.get("tracker") or "github"
+    shown, _, errors = resolve_batch(d, draft_dir, tracker, (d.get("target") or {}).get("repo"))
+    return d if errors else shown
+
+
+def check_batch_refs(d: dict, draft_dir: Path | None) -> list[str]:
+    """Errors for the draft's batch references: each must be well formed and
+    name another subfolder of the same run folder that holds a draft.json,
+    and following the references from draft to draft must not lead back to
+    this draft (that batch could never be posted)."""
+    refs = batch_refs(d)
+    if not refs:
+        return []
+    if draft_dir is None:
+        return [f"{where}: a batch reference can only be checked from its draft's folder; "
+                "run check on the draft.json file, not on stdin" for where, _ in refs[:1]]
+    errors: list[str] = []
+    own = draft_dir.name
+    for where, name in refs:
+        if not name:
+            errors.append(f"{where}: a batch reference is the whole value, written "
+                          f"{BATCH_PREFIX}<subfolder>")
+        elif name == own:
+            errors.append(f"{where}: {BATCH_PREFIX}{name} names this draft's own folder")
+        elif _sibling_draft(draft_dir, name) is None:
+            errors.append(f"{where}: {BATCH_PREFIX}{name} names no draft: there is no "
+                          f"{name}/draft.json beside this draft's folder")
+    if errors:
+        return errors
+    # Follow the references: a path back to this draft is a cycle.
+    seen: set[str] = set()
+    stack = [(name, [own, name]) for _, name in refs]
+    while stack:
+        name, path = stack.pop()
+        if name == own:
+            return [f"references: {' -> '.join(path)} leads back to this draft, so no order "
+                    "of posting can resolve it"]
+        if name in seen:
+            continue
+        seen.add(name)
+        sibling = _sibling_draft(draft_dir, name) or {}
+        for _, nxt in batch_refs(sibling):
+            if nxt:
+                stack.append((nxt, path + [nxt]))
+    return []
+
+
+def read_posted(folder: Path) -> dict | None:
+    """The record a draft's folder keeps once its ticket was posted, or None."""
+    path = folder / POSTED_FILE
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("key") not in (None, "") else None
+
+
+def record_posted(folder: Path, key, url=None, repo: str | None = None) -> str | None:
+    """Write `posted.json` in a draft's folder after its ticket was created, so
+    a sibling's batch reference can resolve to it. Returns an error line when
+    the write fails; the ticket exists either way."""
+    record = {"key": str(key), "url": url}
+    if repo:
+        record["repo"] = repo
+    try:
+        (folder / POSTED_FILE).write_text(json.dumps(record, indent=2), encoding="utf-8")
+    except OSError as exc:
+        return f"the batch record {folder / POSTED_FILE} could not be written ({exc})"
+    return None
+
+
+def resolve_batch(d: dict, draft_dir: Path | None, tracker: str,
+                  repo: str | None = None) -> tuple[dict, list[str], list[str]]:
+    """(resolved draft, pending subfolders, errors).
+
+    Each reference to a posted sibling becomes its key: on GitHub `#N` in a
+    section's text (`owner/name#N` when the sibling is in another repo), the
+    number in `parent`, and the number or `owner/name#N` in a link target; on
+    Jira the key everywhere. A reference to a sibling not posted yet stays in
+    `parent` and link targets, reads `new: <its title>` in a section's text,
+    and is listed as pending. A draft with no reference comes back unchanged."""
+    refs = batch_refs(d)
+    if not refs:
+        return d, [], []
+    errors = check_batch_refs(d, draft_dir)
+    if errors:
+        return d, [], errors
+    assert draft_dir is not None
+    own_repo = (repo or "").lower()
+    pending: list[str] = []
+    posted: dict[str, dict | None] = {}
+
+    def record(name: str) -> dict | None:
+        if name not in posted:
+            posted[name] = read_posted(draft_dir.parent / name)
+            if posted[name] is None and name not in pending:
+                pending.append(name)
+        return posted[name]
+
+    def elsewhere(rec: dict) -> bool:
+        return tracker == "github" and bool(rec.get("repo")) and rec["repo"].lower() != own_repo
+
+    def in_text(m: re.Match) -> str:
+        rec = record(m.group(1))
+        if rec is None:
+            title = str((_sibling_draft(draft_dir, m.group(1)) or {}).get("title") or m.group(1)).strip()
+            return f"new: {title}"
+        if tracker != "github":
+            return str(rec["key"])
+        return f"{rec['repo']}#{rec['key']}" if elsewhere(rec) else f"#{rec['key']}"
+
+    out = json.loads(json.dumps(d))
+    name = _batch_name(out.get("parent"))
+    if name:
+        rec = record(name)
+        if rec is not None:
+            if elsewhere(rec):
+                errors.append(f"parent: {BATCH_PREFIX}{name} was posted in {rec['repo']}, "
+                              f"not in {repo}; a parent must be in the same repository")
+            out["parent"] = str(rec["key"])
+    for link in out.get("links") or []:
+        name = _batch_name(link.get("target")) if isinstance(link, dict) else None
+        if name:
+            rec = record(name)
+            if rec is not None:
+                link["target"] = (f"{rec['repo']}#{rec['key']}" if elsewhere(rec) else str(rec["key"]))
+    if out.get("sections"):
+        out["sections"] = {title: BATCH_REF_RE.sub(in_text, str(text)) if isinstance(text, str) else text
+                           for title, text in out["sections"].items()}
+    return out, pending, errors
 
 
 # ------------------------------------------------------- untrusted evidence
@@ -595,7 +794,7 @@ def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
             errors.append(f"{work}: no draft.json")
             continue
         d = load_json(str(draft_path))
-        errs, _ = check_draft(t, d)
+        errs, _ = check_draft(t, d, work.resolve())
         if errs:
             errors.append(f"{work}: check fails ({len(errs)} errors); run prepare in that folder")
             continue
@@ -604,7 +803,8 @@ def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
                      if x.strip()] if (work / "siblings.txt").is_file() else None)
         dupes = load_json(str(work / "dupes.json")) if (work / "dupes.json").is_file() else None
         head = f"## Draft {i}: {d.get('title', '')}\n\nReview file: `{(work / 'review.json').resolve()}`"
-        sections.append("\n\n".join([head, *_draft_parts(t, d, dupes, source, siblings, level="###")]))
+        shown = for_review(t, d, work.resolve())
+        sections.append("\n\n".join([head, *_draft_parts(t, shown, dupes, source, siblings, level="###")]))
     prompt = "\n\n".join([BATCH_HEAD.format(n=len(sections), max_q=review.get("max_questions", 5),
                                              extra=_extra(t)),
                            *_shared_parts(t), *sections]) + "\n"
@@ -740,7 +940,7 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     if not draft.is_file():
         out["next"] = "draft: write draft.json following the template's sections (step 3)"
         return out
-    errors, warnings = check_draft(t, load_json(str(draft)))
+    errors, warnings = check_draft(t, load_json(str(draft)), work.resolve())
     out["check"] = {"ok": not errors, "errors": errors, "warnings": warnings}
     if errors:
         out["next"] = "fix every check error in draft.json, then run prepare again"
@@ -750,7 +950,8 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     siblings = ([s.strip() for s in optional["siblings.txt"].read_text(encoding="utf-8").splitlines() if s.strip()]
                 if optional["siblings.txt"].is_file() else None)
     dupes = load_json(str(optional["dupes.json"])) if optional["dupes.json"].is_file() else None
-    (work / "review-prompt.md").write_text(review_prompt(t, load_json(str(draft)), dupes, source, siblings),
+    shown = for_review(t, load_json(str(draft)), work.resolve())
+    (work / "review-prompt.md").write_text(review_prompt(t, shown, dupes, source, siblings),
                                            encoding="utf-8")
     out["review_prompt"] = str(work / "review-prompt.md")
     out["next"] = ("gap review: dispatch the Sonnet reviewer on review-prompt.md (step 4); "
@@ -839,7 +1040,8 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
-    errors, warnings = check_draft(t, data)
+    draft_dir = Path(args.input).resolve().parent if args.input != "-" else None
+    errors, warnings = check_draft(t, data, draft_dir)
     if args.op == "check":
         print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, indent=2, ensure_ascii=False))
         return 1 if errors else 0
@@ -847,13 +1049,13 @@ def main(argv: list[str] | None = None) -> int:
         if errors:
             print(json.dumps({"ok": False, "errors": errors}, indent=2, ensure_ascii=False))
             return 1
-        sys.stdout.write(render_body(t, data))
+        sys.stdout.write(render_body(t, for_review(t, data, draft_dir)))
         return 0
     dupes = load_json(args.duplicates) if args.duplicates else None
     source = Path(args.source).read_text(encoding="utf-8") if args.source else None
     siblings = ([s.strip() for s in Path(args.siblings).read_text(encoding="utf-8").splitlines() if s.strip()]
                 if args.siblings else None)
-    sys.stdout.write(review_prompt(t, data, dupes, source, siblings))
+    sys.stdout.write(review_prompt(t, for_review(t, data, draft_dir), dupes, source, siblings))
     return 0
 
 

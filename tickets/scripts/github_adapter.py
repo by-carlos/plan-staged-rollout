@@ -51,6 +51,13 @@ and links are left alone), reads the result back, and makes one repair like
 stops at the first step that does not verify, and reports every step. A failed
 create is never retried.
 
+Batch references: a draft may name a sibling draft of the same run folder as
+`@batch:<subfolder>` in `parent`, a link target or its sections' text.
+`create` records each new issue in `posted.json` beside the payload; `build`
+puts each recorded sibling's number in place of its reference and lists the
+siblings not posted yet as `batch_pending`. `create`, `update`, `link` and
+`post` refuse a payload with anything pending, naming the draft to post first.
+
 `gather` reads every issue a run needs (bodies, labels, comments), plus each
 repo's label list, in one invocation and writes them to one markdown file, so
 drafting subagents ground on that file instead of re-reading GitHub.
@@ -518,6 +525,20 @@ def owner_has_type(repo: str, name: str) -> bool:
                for x in types if isinstance(x, dict))
 
 
+def pending_list(pending: list[str]) -> str:
+    return " and ".join(f"the draft in {name}/" for name in pending)
+
+
+def refuse_pending(payload: dict) -> None:
+    """Stop a write from a payload whose batch references are not resolved:
+    it would post the `@batch:` form, or a parent that is no issue."""
+    pending = payload.get("batch_pending") or []
+    if pending:
+        raise fail(EXIT_INVALID, f"This draft references {', '.join(pending)}, which is not posted yet: "
+                                 f"post {pending_list(pending)} first, then build this one again. "
+                                 "Nothing was sent.", batch_pending=pending)
+
+
 def op_build(args) -> int:
     t = core.load_template(args.template)
     d = core.load_json(args.draft)
@@ -527,10 +548,15 @@ def op_build(args) -> int:
         errors.append("repo: give --repo OWNER/NAME or set target.repo in the draft")
     if t.get("tracker") not in (None, "github"):
         errors.append(f"template: is for {t['tracker']!r}, not github")
-    check_errors, warnings = core.check_draft(t, d)
+    draft_dir = Path(args.draft).resolve().parent
+    check_errors, warnings = core.check_draft(t, d, draft_dir)
     errors += check_errors
     if create_guard.guard_enabled(Path.cwd()):
-        errors += create_guard.pipeline_gate(Path(args.draft).resolve().parent, t)
+        errors += create_guard.pipeline_gate(draft_dir, t)
+    pending: list[str] = []
+    if not errors:
+        d, pending, batch_errors = core.resolve_batch(d, draft_dir, "github", repo)
+        errors += batch_errors
     if errors:
         emit({"ok": False, "errors": errors, "warnings": warnings})
         return EXIT_INVALID
@@ -577,6 +603,10 @@ def op_build(args) -> int:
         "links": d.get("links") or [], "parent": d.get("parent"),
         "settle_seconds": settle, "proposal_only": proposal, "unset": unset,
     }
+    if pending:
+        payload["batch_pending"] = pending
+        warnings = [*warnings, f"waits on {', '.join(pending)}: post {pending_list(pending)} first; "
+                               "create, update and link refuse this payload until then"]
     emit({"ok": True, **payload, "warnings": warnings})
     return EXIT_OK
 
@@ -623,6 +653,7 @@ def patch_for(issue: dict, bad: list[dict]) -> dict:
 def op_create(args) -> int:
     write_guard(args)
     payload = load_payload(args.payload)
+    refuse_pending(payload)
     repo, issue = payload["repo"], payload["issue"]
     try:
         missing = [x for x in issue.get("labels") or [] if x.lower() not in existing_labels(repo)]
@@ -635,9 +666,14 @@ def op_create(args) -> int:
             raise denied(exc, args.payload)
         raise fail(EXIT_TRACKER, f"Creating the issue failed: {exc.stderr.strip()[:300]} {UNKNOWN_OUTCOME}")
     number, url = resp["number"], resp["html_url"]
+    # Recorded beside the payload (the draft's folder), so a sibling draft's
+    # `@batch:` reference can resolve to this issue.
+    record_error = core.record_posted(Path(args.payload).resolve().parent, number, url, repo)
+    note = f" Warning: {record_error}; a sibling that references this draft cannot resolve it." if record_error else ""
     fields = compare_issue(issue, actual_from_issue(resp))
     if all(f["ok"] for f in fields):
-        return finish(result("VERIFIED", number, url, fields, f"Created #{number} and the read-back matches."))
+        return finish(result("VERIFIED", number, url, fields,
+                             f"Created #{number} and the read-back matches.{note}"))
     bad = [f for f in fields if not f["ok"]]
     try:
         patched = gh_api(f"repos/{repo}/issues/{number}", method="PATCH", payload=patch_for(issue, bad))
@@ -649,7 +685,7 @@ def op_create(args) -> int:
     status = verdict(fields, True)
     message = (f"Created #{number}; the first read-back differed and one repair fixed it."
                if status == "REPAIRED" else f"Created #{number} ({url}). {failed_message(fields)}")
-    return finish(result(status, number, url, fields, message))
+    return finish(result(status, number, url, fields, message + note))
 
 
 def op_update(args) -> int:
@@ -658,6 +694,7 @@ def op_update(args) -> int:
     board fields and links are not touched: a rewrite changes the words."""
     write_guard(args)
     payload = load_payload(args.payload)
+    refuse_pending(payload)
     repo, issue = payload["repo"], payload["issue"]
     want = {"title": issue["title"], "body": issue["body"]}
     try:
@@ -724,7 +761,7 @@ def op_post(args) -> int:
     state: dict = {"key": None, "url": None}
 
     def finish_post(code: int, remaining: list[str], message: str) -> int:
-        failed = any(s["status"] == "FAILED" or s["exit"] != EXIT_OK for s in steps)
+        failed = code != EXIT_OK or any(s["status"] == "FAILED" or s["exit"] != EXIT_OK for s in steps)
         repaired = any(s["status"] == "REPAIRED" for s in steps)
         status = "FAILED" if failed else ("REPAIRED" if repaired else "VERIFIED")
         emit({"status": status, "key": state["key"], "url": state["url"], "steps": steps,
@@ -741,6 +778,11 @@ def op_post(args) -> int:
     payload_path.write_text(json.dumps(built, ensure_ascii=True), encoding="utf-8")
     state["payload"] = str(payload_path)
     repo = built["repo"]
+    if built.get("batch_pending"):
+        pending = built["batch_pending"]
+        return finish_post(EXIT_INVALID, ["create", "set-fields", "link", "comment"],
+                           f"This draft references {', '.join(pending)}, which is not posted yet: "
+                           f"post {pending_list(pending)} first. Nothing was posted.")
 
     code, out = call_op(op_detect, repo=repo)
     steps.append(step_summary("detect", code, out))
@@ -860,6 +902,7 @@ def related_issues(ref: tuple[str, str]) -> list[dict]:
 def op_link(args) -> int:
     write_guard(args)
     payload = load_payload(args.payload)
+    refuse_pending(payload)
     repo, links = payload["repo"], list(payload.get("links") or [])
     if not links and not payload.get("parent"):
         emit(result("VERIFIED", args.number, None, [], "No links to create."))

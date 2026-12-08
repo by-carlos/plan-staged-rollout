@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A batch can file a new parent and its children in one run (#393).** A
+  child's draft names a parent that has no number yet as
+  `@batch:<subfolder>` (in its parent, a link target or its text). The
+  approval preview shows it as "new: <parent title>", and posting the
+  parent records its number so each child's post fills it in: the child
+  becomes a sub-issue of the new parent and its body links to it, with no
+  hand edit after the approval. A child posted before its parent is refused
+  with the draft to post first, and a batch may hold more than one parent.
+  Works on GitHub and Jira; a plain number or key behaves as before.
+
 - **Impact and cost on a "different plan" verdict (#334).** Before choosing,
   you now see whether the new stage is Required, Worthwhile now or Can be
   deferred, and the top of its estimate range. A fourth choice, "leave it

@@ -620,7 +620,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -774,6 +774,28 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   if a measured batch is not below 460K units per ticket, or children start
   coming back with questions their parent's review should have caught.
   Source: #358
+- **A batch draft names a sibling that has no key yet as
+  `@batch:<subfolder>` (whole value of `parent` or a link target, or in a
+  section's text); the creating adapter records each new key in
+  `posted.json` in that draft's folder, `build` resolves references from
+  those records, and a write from a payload with an unresolved reference is
+  refused, naming the draft to post first.** — a parent filed in the same
+  batch has no number at the approval gate, so the child's parent, links
+  and body link were patched by hand after approval, or left out. One record
+  per draft folder, not one shared file in the run folder: nothing is
+  written at the scratchpad root on a single-ticket run and two writes never
+  share a file. The draft file is never rewritten, so the reviewed and
+  approved draft is what gets posted, and the refusal is what enforces the
+  posting order, for any number of parents. The same `@batch:` spelling
+  works in a body because a folder name is the one handle a drafter already
+  has. Rejected: hand-editing children after the parent posts (an unchecked
+  manual step after approval); posting all tickets then attaching parents
+  (no number for the body link, orphans if the run stops); one command that
+  posts the whole batch (a larger change and one failure point for many
+  writes; it can sit on top of this later). Revisit: if a batch needs to
+  reference a ticket across trackers, or a one-call batch post is built.
+  Source: #393
+
 - **The shared `parent-status` workflow in by-carlos/claude-plugins moves a
   parent issue; no skill does.** — a workflow also catches a status changed by
   hand or missed by a session, and keeps the skills shorter. A parent parked in

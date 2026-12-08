@@ -91,6 +91,32 @@ class CoreTests(unittest.TestCase):
         child = write_draft(self.run, "retry", child_of(self.base))
         self.assertTrue(any("leads back" in e for e in self.check(child)), self.check(child))
 
+    def test_one_batch_holds_two_parents_their_children_and_a_standalone_ticket(self):
+        write_draft(self.run, "audit", {**self.base, "title": "Redesign the audit log"})
+        children = {"retry": write_draft(self.run, "retry", child_of(self.base)),
+                    "rotate": write_draft(self.run, "rotate",
+                                          child_of(self.base, "@batch:audit", title="Rotate the audit log"))}
+        alone = write_draft(self.run, "typo", {**self.base, "title": "Fix the typo in the export help"})
+        works = [self.run / n for n in ("design", "audit", "retry", "rotate", "typo")]
+        for work in works:
+            self.assertEqual(self.check(work / "draft.json"), [], work.name)
+
+        prompt, errors = core.batch_review_prompt(self.template, works)
+        self.assertEqual(errors, [])
+        self.assertEqual(prompt.count("Review file: `"), 5)
+
+        # Only the first parent is posted: its child resolves, the other parent's child waits.
+        core.record_posted(self.run / "design", "57", repo=REPO)
+        resolved, pending, errors = core.resolve_batch(core.load_json(str(children["retry"])),
+                                                       children["retry"].parent, "github", REPO)
+        self.assertEqual((resolved["parent"], pending, errors), ("57", [], []))
+        _, pending, errors = core.resolve_batch(core.load_json(str(children["rotate"])),
+                                                children["rotate"].parent, "github", REPO)
+        self.assertEqual((pending, errors), (["audit"], []))
+        # A standalone ticket references no sibling and never waits.
+        _, pending, errors = core.resolve_batch(core.load_json(str(alone)), alone.parent, "github", REPO)
+        self.assertEqual((pending, errors), ([], []))
+
     def test_check_without_the_draft_folder_cannot_accept_a_reference(self):
         errors, _ = core.check_draft(self.template, child_of(self.base))
         self.assertTrue(any("draft's folder" in e for e in errors), errors)

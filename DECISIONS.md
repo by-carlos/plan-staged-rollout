@@ -766,7 +766,8 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   changing what a reader of the log sees on single-issue rows, and one line
   per issue for bringing back the noise. Revisit: if something starts reading
   the field per key. Source: #360
-- **A `create-issue` run of several related tickets uses one drafter, one
+- **A `create-issue` run of several related tickets (one or more parents,
+  each with its own children, and standalone tickets) uses one drafter, one
   reviewer and one approval gate for the batch, applies review fixes in the
   main session, and gives a child of an already-reviewed design a light
   review (no design questions on what the parent carries) and a 4096-byte
@@ -784,7 +785,8 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   cheaper). The cap and the batch size are proposed starting values. Revisit:
   if a measured batch is not below 460K units per ticket, or children start
   coming back with questions their parent's review should have caught.
-  Source: #358
+  The number of parents is not limited: nothing in the batch code counts
+  them, and the posting order is per parent. Source: #358, #394
 - **A batch draft names a sibling that has no key yet as
   `@batch:<subfolder>` (whole value of `parent` or a link target, or in a
   section's text); the creating adapter records each new key in

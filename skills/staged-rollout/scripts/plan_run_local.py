@@ -168,6 +168,13 @@ to the same file, so a reader notes its length before it starts one. A line
 that cannot be written is dropped: the file never stops a run, and nothing in
 the driver reads it.
 
+The history file. Beside the status file, `history.jsonl` gets one JSON line
+per stage session that ended -- its id, session id, start and finish times,
+outcome and result-event usage -- and, unlike the status file, a new run
+never resets it. `estimates.py report` reads it at closeout to fill in a
+stage whose session died before writing its own `Actuals:` line. Writing it
+is best effort: a failed write never stops a run.
+
 Invoke as `python3 <path>/plan_run_local.py <subcommand> [--repo <dir>]`.
 
 Exit codes: 0 a STATUS line was printed (whatever it says), 2 usage/IO failure.
@@ -216,6 +223,9 @@ INTERRUPT_SECONDS = 30  # SIGINT, then terminate (POSIX)
 HEARTBEAT_SECONDS = 60  # status file refresh while a stage runs
 STALE_SECONDS = 300     # an older heartbeat means the driver that wrote it is gone
 EVENTS_FILE = "events.log"  # progress lines, beside the status file
+HISTORY_FILE = "history.jsonl"  # every finished stage record, never reset
+HISTORY_KEYS = ("id", "session_id", "started", "finished", "outcome", "usage",
+                "model", "effort", "exit_code", "killed")
 WATCH_SECONDS = 15      # how often the watchdog reads the main loop's heartbeat
 GIT_TIMEOUT_SECONDS = 120  # one git command; kept under STALE_SECONDS so a stuck fetch is named
 PLAN_DIR = ".plan"
@@ -1446,6 +1456,19 @@ class Driver:
         except OSError:
             pass
 
+    def remember(self, record: dict) -> None:
+        """Append an ended stage's record to the history file. Best effort.
+
+        The status file's stage list starts empty on every run, so a session
+        that died before a restart would otherwise leave no trace of its id.
+        """
+        line = json.dumps({k: record.get(k) for k in HISTORY_KEYS}, ensure_ascii=False, default=str)
+        try:
+            with (self.dir / HISTORY_FILE).open("a", encoding="utf-8", newline="\n") as fh:
+                fh.write(line + "\n")
+        except OSError:
+            pass
+
     # preflight
     def preflight(self, conf: dict) -> tuple[str, str] | None:
         problem, launcher, env, login = check_launcher(conf, self.env, self.launcher_argv)
@@ -1687,6 +1710,7 @@ class Driver:
                 record.update({"finished": now(), "outcome": "unread"})
                 self.state["in_flight"].remove(record)
                 self.state["stages"].append(record)
+            self.remember(record)
             self.event(f"{sid} finished: unread")
             unread.append(sid)
         self.save()
@@ -1986,6 +2010,7 @@ class Driver:
         try:
             self.classify(sid, entry, ran, source, conf, limit_runs)
         finally:  # every way a stage ends, a git timeout while reading it included
+            self.remember(record)
             self.event(f"{sid} finished: {record['outcome']}{where_text(record)}")
 
     def classify(self, sid: str, entry: dict, ran: dict, source: PlanSource, conf: dict,

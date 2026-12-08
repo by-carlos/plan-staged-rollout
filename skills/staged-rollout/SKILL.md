@@ -13,7 +13,7 @@ place; progress is a glanceable ledger, not a transcript.
 
 The file formats are in `references/templates/` (`PLAN.md`, `LEDGER.md`,
 `stage-N.md`, `stage-f-review.md`, `stage-decision-carry.md`, `README.md`, `RUNNER.md`,
-`BRIEF.md`) — copy those
+`BRIEF.md`, `PARKED.md`, `parked-analysis.md`) — copy those
 verbatim for structure, then fill every `<placeholder>` when scaffolding.
 `RUNNER.md` is the stage-runner contract scaffolded into each plan so any
 session — cloud included, where this plugin does not load — can run a stage
@@ -176,8 +176,8 @@ the review lenses' triggers — never by how many stages it has.
 - **A wait measured in days is not a stage.** A soak period or a vendor's
   reply would hold a session, a branch and a worktree open for nothing. Leave
   it out of the index and record it as a dated follow-up (the date, the exact
-  check, the pass condition and what to do if it fails); the review stage lists
-  it and files it after the user's yes. A wait of hours stays in its stage.
+  check, the pass condition and what to do if it fails); the review stage parks
+  it and closeout files it after the user's yes. A wait of hours stays in its stage.
 - **Several independent outcomes make a programme, not one long plan.** When
   the requirements hold two or more outcomes that can each merge into `main`
   on their own, bootstrap proposes a **programme**: one plan per outcome, each
@@ -770,7 +770,7 @@ no stake in the work so far. Its verdicts: **grows** (add it, silently),
 **losing shape** (add it, one line to the user suggesting a re-plan), or
 **different plan** (stop and offer: carry on, re-plan, close this plan as
 a milestone and start a new one, or leave the stage out and record the work
-as a follow-up). Before that choice the session shows the stage's `Impact:`
+as parked work). Before that choice the session shows the stage's `Impact:`
 (Required, Worthwhile now or Can be deferred) and `Cost:` (the top of its
 estimate range; undoing it later is extra). Both are for the user and never
 reach the referee. The user always decides; a session running unattended
@@ -808,6 +808,17 @@ has a written boundary to judge by. A build plan from such requirements is
 never refused, but it needs the user's reason, recorded as a frozen
 decision with the drift risk (`/plan-stages`, step 2).
 
+**Stages park work; no stage files an issue.** Work a stage finds and will
+not do — a follow-up, a stage left out, a shortcut that needs its own ticket
+— goes in one list, `.plan/PARKED.md`. Each stage appends self-contained
+entries in the same plan-branch commit that records it `done`, never editing
+another stage's entry (a suspected duplicate is a new entry marked
+`Duplicates:`), so stages running side by side never conflict. The final
+review proposes the issue set from the whole list, and closeout files it in
+one batch after a person's yes. The template `PLAN.md`'s *Scope discipline*
+and finish step 5 define the mechanics; a plan scaffolded before
+`PARKED.md` keeps follow-ups in its notes blocks, as before.
+
 ## The final review stage
 
 `SF` is the one stage exempt from the read-scope rule: on its first pass it
@@ -824,16 +835,13 @@ evidence includes a command and output aimed at that risk; a stage with none is
 a loose end, read on a redo by the same rule as above. Each finding becomes
 exactly one outcome:
 
-- **An issue** — work that belongs in its own ticket. A wait measured in days
-  (never a stage) is a **dated follow-up**, also an issue: its body states the
-  date, the exact check, the pass condition (with the basis for its threshold)
-  and the action on failure. Nothing is scheduled. Attended, `SF` files it
-  through `create-issue` after the user's yes. Unattended it files nothing: it
-  records the item under a `closeout will list` heading in its ledger notes, and
-  `/plan-close` copies it into the final PR body.
-- **A later plan** — work for a later plan of the programme (the programme index
-  `PROGRAMME.md` names it). Unattended, recorded under the same `closeout will
-  list` heading.
+- **Parked** — work that belongs in its own ticket or a later plan of the
+  programme (the programme index `PROGRAMME.md` names it): `SF` appends it to
+  `.plan/PARKED.md` as a self-contained entry, beside what earlier stages
+  parked. A wait measured in days (never a stage) is a **dated follow-up**,
+  parked the same way: its entry states the date, the exact check, the pass
+  condition (with the basis for its threshold) and the action on failure.
+  Nothing is scheduled, and `SF` files nothing in any mode.
 - **An explicit "accepted, won't fix"** — with a one-line reason, so the gap is a
   decision instead of a surprise.
 - **Exception — a fix.** Never a feature: a fix names the requirement, failing
@@ -862,12 +870,20 @@ decides what survives it:
   whole list is approved in one batch. Unattended, `SF` applies its own
   proposals and `/plan-close` lists them in the plan→main PR body, so merging
   that PR is the approval.
+- **Parked work analysis.** One subagent, on `SF`'s own model and effort,
+  reads every `.plan/PARKED.md` entry and rewrites the file's proposed issue
+  set from scratch: each proposed issue lists the entries it absorbs, their
+  shared cause and its links (parent and sub-issue, or relates); a parent
+  carries its design in full; a cluster that is a plan's worth of work
+  becomes a tracking issue for a later plan, with its draft `/plan-stages`
+  outcome line; and a cause in the plan's own shape goes to the closeout
+  Lessons. Findings are not issues: 100 entries may become 2 issues or 200.
 - **Docs and pointer.** Update the README (or the changed module's own doc)
   and add the repo's `CLAUDE.md` pointer line to the decisions file.
 - **Cold-reader check.** Read the updated docs as someone who never saw the
   plan, and fix what they could not follow.
 
-All three are written **only on a clean pass**: a run that adds a fix writes none
+All four are written **only on a clean pass**: a run that adds a fix writes none
 of them, and the redo does. These are documentation writes, not product code, so
 "catalogs, never implements" still holds. `SF` stays `gate: auto` by default,
 though an unattended run stops and asks when it finds a fix.
@@ -877,7 +893,11 @@ though an unattended run stops and asks when it finds a fix.
 Closeout refuses to run until every ledger row is `done` or `skipped` (including
 stages the review spawned) **and** no stage PR into the plan branch remains
 open or unmerged — a `done` row alone is not enough; the preflight's
-reconcile runs first and treats that mismatch as a gate failure. Then it: distills `PLAN.md` + the ledger into the
+reconcile runs first and treats that mismatch as a gate failure. Then it:
+presents the final review's proposed issue set once and, with a person
+present, files it in one `create-issue` batch after their yes, recording
+where each `PARKED.md` entry went (unattended, it files nothing and the PR
+body shows the set as proposed, not applied); distills `PLAN.md` + the ledger into the
 final PR body so the *why* and the as-built story survive on `main`; deletes
 `.plan/` as the last commit on the plan branch (nothing is lost — the full plan
 history remains in git; `plan-dir: keep` instead moves it to `.plans/<slug>/`,

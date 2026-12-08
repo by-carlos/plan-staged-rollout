@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A plan's parked work is grouped before anything is filed (#395).** No
+  stage files an issue any more, the final review included. Work a stage
+  finds and will not do goes in one list, `.plan/PARKED.md`, scaffolded into
+  each new plan. The final review reads the whole list and proposes an issue
+  set: which entries each issue absorbs, why they piled up, how the issues
+  link, and which clusters deserve a later plan. `/plan-close` shows that set
+  once and files it in one batch after your yes, and the final pull request
+  lists every entry with where it went. Unattended, nothing is filed and the
+  set is shown as proposed. Plans already in flight carry on as before.
+
 - **A batch can file a new parent and its children in one run (#393).** A
   child's draft names a parent that has no number yet as
   `@batch:<subfolder>` (in its parent, a link target or its text). The

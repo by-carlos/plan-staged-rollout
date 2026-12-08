@@ -221,7 +221,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 | S0 | done | 3d92f6e, bbe8e46 | validate OK · pytest 310 passed · fixtures unchanged | 2026-12-08 |
 | S1 | done | b3bda31 | validate OK · pytest 357 passed · fixtures unchanged | 2026-12-08 |
 | S2 | done | 9d3b3d9 | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
-| S3 | todo | — | — | — |
+| S3 | done | 1b775d2 | validate OK · pytest 380 passed · fixtures unchanged | 2026-12-08 |
 | S4 | todo | — | — | — |
 | S5 | todo | — | — | — |
 | SF | todo | — | — | — |
@@ -390,3 +390,63 @@ For later links:
   ledger (the ledger is deleted or moved in step 4 before that PR opens);
   closeout finds it as today with `gh pr list --head plan-<slug>`. Confirm
   that reading of D-7's "records each PR link in the home ledger".
+
+#### S3
+
+Built:
+
+- `references/templates/PLAN.md`: one pointer sentence under
+  `## Operating protocol` and a new `### A stage in another repository`
+  before *Recording a block* (94 lines added, none removed, so the
+  single-repository steps read as before). It covers what lives where; the
+  session staying in the home clone (step 0.4's "resume inside the
+  worktree" does not apply); every ledger write as a direct commit on the
+  home `plan-<slug>`; reconcile, dependency gate and teardown through
+  `pr-state`; decisions in force from X's `DECISIONS.md`; step 4 only
+  through `multi_repo.py start`; the Artifacts check from X's worktree with
+  the home stage file; the PR via `--repo` from the row URL, then
+  `record-pr`; teardown with `git -C ../<name>`; blocks always the
+  before-the-branch case on the home ledger (no `.plan/BLOCKED.md`); and
+  the per-repository *Starting state*, home first.
+- `multi_repo.py`: `stage_state(home, slug, sid, run)` (= `locate` plus
+  `pr_state` when a PR is recorded; `state` `''` and `merged: false` while
+  in flight) and the CLI `pr-state`. The protocol needed the PR state from
+  the command line, and only the Python function existed.
+- `commands/stage-run.md`: D-8's ask in step 1; *A stage in another
+  repository (ergonomic add)* in step 2 (cloud stop, the three calls,
+  ledger commit after `start` and `record-pr`, STOP handling, the plugin's
+  template for an older `PLAN.md`); pointers in steps 4 and 5.
+- `references/templates/RUNNER.md`: §3 stops such a stage in the cloud or
+  where the plugin's script is missing (block on the plan branch); §8 widens
+  the blast radius by that one repository.
+- `SKILL.md` › Git model: one paragraph pointing at the template section.
+- Tests: `skills/staged-rollout/tests/test_multi_repo_e2e.py` (7). Its copy
+  of the example moves S1 into `notify-client` so two stages run there (the
+  example itself is unchanged); a merge is a squash commit sent to the
+  bare remote; `gh` answers `pr view` only.
+
+For later links:
+
+- S4: an X-stage session runs from the home clone and edits X's worktree by
+  absolute path, so the runner's `--add-dir` must carry `../<name>` and the
+  worktree's parent folder. The runner can call `multi_repo.py pr-state`
+  for a stage's merge state, rather than repeating `locate` and `gh`.
+- S5: three protocol rules worth a `DECISIONS.md` line next to D-6. An
+  X-stage session stays in the home clone. Its blocks go straight on the
+  home ledger, never in `.plan/BLOCKED.md`. Its start goes only through
+  `multi_repo.py start`.
+- No frozen decision amended.
+
+Left for the final link:
+
+- `multi_repo.py` is a plugin script, not copied into `.plan/` the way
+  `ledger_slice.py` is, so a session with only `RUNNER.md` (no plugin)
+  cannot run a stage in another repository; `RUNNER.md` stops it. Accept
+  that, or copy the module into `.plan/` at bootstrap.
+- The per-repository *Starting state* is written only in the template
+  `PLAN.md`; `references/templates/LEDGER.md`'s `starting` note and
+  `/plan-stages`' S0 wording still describe one block. Both were outside
+  S3's Artifacts.
+- `multi_repo.py` was outside S3's Artifacts list too (the `pr-state`
+  addition above).
+- Not reviewed through the plan-review lenses (in-link under D-16).

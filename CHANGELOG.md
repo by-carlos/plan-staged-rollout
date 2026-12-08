@@ -12,6 +12,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **Impact and cost on a "different plan" verdict (#334).** Before choosing,
+  you now see whether the new stage is Required, Worthwhile now or Can be
+  deferred, and the top of its estimate range. A fourth choice, "leave it
+  out", records the work as a follow-up instead of adding the stage. The
+  scope referee's inputs and verdicts are unchanged, and plans already
+  scaffolded are not updated.
 - **A `handoff` skill (#385).** `/plan-staged-rollout:handoff` writes a record
   scoped to the exact next step and prints the prompt that starts a fresh
   session on it. The record goes to the project's Daikenja ledger when a

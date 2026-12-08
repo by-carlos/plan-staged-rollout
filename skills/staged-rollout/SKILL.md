@@ -768,12 +768,16 @@ plan's Outcome and Out of scope, the new stage with its reason, and the
 earlier additions, and nothing of the session that wants the stage, so it has
 no stake in the work so far. Its verdicts: **grows** (add it, silently),
 **losing shape** (add it, one line to the user suggesting a re-plan), or
-**different plan** (stop and offer: carry on, re-plan, or close this plan as
-a milestone and start a new one). The user always decides; a session running
-unattended never adds a stage at all. The template `PLAN.md`'s *Adding a
-stage* defines the inputs, the record line in the ledger and each verdict's
-handling, and the session-start hook points every session of a plan that
-carries that section at it.
+**different plan** (stop and offer: carry on, re-plan, close this plan as
+a milestone and start a new one, or leave the stage out and record the work
+as a follow-up). Before that choice the session shows the stage's `Impact:`
+(Required, Worthwhile now or Can be deferred) and `Cost:` (the top of its
+estimate range; undoing it later is extra). Both are for the user and never
+reach the referee. The user always decides; a session running unattended
+never adds a stage at all. The template `PLAN.md`'s *Adding a stage* defines
+the inputs, the record line in the ledger and each verdict's handling, and
+the session-start hook points every session of a plan that carries that
+section at it.
 
 **Inside a running stage** the referee sees nothing, because a stage that
 keeps going adds no stage — the proof of concept that becomes the production

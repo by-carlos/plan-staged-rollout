@@ -204,7 +204,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 
 | Link | Status | Commit | Checks | Date |
 |---|---|---|---|---|
-| S0 | todo | — | — | — |
+| S0 | done | 3d92f6e, bbe8e46 | validate OK · pytest 310 passed · fixtures unchanged | 2026-12-08 |
 | S1 | todo | — | — | — |
 | S2 | todo | — | — | — |
 | S3 | todo | — | — | — |
@@ -215,3 +215,54 @@ In force for every link. "Stage" below means a stage of the multi-repository
 ### Notes
 
 <!-- One `#### S<N>` block per link, appended at its finish. -->
+
+#### Starting state
+
+Run on `a79e103` (`feat/multi-repo` before S0), 2026-12-08. Nothing failed.
+
+| Command | Result | Output tail |
+|---|---|---|
+| `python3 scripts/validate_plugin.py` | pass | `validate-plugin: OK` |
+| `python3 -m unittest discover -s tickets/tests` | pass | `Ran 218 tests in 3.237s` / `OK` |
+| `python3 -m unittest discover -s tickets/scripts/tests` | pass | `Ran 87 tests in 1.761s` / `OK` |
+| `python3 -m unittest discover -s skills/staged-rollout/tests` | pass | `Ran 295 tests in 57.309s` / `OK` |
+| `python3 -m pytest skills/staged-rollout/tests -q` | pass | `295 passed in 58.62s` |
+
+#### S0
+
+Built:
+
+- `PLAN.md` template: a `## Repositories` section (`repo | url |
+  final-merge`) placed just before `## Stage index & dependencies`, and a
+  trailing `repo` index column, with its flag-value text.
+- `skills/staged-rollout/scripts/multi_repo.py` (D-17, parser part):
+  `parse_repos(text)` → `[{name, url, final_merge}]` (absent table = `[]`,
+  raises `PlanFormatError`), `stage_repos(text)` → `{stage id: repo or ""}`,
+  `validate_plan(text, home=None)` → list of problems, `check_name`,
+  `sibling_path(home, name)` (child-of-parent check), `has_userinfo`,
+  `strip_userinfo`. CLI: `validate <PLAN.md> [--home <clone>]`,
+  `repos <PLAN.md>` (JSON), `strip-userinfo <url>`. An empty `final-merge`
+  cell reads as `unchecked`; scp-style `git@host:path` counts as userinfo.
+- `scripts/validate_plugin.py` imports the module and runs `validate_plan`
+  on every tracked `examples/**/.plan/PLAN.md`.
+- `examples/multi-repo/.plan/` — home `notify-hub`, one row
+  `notify-client` (placeholder `.invalid` URL, `final-merge: squash`); S0 is
+  in `notify-client`, S1 and SF at home; full stage files and a ledger, so
+  S3's end-to-end test can run its S0. Listed in `examples/README.md`.
+- `commands/plan-stages.md`: step 5 gains the `repos` table bootstrap
+  (sibling clone required, `origin` read and userinfo stripped, URL
+  compared, per-repo `final_merge.py`); step 9 creates and pushes
+  `plan-<slug>` in each sibling clone under the same commit OK.
+- Tests: `skills/staged-rollout/tests/test_multi_repo_format.py` (15).
+
+For later links:
+
+- The three positional readers needed **no code change**: `renumber_stages.py`
+  and the session-start hook read by position and ignore extra cells;
+  `plan_run_local.py` maps cells by header name, so its row dicts now carry a
+  `repo` key it does not yet use (S4 can read `row.get("repo")`).
+- `multi_repo.py` has the parser only; S1 adds the X-stage start (fetch,
+  `origin` check, worktree, branch, ledger record) to the same module.
+- The validator checks example plans only, not the template (its cells are
+  placeholders).
+- Nothing left for the final link.

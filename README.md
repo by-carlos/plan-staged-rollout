@@ -13,9 +13,11 @@ It also includes two skills for single tickets: `create-issue` writes a
 GitHub issue or Jira ticket, and `work-issue` has Claude work one. See
 [Tickets](docs/tickets.md).
 
-For a chain of sessions without a plan, `handoff` writes down what the next
-session needs and prints the prompt that starts it. See
-[Handoff records](docs/reference.md#handoff-records).
+And for work that needs a few sessions but no plan, there is `handoff`: type
+it when a session is getting long or you are stopping for the day. It writes
+down only what the next step needs and gives you the prompt that starts a
+fresh session on it. See
+[Pass work to a fresh session](docs/tickets.md#pass-work-to-a-fresh-session--handoff).
 
 ## Is it for me?
 
@@ -24,7 +26,7 @@ session needs and prints the prompt that starts it. See
 | A build that needs **about 10 or more sessions**, a solution design, and something only a plan gives (parallel waves, risky writes, a review worth its cost) | a **staged rollout** |
 | Work you want to stop for days and pick up exactly where you left it | a **staged rollout** |
 | One task that fits in **one to three sessions** | a **ticket**: `create-issue`, then `work-issue` |
-| Several pieces under that line that depend on each other | **linked tickets** (a parent with children, or "blocked by" links), worked as a chain of sessions with handoffs |
+| Several pieces under that line that depend on each other | **linked tickets** (a parent with children, or "blocked by" links), worked as a chain of sessions, each ending with `handoff` |
 | **A question you must answer before you can design** — a PoC, a spike, or an ask with no edge ("review everything, etc.") | a **discovery plan**: it delivers the decision, not the prototype; the build is the next plan |
 | **No settleable design at all** — every session would legitimately rewrite the decisions | neither, for now |
 

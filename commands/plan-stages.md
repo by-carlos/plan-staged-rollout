@@ -108,7 +108,7 @@ ask with the brief (step 8) — plus the commit OK (step 9).
       | Shape | When it fits |
       |---|---|
       | Single session | One deliverable that fits one context window: a sessions estimate of 1. `work-issue` when it has a ticket. |
-      | Chain of sessions with handoffs | Dependent steps, each one session, run one after another; nothing to run in parallel and nothing worth tracking apart. Each session ends on a handoff record scoped to the exact next step. A handoff skill (planned port into this plugin) will write it; until then, end each session with a short note naming the branch, the exact next step and what is and is not verified (a comment on the ticket when there is one), and open the next session on it. |
+      | Chain of sessions with handoffs | Dependent steps, each one session, run one after another; nothing to run in parallel and nothing worth tracking apart. Each session ends with `/plan-staged-rollout:handoff`, typed by the user: it writes a record scoped to the exact next step and prints the prompt that starts the next session. |
       | Side sessions started from one session | Independent pieces that each end in something of their own (a branch, a pull request), started in parallel from one session that keeps the shared context and checks each result. |
       | Subagents inside one session | One change whose wide reading, independent checks or parallel parts can each come back as a digest, so the finished work still fits one session. |
       | Chain of linked issues | Pieces worth tracking apart — worked by different people or on different days, or each needing its own review — linked by the table below and each worked as its own session, usually through `work-issue`. |
@@ -143,7 +143,9 @@ ask with the brief (step 8) — plus the commit OK (step 9).
       Work that fails a test is small: its acceptance criteria are the spec,
       it gets no brief and no plan review, and it belongs in `work-issue`, a
       single session, or another shape from the table above. Say so, name
-      that shape, and offer to stop rather than scaffolding it.
+      that shape, and offer to stop rather than scaffolding it. When the
+      shape is the chain of sessions, say in the same offer that
+      `/plan-staged-rollout:handoff` carries each session into the next.
 
       **The check holds against a prescription.** It runs even when a
       ticket's AI prompt, a design document or `$ARGUMENTS` says to set up a

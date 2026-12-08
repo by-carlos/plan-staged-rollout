@@ -87,6 +87,9 @@ can be dropped or deferred, then whether linked issues (a parent with
 children, or a chain) cover the work. Work that fits one issue is small: its acceptance criteria are the
 spec, and it gets no brief and no plan review. `plan-stages` says so and
 offers to stop; [`work-issue`](tickets.md) or a single session fits better.
+For a few dependent sessions,
+[`handoff`](tickets.md#pass-work-to-a-fresh-session--handoff) carries each one
+into the next.
 An idea too vague to say what finished looks like, whose finish line names
 nothing anyone could observe, or whose outcome has no edge ("exhaustive",
 "etc." with no list of what is in) becomes a **discovery plan** by default:

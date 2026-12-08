@@ -223,7 +223,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 | S2 | done | 9d3b3d9 | validate OK · pytest 373 passed · fixtures unchanged | 2026-12-08 |
 | S3 | done | 1b775d2 | validate OK · pytest 380 passed · fixtures unchanged | 2026-12-08 |
 | S4 | done | a15ed68 | validate OK · pytest 394 passed · fixtures unchanged | 2026-12-08 |
-| S5 | todo | — | — | — |
+| S5 | done | 8d39287 | validate OK · pytest 394 passed · fixtures unchanged | 2026-12-08 |
 | SF | todo | — | — | — |
 
 ### Notes
@@ -512,3 +512,63 @@ Left for the final link:
 - `/plan-run-local` was not run against real sibling clones with a real
   `claude`; only the scripted fake launcher drove it.
 - Not reviewed through the plan-review lenses (in-link under D-16).
+
+#### S5
+
+Built: a new `## Multi-repository plans` area in `DECISIONS.md`, after
+*Running stages*, with 14 entries, each `Source: #382`. The format puts
+`Paths:` on the area, not on an entry, so the area's `Paths:` line covers
+every file the entries govern (the two `multi_repo*` modules, the runner,
+`renumber_stages.py`, the three templates, the five commands, the validator
+and `examples/multi-repo/`). No frozen decision amended. No `CHANGELOG.md`
+entry: nothing user-facing changed, and it was outside S5's Artifacts.
+
+Decision map (entry titles abbreviated; the full rule is in `DECISIONS.md`):
+
+- D-1 Home repository — entry — DECISIONS.md ("A plan has one home repository")
+- D-2 `repos` table — entry — DECISIONS.md, split in two ("`PLAN.md`'s
+  `## Repositories` table …" and "A `repos` row is added only in an attended
+  bootstrap"); the shared-module part goes with D-17
+- D-3 `repo` column — entry — DECISIONS.md ("The stage index's `repo` column
+  stays last")
+- D-4 Sibling clone rule — entry — DECISIONS.md ("Another repository's clone
+  is the sibling folder"); its runner start check is a separate entry
+  ("`/plan-run-local` checks every `repos` row"), with S4's whole-run-stop
+  reading
+- D-5 Where a stage lives — entry — DECISIONS.md, merged with D-14 ("Where a
+  stage outside home lives is the `## Stage locations` table")
+- D-6 Evidence at home — entry — DECISIONS.md ("Stage evidence and every
+  ledger write …"), the evidence-at-home exception
+- D-7 Closeout per repository — entry — DECISIONS.md ("`/plan-close` opens
+  one plan→default-branch PR per touched repository")
+- D-8 One plan per clone — entry — DECISIONS.md ("The plan is the
+  checked-out `plan-*` branch"), with S4's `several-plans` driver side
+- D-9 Cloud refusal — entry — DECISIONS.md ("`/plan-run-cloud` refuses a
+  plan whose `repos` table is not empty")
+- D-10 Decisions record — drop: it governed this chain's own output, and the
+  repo's `CLAUDE.md` pointer and the decisions format already state it
+- D-11 Closing order — entry — DECISIONS.md, inside the D-7 entry ("in
+  `repos` row order with home last")
+- D-12 Per-repository final-merge lookup — drop: `/plan-stages` step 5 says
+  it and reuses the existing `final_merge.py`; nothing to undo unknowingly
+- D-13 Changelog — drop: a repo rule already in `CLAUDE.md`
+- D-14 Ledger record format — entry — DECISIONS.md, merged with D-5
+- D-15 Starting state — drop: it only recorded this chain's baseline
+- D-16 Gating — drop: it only governed how this chain ran
+- D-17 Shared module — entry — DECISIONS.md ("The `repos` table is parsed
+  and validated in one module"), with S3's "start only through
+  `multi_repo.py start`"
+- D-18 Closeout record and script — entry — DECISIONS.md ("Closeout logic
+  lives in `multi_repo_close.py`")
+- S3 protocol rules (not frozen; from the S3 notes) — entry — DECISIONS.md
+  ("A session for a stage in another repository stays in the home clone"),
+  covering the home-clone and blocks-on-home-ledger rules
+
+For the final link:
+
+- The map above was applied without asking (D-16); show it to the operator
+  with the merge ask.
+- Left for the final link: the existing *Planning flow* entry on kept plans
+  (#381) and the new D-8 entry share the revisit condition "if one repo
+  legitimately runs several plans at once"; confirm keeping both or folding
+  one into the other.

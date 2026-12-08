@@ -1550,5 +1550,279 @@ class ParallelLoop(LoopBase):
             self.assertTrue(line.startswith("STATUS: bad-setting · CLAUDE_STAGE_MAX_PARALLEL"), (value, line))
 
 
+# --- multi-repository plans (#382) ---------------------------------------------
+
+EXAMPLE = SCRIPTS.parents[2] / "examples" / "multi-repo" / ".plan"
+EXAMPLE_URL = "https://git.example.invalid/acme/notify-client.git"
+HUB = "notify-hub"
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+           "GIT_CONFIG_NOSYSTEM": "1"}
+
+# Stands in for `claude -p` on a multi-repository plan: records its argv and
+# working folder, then marks its row `done` on the home plan branch and sends
+# it to origin (FAKE_MODES {stage: "silent"} does nothing instead).
+MULTI_FAKE = textwrap.dedent('''\
+    import json, os, re, subprocess, sys
+    args = sys.argv[1:]
+    prompt = args[args.index("-p") + 1]
+    stage = "SF" if prompt.split()[1] == "f" else "S" + prompt.split()[1]
+    with open(os.path.join(os.environ["FAKE_ARGV"], stage + ".json"), "w", encoding="utf-8") as fh:
+        json.dump({"argv": args, "cwd": os.getcwd()}, fh)
+    model = args[args.index("--model") + 1] if "--model" in args else "default"
+    print(json.dumps({"type": "system", "subtype": "init", "session_id": "fake-" + stage,
+                      "permissionMode": args[args.index("--permission-mode") + 1],
+                      "model": "claude-" + model + "-5-5"}), flush=True)
+    mode = json.loads(os.environ.get("FAKE_MODES", "{}")).get(stage, "done")
+    if mode == "done":
+        path = os.path.join(".plan", "LEDGER.md")
+        text = open(path, encoding="utf-8").read()
+        text = re.sub(r"^(\\| " + stage + r" [^|]+\\| )\\w[\\w-]*", r"\\g<1>done", text, count=1, flags=re.M)
+        open(path, "w", encoding="utf-8").write(text)
+        subprocess.run(["git", "commit", "-q", "-am", stage + " done"], check=True)
+        subprocess.run(["git", "push", "-q", "origin", "HEAD"], check=True)
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                      "result": stage + " " + mode, "session_id": "fake-" + stage}), flush=True)
+''')
+
+
+def run_git(repo, *args, check=True):
+    r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                       encoding="utf-8", env={**os.environ, **GIT_ENV})
+    if check and r.returncode:
+        raise AssertionError(f"git {' '.join(args)}: {r.stderr}")
+    return r.stdout.strip()
+
+
+class MultiRepoBase(unittest.TestCase):
+    """The `examples/multi-repo` plan in a home clone `notify-hub` on
+    `plan-notify-hub` and a sibling clone `notify-client`, each with a local
+    bare remote; the client's origin has `plan-notify-hub`, as bootstrap
+    leaves it. S0 lives in `notify-client`; S1 and SF at home."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.top = Path(self.tmp.name).resolve()
+        self.work = self.top / "work"
+        self.work.mkdir()
+        self.client_url = self.bare("notify-client")
+        self.client = self.clone(self.client_url, "notify-client")
+        self.home = self.work / HUB
+        self.home.mkdir()
+        run_git(self.home, "init", "-q", "-b", f"plan-{HUB}")
+        __import__("shutil").copytree(EXAMPLE, self.home / ".plan")
+        plan = (EXAMPLE / "PLAN.md").read_text(encoding="utf-8").replace(EXAMPLE_URL, self.client_url)
+        (self.home / ".plan" / "PLAN.md").write_text(plan, encoding="utf-8")
+        run_git(self.home, "add", "-A")
+        run_git(self.home, "commit", "-q", "-m", "plan")
+        run_git(self.home, "remote", "add", "origin", self.bare(HUB))
+        run_git(self.home, "push", "-q", "origin", f"plan-{HUB}")
+        run_git(self.home, "fetch", "-q", "origin")
+        self.fake = self.top / "fake_claude.py"
+        self.fake.write_text(MULTI_FAKE, encoding="utf-8")
+        self.argv_dir = self.top / "argv"
+        self.argv_dir.mkdir()
+
+    def bare(self, name):
+        path = self.top / "remotes" / f"{name}.git"
+        path.mkdir(parents=True)
+        run_git(path, "init", "-q", "--bare")
+        return str(path)
+
+    def clone(self, url, name, plan_branch=True):
+        """A sibling clone of `url` with one commit; its origin gets
+        `plan-notify-hub` unless `plan_branch` is False."""
+        path = self.work / name
+        run_git(self.top, "clone", "-q", url, str(path))
+        (path / "README.md").write_text(f"{name}\n", encoding="utf-8")
+        run_git(path, "add", "-A")
+        run_git(path, "commit", "-q", "-m", "init")
+        run_git(path, "push", "-q", "origin", "HEAD:refs/heads/" + (f"plan-{HUB}" if plan_branch else "main"))
+        run_git(path, "fetch", "-q", "origin")
+        return path
+
+    def set_plan(self, text):
+        (self.home / ".plan" / "PLAN.md").write_text(text, encoding="utf-8")
+        run_git(self.home, "commit", "-q", "-am", "plan change")
+        run_git(self.home, "push", "-q", "origin", f"plan-{HUB}")
+
+    def drive(self, modes=None):
+        config = self.top / "config"
+        config.mkdir(exist_ok=True)
+        env = {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "", "CLAUDE_CONFIG_DIR": str(config),
+               "CLAUDE_STAGE_MAX_PARALLEL": "8", "FAKE_ARGV": str(self.argv_dir),
+               "FAKE_MODES": json.dumps(modes or {}), **GIT_ENV}
+        with mock.patch.dict(os.environ, env):
+            driver = prl.Driver(self.home, dict(os.environ),
+                                launcher_argv=[sys.executable, str(self.fake)], grace_seconds=0)
+            driver.stagger = 0
+            driver.free_memory = lambda: 64_000.0
+            line = driver.run()
+        self.driver = driver
+        return line, prl.read_json(driver.status_path)
+
+    def launched(self, sid):
+        path = self.argv_dir / f"{sid}.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+    def events(self):
+        return (prl.state_dir(self.home, f"plan-{HUB}") / prl.EVENTS_FILE).read_text(encoding="utf-8").splitlines()
+
+
+class MultiRepoLaunch(MultiRepoBase):
+    def test_a_stage_in_another_repository_starts_through_multi_repo_start(self):
+        line, state = self.drive()
+        self.assertTrue(line.startswith("STATUS: plan-complete"), line)
+        branch, worktree = f"plan-{HUB}-s0", self.work / f"notify-client-{HUB}-s0"
+        # The worktree comes from the sibling clone, its branch cut from the client's plan branch.
+        self.assertEqual(run_git(worktree, "rev-parse", "--abbrev-ref", "HEAD"), branch)
+        self.assertEqual(Path(run_git(worktree, "rev-parse", "--path-format=absolute", "--git-common-dir")),
+                         self.client / ".git")
+        self.assertEqual(run_git(self.client, "rev-parse", f"refs/heads/{branch}"),
+                         run_git(self.client, "rev-parse", f"refs/remotes/origin/plan-{HUB}"))
+        # Its location row was committed on the home plan branch and sent to origin before S0 ran.
+        log = run_git(self.home, "log", "--format=%s", f"origin/plan-{HUB}")
+        self.assertIn(f"chore(plan): S0 starts in notify-client on {branch}", log.splitlines())
+        subjects = log.splitlines()  # newest first
+        self.assertGreater(subjects.index(f"chore(plan): S0 starts in notify-client on {branch}"),
+                           subjects.index("S0 done"))
+        ledger = run_git(self.home, "show", f"origin/plan-{HUB}:.plan/LEDGER.md")
+        self.assertEqual(prl.mr.parse_records(ledger),
+                         {"S0": {"repo": "notify-client", "branch": branch, "pr": ""}})
+        self.assertEqual([(s["id"], s["outcome"]) for s in state["stages"]],
+                         [("S0", "done"), ("S1", "done"), ("SF", "done")])
+
+    def test_the_launched_command_carries_the_sibling_paths(self):
+        self.drive()
+        s0, s1 = self.launched("S0"), self.launched("S1")
+        worktree = self.work / f"notify-client-{HUB}-s0"
+        argv = s0["argv"]
+        dirs = [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"]
+        self.assertEqual(dirs, [str(self.client), str(worktree)])
+        self.assertEqual(Path(s0["cwd"]).resolve(), self.home)  # the session stays in the home clone
+        self.assertNotIn("--add-dir", s1["argv"])  # a home stage is launched as before
+
+    def test_events_and_status_name_the_repository(self):
+        _, state = self.drive()
+        branch = f"plan-{HUB}-s0"
+        events = self.events()
+        self.assertIn(f"S0 started (sonnet, medium) in notify-client on {branch}", events)
+        self.assertIn(f"S0 finished: done in notify-client on {branch}", events)
+        self.assertIn("S1 started (sonnet, medium)", events)
+        self.assertIn("S1 finished: done", events)
+        s0 = state["stages"][0]
+        self.assertEqual((s0["repo"], s0["branch"]), ("notify-client", branch))
+        self.assertNotIn("repo", state["stages"][1])
+        with contextlib.redirect_stdout(out := io.StringIO()):
+            prl.main(["status", "--repo", str(self.home)])
+        rows = out.getvalue().splitlines()
+        self.assertTrue(any(r.startswith("  S0: done") and r.endswith(f"· in notify-client on {branch}")
+                            for r in rows), rows)
+        self.assertTrue(any(r.startswith("  S1: done") and "notify-client" not in r for r in rows), rows)
+
+    def test_a_halt_names_the_repository_and_branch(self):
+        line, _ = self.drive({"S0": "silent"})
+        self.assertTrue(line.startswith("STATUS: stage-dead"), line)
+        self.assertIn(f"it lives in notify-client on plan-{HUB}-s0, no PR opened", line)
+
+    def test_a_placement_failure_stops_that_stage(self):
+        squatter = self.work / f"notify-client-{HUB}-s0"
+        squatter.mkdir()
+        line, state = self.drive()
+        self.assertTrue(line.startswith("STATUS: stage-location"), line)
+        self.assertIn(str(squatter), line)
+        self.assertIsNone(self.launched("S0"))
+        self.assertEqual(state["stages"], [])
+
+
+class MultiRepoStartCheck(MultiRepoBase):
+    def test_every_problem_is_reported_at_once_and_nothing_starts(self):
+        plan = (self.home / ".plan" / "PLAN.md").read_text(encoding="utf-8")
+        other_url = self.bare("elsewhere")
+        lib_url = self.bare("notify-lib")
+        self.clone(lib_url, "notify-lib", plan_branch=False)
+        rows = (f"| notify-client | {other_url} | squash |\n"
+                f"| notify-docs | {self.top / 'remotes' / 'notify-docs.git'} | squash |\n"
+                f"| notify-lib | {lib_url} | squash |\n")
+        plan = plan.replace(f"| notify-client | {self.client_url} | squash |\n", rows)
+        self.set_plan(plan)
+        line, state = self.drive()
+        self.assertTrue(line.startswith("STATUS: repo-check · 3 problems"), line)
+        self.assertIn(f"{self.client} has origin {self.client_url}, but", line)   # origin mismatch
+        self.assertIn(f"no clone at {self.work / 'notify-docs'}", line)            # clone missing
+        self.assertIn(f"{self.work / 'notify-lib'} has no origin/plan-{HUB}", line)  # plan branch missing
+        self.assertEqual(state["stages"], [])
+        self.assertEqual(list(self.argv_dir.iterdir()), [])
+
+    def test_a_clone_that_is_not_a_git_repository_is_named(self):
+        __import__("shutil").rmtree(self.client / ".git")
+        problems = prl.check_repos(self.home, (self.home / ".plan" / "PLAN.md").read_text(encoding="utf-8"), HUB)
+        self.assertEqual(problems, [f"repo notify-client: {self.client} is not a git repository"])
+
+    def test_a_sound_plan_has_no_problems(self):
+        plan = (self.home / ".plan" / "PLAN.md").read_text(encoding="utf-8")
+        self.assertEqual(prl.check_repos(self.home, plan, HUB), [])
+
+    def test_a_plan_without_repositories_makes_no_git_call(self):
+        with mock.patch.object(prl, "git") as called:
+            self.assertEqual(prl.check_repos(self.home, PLAN, "demo"), [])
+        called.assert_not_called()
+
+
+class MultiRepoPrState(MultiRepoBase):
+    """The halt text reads a recorded PR's state through `multi_repo`'s
+    `pr_state`, with `gh` stubbed; the row URL must be a hosted one."""
+    PR = "https://git.example.invalid/acme/notify-client/pull/7"
+
+    class Source:
+        def read(self, name):
+            return (EXAMPLE / name).read_text(encoding="utf-8")
+
+    def where(self, returncode=0, stdout="", stderr=""):
+        driver = prl.Driver(self.home, {})
+        driver.run_cmd = lambda cmd, **kw: __import__("types").SimpleNamespace(
+            returncode=returncode, stdout=stdout, stderr=stderr)
+        record = {"id": "S0", "repo": "notify-client", "branch": f"plan-{HUB}-s0", "pr": self.PR}
+        return driver.where_halt(record, self.Source())
+
+    def test_an_open_pr_is_named_with_its_state(self):
+        data = {"state": "OPEN", "baseRefName": f"plan-{HUB}", "headRefName": f"plan-{HUB}-s0",
+                "headRepositoryOwner": {"login": "acme"}, "mergedAt": None}
+        self.assertEqual(self.where(stdout=json.dumps(data)),
+                         f"; it lives in notify-client on plan-{HUB}-s0, PR {self.PR} (open)")
+
+    def test_an_unreadable_state_is_said_not_guessed(self):
+        text = self.where(returncode=1, stderr="HTTP 401")
+        self.assertIn(f"PR {self.PR} (its state is unknown:", text)
+        self.assertIn("HTTP 401", text)
+
+
+class SeveralPlans(LoopBase):
+    def test_several_plan_branches_stop_and_are_named(self):
+        self.git("branch", "-m", "main")
+        for name in ("plan-alpha", "plan-beta", "plan-alpha-s0", "plan-beta-s2-redo-1"):
+            self.git("branch", name)
+        line, _ = self.drive()
+        self.assertEqual(line, "STATUS: several-plans · main is checked out and this clone has several plan "
+                               "branches (plan-alpha, plan-beta); check out the one to run (`git switch "
+                               "<branch>`), then run /plan-run-local again")
+        with contextlib.redirect_stderr(err := io.StringIO()):
+            self.assertEqual(prl.main(["next", "--repo", str(self.repo)]), 2)
+        self.assertIn("several plan branches (plan-alpha, plan-beta)", err.getvalue())
+
+    def test_one_plan_branch_is_named_in_the_protected_refusal(self):
+        self.git("branch", "-m", "main")
+        self.git("branch", "plan-alpha")
+        line, _ = self.drive()
+        self.assertEqual(line, "STATUS: protected-branch · main is protected; check out plan-alpha")
+
+    def test_the_checked_out_plan_branch_is_the_plan(self):
+        self.git("branch", "plan-other")
+        line, state = self.drive()
+        self.assertTrue(line.startswith("STATUS: gated"), line)
+        self.assertEqual(state["plan_branch"], "plan-demo")
+
+
 if __name__ == "__main__":
     unittest.main()

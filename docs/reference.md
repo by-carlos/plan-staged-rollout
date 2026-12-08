@@ -238,11 +238,13 @@ default.
 | `stage-limited` | A stage ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out: no reset time could be read, the reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS` (most often the weekly limit), or the stage hit or wrapped again right after a reset. Carry on after the reset with `--resume S<N>`. |
 | `usage-held` | The usage gate held the next stage on the 5-hour or weekly limit, and the latest reset among the limits holding it is past `CLAUDE_STAGE_MAX_WAIT_HOURS`. The stage never started; run again after the reset. |
 | `launch-mismatch` | A stage session started in another permission mode, model or effort than asked, such as Manual because auto mode is turned off or `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set, and was stopped before any work. |
-| `stage-location` | A stage in another repository could not be placed safely: its `## Stage locations` row in the ledger failed validation, or its sibling clone `../<name>` is missing or has another `origin`. The stage never started; the message names the repository and what to fix. |
+| `stage-location` | A stage in another repository could not be placed safely: its `## Stage locations` row in the ledger failed validation, its sibling clone `../<name>` is missing or has another `origin`, its worktree path is taken, or its location row could not be committed or pushed on the plan branch. The stage never started; the message names the repository and what to fix. |
+| `repo-check` | A multi-repository plan's sibling clones failed the check at the start of a run: a clone is missing, is not a git repository, has an `origin` other than its `## Repositories` row, or lacks `origin/plan-<slug>`. Every problem is listed at once and no stage was started. |
+| `several-plans` | The clone is on a protected branch and holds several `plan-*` branches; the message names them. Check out the one to run and start again. |
 | `driver-hung` | The driver's main loop made no progress for 5 minutes. Its watchdog stopped every stage session in flight and exited, naming the step it was on. |
 | `git-timeout` | A git command, most often the fetch before each stage, gave no answer within its time limit. Stages in flight ran to their end unread; the message names them. |
 | `stage-session-alive` | A stage session started by an earlier driver is still running. Nothing was started; the message names each such stage and its log. |
-| `not-logged-in`, `launcher-missing`, `version-too-old`, `bad-setting`, `bad-index`, `no-plan`, `protected-branch`, `branch-changed`, `already-running` | Nothing more was run; the message names the fix. |
+| `not-logged-in`, `launcher-missing`, `version-too-old`, `bad-setting`, `bad-index`, `no-plan`, `protected-branch`, `branch-changed`, `already-running` | Nothing more was run; the message names the fix (`protected-branch` names the plan branch to check out when there is one). |
 
 ## Naming
 

@@ -66,6 +66,19 @@ elsewhere. See 0.4.0 for the split.
   such a stage in the cloud or wherever the plugin's script is missing. A
   scripted test runs two stages of the multi-repository example end to end.
   The steps for a single-repository plan are unchanged.
+- **`/plan-run-local` drives stages in other repositories (#382, part 5).**
+  Before starting anything, the local driver checks every row of a plan's
+  `## Repositories` table: the sibling clone is present and is a git
+  repository, its `origin` matches the row, and it has
+  `origin/plan-<slug>`. It reports every problem in one `repo-check` stop.
+  A stage in another repository starts through `multi_repo.py start`: its
+  location row is committed and pushed on the home plan branch first, and
+  the session gets the sibling clone and the stage's worktree through
+  `--add-dir`. Events, `driver status` rows and halt messages name the
+  repository and branch, and a halt adds the stage's PR and its state. The
+  driver runs the checked-out plan branch only: on a protected branch it
+  names the plan branch to check out, or stops with `several-plans` and
+  names them all when the clone has more than one.
 
 ### Changed
 

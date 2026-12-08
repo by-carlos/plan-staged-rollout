@@ -28,9 +28,10 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   digest.** — no real plan ran inside the plan that built this, so a gate
   would have been a guess. Revisit: once a real plan's `plan-stages` row can
   be read off the log. Source: #226
-- **Plan versus ticket: a plan needs about 10 or more sessions, a solution
-  design, and something only a plan gives (parallel waves, risky writes
-  needing the evidence ledger, a review worth its cost) — all three tests
+- **Plan versus ticket: a plan needs 10 or more sessions (estimated as the
+  next entry says), a solution design, and something only a plan gives
+  (parallel waves, risky writes needing the evidence ledger, a review worth
+  its cost) — all three tests
   decisive, not about four sessions; `/plan-stages` asks what can be dropped
   or deferred and checks the shape table before decomposing. There is no
   other size metric, and work handled by `work-issue` gets no brief and no
@@ -39,6 +40,24 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   with no measured basis. Revisit: once the effort log holds the real session
   counts of five plans scaffolded under this line, or a plan that passed it
   is cut by a third or more of its stages. Source: #226, #357
+- **The plan line is tested before decomposing, in sessions: judged hours
+  (corrected by `estimates.py calibrate` when it reports a ratio) divided by
+  1.5 hours per session, as a range. Low end 10 or more passes; a range that
+  straddles 10 is borderline and counts as below, scaffolded only on the
+  user's explicit yes, recorded as a Decided frozen decision; high end under
+  10 fails. The check runs even when a ticket's AI prompt or a design
+  document prescribes a plan. Below the line, the agent offers the cheapest
+  shape from one ranked table (single session; chain of sessions with
+  handoffs; side sessions; subagents; chain of linked issues; plan), kept
+  identical in `commands/plan-stages.md` and the skill's *When NOT to use
+  it*. Stage count stays ruled out as a size metric.** — the line was a
+  judgement with nothing to measure, a borderline case passed by default,
+  and a prescribed plan skipped the check (#382 was scaffolded at 6–10
+  sessions, then run as a chain of sessions). 1.5 hours per session is a
+  starting value with no measured basis: the effort log records elapsed
+  time per session, not judged work per session. Revisit: with the line
+  above, or once five plans' estimated and logged session counts can be
+  compared. Source: #384
 - **`/plan-stages` ends by offering one session card per wave-0 stage, through
   `stage-run`'s desktop-app chip step; the printed command stays the handoff
   on every other surface.** — the desktop app can start top-level sessions,

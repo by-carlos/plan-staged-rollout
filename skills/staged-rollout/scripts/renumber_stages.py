@@ -18,7 +18,10 @@ What it does, in place and in one pass:
 
   * A stage is STARTED when its ledger status is not `todo`, when a
     `plan-<slug>-s<N>` branch exists (local or remote, redo branches included),
-    or when `.plan/BLOCKED.md` has a `### S<N>` section for it. A started stage
+    or when `.plan/BLOCKED.md` has a `### S<N>` section for it. In a plan
+    with a `## Repositories` table, a stage in another repository is also
+    started when the ledger's `## Stage locations` has its row, or (no row)
+    when its branch exists in the sibling clone `../<name>`. A started stage
     keeps its number -- it is already on branches, in PRs and in notes.
   * Every other stage, walking the index top to bottom, takes the next free
     plain number above the one before it. Stages that sit side by side in the
@@ -60,6 +63,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import multi_repo as mr  # noqa: E402
 
 ID_RE = re.compile(r"S(\d+)([a-z]?)|SF")
 CELL_ID_RE = re.compile(r"(S\d+[a-z]?|SF)(?:\s|$)")
@@ -204,6 +211,33 @@ def branch_stage_ids(repo, slug):
     return {f"S{m.group(1)}" for r in proc.stdout.split() if (m := pat.fullmatch(r))}
 
 
+def located_stage_ids(repo, slug, plan_text, ledger_text):
+    """Stage IDs started in another repository: a validated `## Stage
+    locations` row, or with none, a branch in the sibling clone. Empty for a
+    plan with no `## Repositories` table, which needs no extra git call."""
+    try:
+        repos = mr.parse_repos(plan_text)
+        if not repos:
+            return set()
+        home = mr.home_clone(repo)
+        stage_repo = mr.stage_repos(plan_text)
+        records = mr.parse_records(ledger_text)
+        found = set()
+        for sid, repo_name in stage_repo.items():
+            if sid in records:
+                mr.check_record(records[sid], sid, slug, repos, repo_name)
+                found.add(sid)
+            elif repo_name:
+                row = next((r for r in repos if r["name"] == repo_name), None)
+                if row is None:
+                    raise mr.StageStop(f"{sid}: repo {repo_name!r} names no row of {mr.REPOS_HEADING}")
+                if sid in branch_stage_ids(mr.check_clone(home, row), slug):
+                    found.add(sid)
+        return found
+    except (mr.StageStop, mr.PlanFormatError) as e:
+        raise Refusal(f"cannot tell which stages in other repositories have started: {e}") from None
+
+
 def safe_file(plan_dir, name, must_exist=True):
     """The path of `name` inside `plan_dir`, or a Refusal."""
     path = plan_dir / name
@@ -313,9 +347,11 @@ def renumber(plan_dir, slug, branch_ids=None):
     plan_text = read_text(plan_path)
     stages = parse_index(plan_text)
     blocked = blocked_ids(read_text(blocked_path)) if blocked_path.exists() else set()
+    ledger_text = read_text(ledger_path)
     if branch_ids is None:
-        branch_ids = branch_stage_ids(plan_dir.resolve().parent, slug)
-    assign_numbers(stages, parse_ledger(read_text(ledger_path)), blocked, branch_ids)
+        repo = plan_dir.resolve().parent
+        branch_ids = branch_stage_ids(repo, slug) | located_stage_ids(repo, slug, plan_text, ledger_text)
+    assign_numbers(stages, parse_ledger(ledger_text), blocked, branch_ids)
 
     moved = [s for s in stages if s.new_file != s.old_file]
     id_map = {s.id[1:]: s.final_id()[1:] for s in stages if s.final_id() != s.id}

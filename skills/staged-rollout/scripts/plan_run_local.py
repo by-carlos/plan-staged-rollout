@@ -166,6 +166,7 @@ from pathlib import Path
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import multi_repo as mr  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
     LABELS, MAX_WAIT_HOURS, RESET_MARGIN_SECONDS, START_AT_ONCE, WINDOWS, clock_text, current)
@@ -253,14 +254,18 @@ def parse_index(text: str) -> list[dict]:
         row = dict(zip(header, cells))
         depends = row.get("depends", "")
         gate = row.get("gate", "").strip("` ").lower()
-        stages.append({
+        stage = {
             "id": m.group(1),
             "name": cells[0],
             "depends": [] if depends in NO_VALUE else DEP_RE.findall(depends),
             "model": "" if row.get("model", "") in NO_VALUE else row["model"].strip("` "),
             "effort": "" if row.get("effort", "") in NO_VALUE else row["effort"].strip("` ").lower(),
             "gate": "auto" if gate in NO_VALUE else gate,
-        })
+        }
+        repo = row.get("repo", "").strip("` ")
+        if repo not in NO_VALUE:  # a stage in another repository (#382); home stages carry no key
+            stage["repo"] = repo
+        stages.append(stage)
     if header is None or not stages:
         raise PlanError("the stage index has no rows")
     return stages
@@ -871,6 +876,19 @@ def stage_heads(repo: Path, plan_branch: str, stage_id: str) -> dict[str, str]:
         r = git(repo, "for-each-ref", "--format=%(objectname)\t%(refname)", "refs/heads")
     heads = (line.split("\t", 1) for line in r.stdout.splitlines() if "\t" in line)
     return {ref.strip(): sha for sha, ref in heads if want.match(ref.strip())}
+
+
+def stage_clone(repo: Path, plan_branch: str, stage_id: str, plan_text: str | None,
+                ledger_text: str | None) -> Path:
+    """The clone a stage's branches live in: `repo` (home), or, for a stage in
+    another repository, the sibling clone its `## Stage locations` row names
+    (validated), else its `repo` cell. Raises mr.StageStop or
+    mr.PlanFormatError when that cannot be told safely."""
+    if not plan_text:
+        return repo
+    slug = plan_branch.removeprefix("plan-")
+    where = mr.locate(repo, plan_text, ledger_text or "", slug, stage_id)
+    return repo if where is None else Path(where["clone"])
 
 
 def current_branch(repo: Path) -> str:
@@ -1703,9 +1721,10 @@ class Driver:
                 self.past_gate.append(stage["id"])
             first = [sid for sid in first if sid != stage["id"]]
             self.retry.pop(stage["id"], None)
-            self.start(stage, cmd, conf, ledger)
+            self.start(stage, cmd, conf, ledger, source)
 
-    def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict) -> None:
+    def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict,
+              source: PlanSource | None = None) -> None:
         """Start one stage session and hand its stream to a watching thread."""
         sid = stage["id"]
         start = self.now_readings()
@@ -1714,7 +1733,14 @@ class Driver:
                   "gate": stage["gate"], "started": now(),
                   "log": str(self.dir / f"{sid}.jsonl"), "wrapped": None}
         self.step(f"listing {sid}'s stage branches before it starts")
-        heads = stage_heads(self.repo, self.branch, sid)
+        try:  # a stage in another repository has its branches in that clone
+            where = self.repo if source is None else stage_clone(
+                self.repo, self.branch, sid, source.read("PLAN.md"), source.read("LEDGER.md"))
+        except (mr.StageStop, mr.PlanFormatError) as e:
+            self.ended.add(sid)
+            self.halt("stage-location", f"{sid}: {e}", stage=sid)
+            return
+        heads = stage_heads(where, self.branch, sid)
         self.doing = f"starting {sid}'s session"
         log = Path(record["log"])
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -1739,7 +1765,7 @@ class Driver:
             raise
         record["pid"] = proc.pid
         with self.lock:
-            self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads,
+            self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads, "where": where,
                                  "before": ledger.get(sid, {}).get("status", "todo"), "start": start,
                                  "marker": marker}
             self.state["in_flight"].append(record)
@@ -1806,7 +1832,7 @@ class Driver:
             return
         source.refresh()
         after, now_blocked = self.read_row(source, sid)
-        pushed = stage_heads(self.repo, self.branch, sid) not in ({}, heads)
+        pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
         limited = ran["limit"] is not None
         result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
         if result not in ("done", "stage-blocked") and self.grace:
@@ -1815,7 +1841,7 @@ class Driver:
             self.step(f"reading {sid}'s result from the pushed plan again")
             source.refresh()
             after, now_blocked = self.read_row(source, sid)
-            pushed = stage_heads(self.repo, self.branch, sid) not in ({}, heads)
+            pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
             result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
         record.update({"outcome": result, "pushed": pushed, "row": after})
         self.add_samples(record)

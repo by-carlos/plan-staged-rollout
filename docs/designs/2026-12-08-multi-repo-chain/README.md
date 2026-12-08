@@ -172,13 +172,17 @@ In force for every link. "Stage" below means a stage of the multi-repository
 - **D-13 — Changelog** *(Decided — repo rule)*. Every stage adds its entry
   under `## [Unreleased]` in `CHANGELOG.md`; no version bump, no versioned
   heading.
-- **D-14 — Ledger record format** *(Default for now — revisit in S1)*. The
-  exact wording of the "where a stage lives" record is S1's to choose, under
-  two constraints: the ledger table's existing columns are not changed or
-  reordered, and the record lives in its own `##` section of `LEDGER.md`,
-  never under `## Status` (the four ledger readers — the session-start hook,
-  `plan_run_local.py`, `renumber_stages.py` and `ledger_slice.py` — would
-  misread it there).
+- **D-14 — Ledger record format** *(Decided — S1)*. The record is a
+  `## Stage locations` section of `LEDGER.md`, between `## Status` and
+  `## Notes`, holding a table `| Stage | Repo | Branch | PR |`: one row per
+  stage outside home, keyed by the bare stage ID, updated in place (a redo
+  replaces the branch), `—` in PR while in flight. A home stage has no row;
+  an absent section means no stage lives elsewhere. Only `multi_repo.py`
+  writes it (`start`, `record-pr`). The ledger table's existing columns are
+  unchanged, and the section is never under `## Status` (the four ledger
+  readers — the session-start hook, `plan_run_local.py`,
+  `renumber_stages.py` and `ledger_slice.py` — read only that section as
+  status; `ledger_slice.py` prints this one in its plan-wide part).
 - **D-17 — One shared multi-repository module** *(Decided — review F1, F2)*.
   `skills/staged-rollout/scripts/multi_repo.py` holds the `repos` table
   parser and validator (S0 creates the parser, S1 extends it) and the

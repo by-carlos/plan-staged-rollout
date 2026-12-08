@@ -24,6 +24,21 @@ elsewhere. See 0.4.0 for the split.
   repository's sibling clone after the same commit OK. A plan without the
   table works exactly as before. Running stages in other repositories comes
   in later parts.
+- **A stage in another repository can be started and found (#382, part 2).**
+  The ledger gains a `## Stage locations` section, one row per stage outside
+  home (`Stage | Repo | Branch | PR`), written when the stage starts and
+  given its PR link when the PR opens. `scripts/multi_repo.py start` checks
+  the sibling clone `../<name>` (present, a git repository, `origin` matching
+  the plan's URL), fetches it, cuts `plan-<slug>-s<N>` from
+  `origin/plan-<slug>` with no upstream, makes the worktree
+  `../<name>-<slug>-s<N>` and writes the row; a branch the stage already has
+  is resumed. Every reader validates a row first (the repository is a listed
+  one, the branch is the stage's, the PR belongs to that repository), and a
+  PR lookup that fails stops with the repository and the call named instead
+  of guessing. The local runner looks for a stage's branches in the clone it
+  lives in, stopping with `STATUS: stage-location` when that cannot be told
+  safely, and `renumber_stages.py` counts a stage in another repository as
+  started. Nothing changes for a plan without a `## Repositories` table.
 
 ### Changed
 

@@ -46,7 +46,7 @@ delete it from a single-repository plan. Its own `##` section, never under
 
 ## Notes
 
-As-built notes, acceptance evidence, gotchas, handoff notes, follow-ups. One
+As-built notes, acceptance evidence, gotchas, handoff notes, parked work. One
 block per stage; sessions read only the blocks of their `depends` stages.
 
 ### S0 <stage name>
@@ -94,8 +94,12 @@ _(empty)_
               "Recording a block", "The discovered case".
   skipped   — one-line reason; if this stage owned acceptance/verification
               work nothing else covers, say so here too, so SF sees it.
-  follow-up — a shortcut or scope-creep item spotted here that became (or
-              should become) its own stage; name it so the review stage sees it.
+  parked    — work spotted here that this plan will not do (a shortcut, a
+              scope-creep item, a stage left out): one line each under a
+              `#### Parked` heading. The finish step writes each as a
+              self-contained entry in PARKED.md, where the final review sees
+              it (PLAN.md, "Scope discipline" and finish step 5). No stage
+              files an issue.
   added     — a stage added after the scaffold opens its notes block with its
               `Added by` line and the scope referee's verdict (PLAN.md,
               "Adding a stage").

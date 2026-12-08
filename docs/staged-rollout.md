@@ -137,8 +137,8 @@ In order, it:
   `S12b`). A stage is too big when a run of it would need more than 4 of your
   messages or more than an hour of active time; aim for about 0.4 hours. A
   wait measured in days (a soak period, a vendor's reply) is never a stage:
-  it is recorded as a dated follow-up, and the review stage files it as an
-  issue. A stage that deploys or changes a running system is marked
+  it is recorded as a dated follow-up in the plan's parked work, and closeout
+  files it as an issue after your yes. A stage that deploys or changes a running system is marked
   `gate: live`: no driver fires it, and only one runs at a time;
 - **adds the review stage**, `SF`, as the last stage (see
   [Review](#3-review--the-last-stage));
@@ -434,26 +434,31 @@ Planning always adds `SF: plan review` (run it with `stage-run f`, or ask to
 "run the review stage"). It is always the **last** stage: nothing is ever
 numbered after it, and it adds no stages of its own beyond a capped fix (below). It is the one stage
 allowed to read the *entire* ledger: every note, gotcha, shortcut and known gap
-from every stage. **It lists; it never implements product code.** Its first
-job is the loose ends: each becomes exactly one of three things:
+from every stage. **It lists; it never implements product code, and it files
+no issue.** Its first job is the loose ends: each becomes exactly one of two
+things:
 
 ```mermaid
 flowchart LR
-    finding([A loose end<br/>in the ledger]) --> issue["<b>An issue</b><br/>filed as its own ticket,<br/>a dated follow-up for a long wait"]
-    finding --> later["<b>A later plan</b><br/>named in the programme"]
+    finding([A loose end<br/>in the ledger]) --> parked["<b>Parked</b><br/>an entry in PARKED.md,<br/>a dated follow-up for a long wait"]
     finding --> wontfix["<b>Accepted, won't fix</b><br/>with a one-line reason"]
 ```
 
-- **An issue**, for work that belongs in its own ticket. A wait measured in
-  days is a **dated follow-up**: the issue states the date, the exact check,
-  the pass condition (with the reason for its threshold) and what to do if it
-  fails. Nothing is scheduled. With you present, SF files it after your yes;
-  unattended, it files nothing and lists it for closeout, which copies the list
-  into the final PR body.
-- **A later plan**, for work that belongs to a later plan of the programme.
-  Start it later with its own `plan-stages`.
+- **Parked**, for work that belongs in its own ticket or a later plan of the
+  programme. It joins what earlier stages parked in `.plan/PARKED.md`; no
+  stage files an issue. A wait measured in days is a **dated follow-up**: its
+  entry states the date, the exact check, the pass condition (with the reason
+  for its threshold) and what to do if it fails. Nothing is scheduled.
 - **Accepted, won't fix**, with a one-line reason, so the gap is a decision
   instead of a surprise.
+
+On a clean pass, SF then reads the whole parked list and **proposes the issue
+set**: which entries each issue absorbs, why that work piled up, how the
+issues link (a parent with its children, or related), and which clusters are a
+plan's worth of work, filed as a tracking issue for a later plan. Findings are
+not issues: a hundred entries may become two issues or two hundred. Closeout
+shows you that set once and files it in one batch after your yes; unattended,
+nothing is filed and the final PR shows the set as proposed.
 
 **One exception: a fix.** Never a feature. When SF finds a requirement, a Done
 check or a regression that fails, it can add a `Fix: …` stage before itself,
@@ -462,8 +467,8 @@ stops the plan in every mode. An unattended SF that finds a fix stops and asks
 instead of adding one. The review then runs again from the top, and only a
 clean pass writes the decision triage and the README update.
 
-Its acceptance check: every loose end in the notes is either an issue, a later
-plan, a fix or explicitly closed.
+Its acceptance check: every loose end in the notes is either parked, a fix or
+explicitly closed.
 
 ### Which decisions outlive the plan
 

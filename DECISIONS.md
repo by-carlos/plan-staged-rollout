@@ -91,6 +91,23 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   failure, and nothing is scheduled.** — a wait row would put a non-stage in
   the stage table, and scheduling is outside the plugin's tools.
   Revisit: if the plugin gains a reminder tool. Source: #227
+- **No stage files an issue, `SF` included: stages append self-contained
+  entries to `.plan/PARKED.md` in the plan-branch commit that records them
+  `done` (`SF` on its own branch, since nothing runs beside it), never
+  editing another's entry; `SF`, on its clean pass only, has one subagent on
+  its own declared model and effort rewrite the proposed issue set from
+  scratch; `/plan-close` presents it once and files it in one `create-issue`
+  batch after a person's yes, recording where each entry went before the PR
+  body is written. Unattended runs file nothing.** — a real plan run filed
+  100+ separate, unlinked issues, many of which belonged together or were a
+  plan of their own; findings are not issues. Rejected: closeout runs the
+  analysis (judgement work in a gates-and-cleanup step on Sonnet/medium,
+  re-run on every closeout pass, never committed for review); each stage
+  analyses as it writes (it sees only the entries so far, and stages editing
+  each other's entries conflict on replay); no analysis, a flat list (the
+  100+ unlinked issues). Plans scaffolded before this change are not
+  migrated and are walked flat at closeout. Revisit: if real proposed sets
+  are routinely rewritten by hand at closeout. Source: #395, #391
 - **Stage IDs are plain numbers plus `SF`, in running order; a suffixed ID
   (`S12b`) is never created but is still read.** — a started stage keeps its
   ID, so plans in flight keep running. Revisit: once no plan in flight carries

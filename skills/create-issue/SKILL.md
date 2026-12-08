@@ -13,9 +13,10 @@ gather -> floor test -> draft -> gap review (Sonnet) -> estimate
        -> approval gate -> post -> read back and diff
 ```
 
-A run that files several related tickets together (a design and its child
-tickets, a split) keeps these steps and runs them once for the whole batch:
-see **Batch mode** below. A single ticket follows the steps as written.
+A run that files several related tickets together (one or more designs,
+each with its child tickets, standalone tickets beside them, a split) keeps
+these steps and runs them once for the whole batch: see **Batch mode**
+below. A single ticket follows the steps as written.
 
 The design lives in `${CLAUDE_PLUGIN_ROOT}/tickets/references/`:
 `template-schema.md` (what a template can say), `adapter-contract.md` (how a
@@ -410,9 +411,12 @@ After the run's last read-back, write the tally line (step 6).
 ## Batch mode
 
 A run that drafts two or more related tickets to post together: a design
-and its child tickets, or a split. Every step above still runs for every
-draft, each in its own subfolder; what changes is that each costly step runs
-once for the batch instead of once per draft.
+and its child tickets, several designs each with its own children, tickets
+that stand alone beside them, or a split. Each child names its own parent,
+and a standalone ticket names none; the batch keeps one drafter, one
+reviewer and one approval table however many parents it holds. Every step
+above still runs for every draft, each in its own subfolder; what changes is
+that each costly step runs once for the batch instead of once per draft.
 
 1. **One drafter.** Draft in this session, or send one foreground drafter
    (`model: "sonnet"`, `effort: "medium"`) that writes every draft's
@@ -473,7 +477,8 @@ once for the batch instead of once per draft.
    first".
 7. **Post in order.** After "Post all", post each ticket only after every
    ticket it references (`@batch:`): each parent before its children, so
-   with two parents, either parent and then its children. One adapter call
+   with two parents, either parent and then its children. A standalone
+   ticket references no draft and can post at any point. One adapter call
    per ticket as step 7 says; each create records the new key in the
    draft's folder, and the next ticket's build reads it, so no draft is
    edited after the approval. A refusal naming a draft to post first means

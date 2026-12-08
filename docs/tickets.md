@@ -61,9 +61,11 @@ when the tracker's adapter isn't available). It does steps 1–5, shows the
 preview without asking **Post it?**, and says plainly that nothing was
 posted.
 
-**Several related tickets at once** (a design and its child tickets, or a
-split) run as one batch: one drafter, one reviewer for the whole batch, and
-one table that asks **Post all?** (post all, edit some, or don't post). A
+**Several related tickets at once** (one or more designs, each with its
+child tickets, standalone tickets beside them, or a split) run as one batch:
+one drafter, one reviewer for the whole batch, and one table that asks
+**Post all?** (post all, edit some, or don't post). Each parent is posted
+before its children, so each child is linked to its own parent. A
 child of a design that was already reviewed gets a lighter review that
 skips the design questions, and its body is kept short, with a link to
 the parent for the rest.

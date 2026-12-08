@@ -115,6 +115,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`create-issue` says plainly that one batch can hold several parents
+  (#394).** Its batch mode and the tickets guide now describe a batch as one
+  or more designs, each with its own children, plus standalone tickets, with
+  one reviewer and one approval table for all of them. Each parent posts
+  before its children; a standalone ticket can post at any point. Nothing in
+  the code changed: a batch was never limited to one parent, only the
+  wording read that way. A new test files two parents, their children and a
+  standalone ticket in one batch.
 - **Values shared between stages live in Frozen decisions (#336).** A value
   that an earlier stage may still settle or change and a later stage uses (a
   version, a name, a path) now gets its own entry, and stage files point to it

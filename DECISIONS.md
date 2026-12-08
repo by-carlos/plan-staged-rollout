@@ -120,6 +120,13 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   threshold is arbitrary and noisy, and the session that drifted is the worst
   judge of its own drift. Revisit: if real plans show the referee too quiet or
   too noisy. Source: #229
+- **On a "different plan" verdict the person is shown the stage's `Impact:`
+  and `Cost:` before choosing, and neither is ever given to the referee,
+  directly or through the ledger.** — the session writing them wants the
+  stage, so its label must not sway the verdict, and a referee that worked
+  them out itself would need the whole plan and stop being an outside view.
+  Revisit: if people still carry on with stages that are later reverted.
+  Source: #334
 - **Inside a running stage, drift is prevented, not caught: a stage's
   Acceptance is its stop line, so more of the same work after it passes is a
   new stage through the scope referee, and each stage records an

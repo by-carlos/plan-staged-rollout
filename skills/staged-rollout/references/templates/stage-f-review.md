@@ -56,7 +56,7 @@ and it never adds a stage — the one exception is a capped, user-approved
   end too. Judge it against that stage's Goal and the Outcome: a routine
   touch (a shared helper, a fixture) is **accepted, won't fix** with its
   one-line reason; work of a different kind than the stage was for is drift,
-  and goes to an issue or a later plan like any other loose end.
+  and is parked like any other loose end.
 - [ ] **Risk evidence.** List each stage whose `## Artifacts` backticked paths
   match a risk path, as `references/risk-paths.md` defines it (the plugin's
   `skills/staged-rollout/references/risk-paths.md`, plus any `Risk paths:` line
@@ -70,18 +70,25 @@ and it never adds a stage — the one exception is a capped, user-approved
   missing from the `Coverage` list or changed since it was written. A missing
   check is resolved like any loose end; it becomes a `Fix:` stage only under
   the fix rule below.
+- [ ] Read `.plan/PARKED.md` › `## Entries`: the work earlier stages parked.
+  An entry, and the `#### Parked` line in a stage's notes block it came
+  from, is already recorded, so it is not a loose end to resolve again; the
+  analysis below reads it.
 - [ ] For each loose end, resolve it into exactly one outcome:
-  - **Issue** — work that belongs in its own ticket, including a **dated
-    follow-up** for a wait measured in days. A dated follow-up's body states
-    the **date**, the **exact check** to make, the **pass condition** (with
-    the basis for its threshold) and the **action on failure**; nothing is
-    scheduled. Attended: file it through `create-issue` after the user's yes.
-    Unattended: file nothing; record it under a `closeout will list` heading
-    in this stage's ledger notes, and `/plan-close` copies it into the final
-    PR body.
-  - **Later plan** — work for a later plan of the programme (the programme
-    index, `PROGRAMME.md` at the repository root, names it). Unattended:
-    record it under the same `closeout will list` heading.
+  - **Parked** — work that belongs in its own ticket or in a later plan of
+    the programme (the programme index, `PROGRAMME.md` at the repository root,
+    names it), including a **dated follow-up** for a wait measured in days,
+    whose entry states the **date**, the **exact check** to make, the **pass
+    condition** (with the basis for its threshold) and the **action on
+    failure**; nothing is scheduled. Append it to `.plan/PARKED.md` ›
+    `## Entries` as a self-contained entry, in that file's shape, on this
+    stage's branch: `SF` runs after every other stage, so nothing else
+    appends while it works, and the analysis below must see its entries. A
+    redo appends only the loose ends it adds. **This stage files no issue, in
+    any mode**: `/plan-close` files the set the analysis proposes, after a
+    person's yes. A plan with no `PARKED.md` (scaffolded before it existed)
+    records these under a `closeout will list` heading in this stage's
+    ledger notes instead, as before.
   - **Accepted, won't fix** — write a one-line reason in the ledger so the
     gap is a decision, not a surprise.
   - **Exception — a fix.** Never a feature. A fix names the requirement,
@@ -101,8 +108,8 @@ and it never adds a stage — the one exception is a capped, user-approved
       stage then re-runs **from the top** as a redo, with the narrower read scope
       in the header.
     - *Documentation waits.* A pass that adds a fix writes none of the
-      Decision triage and README steps below — they run only on a clean pass,
-      the redo that finds nothing to fix.
+      Decision triage, Parked work analysis and README steps below — they run
+      only on a clean pass, the redo that finds nothing to fix.
     - *Unattended.* Unattended, this stage stops and asks: it records a block
       through the plan's *Recording a block* path instead of adding the fix.
 - [ ] Write one coverage line per stage notes block into this stage's own
@@ -119,8 +126,8 @@ and it never adds a stage — the one exception is a capped, user-approved
 ### Decision triage
 
 Runs only on a clean pass — no fix added by this run of the stage. If the
-loose-end step added a fix, skip this section and the next, record the fix and
-stop at the finish protocol.
+loose-end step added a fix, skip this section and the two after it, record the
+fix and stop at the finish protocol.
 
 - [ ] **Find the target.** Adopt what the repository already has, per the
   spec's *Where it lives*: an existing ADR folder takes the ADRs, an existing
@@ -154,6 +161,26 @@ stop at the finish protocol.
   `applied unattended — merging the plan→main PR approves it`). Closeout
   copies this list into the plan→main PR body.
 
+### Parked work analysis
+
+Clean pass only, beside the decision triage: a pass that adds a fix skips
+it, so a `Fix:` redo does not run it twice. It proposes; it files nothing.
+Skip it when the plan has no `.plan/PARKED.md`.
+
+- [ ] **Dispatch one subagent** on this stage's own `model` and `effort` from
+  the stage index, never a heavier one for a long list. Its brief is
+  `.plan/parked-analysis.md` (the plugin's
+  `skills/staged-rollout/references/templates/parked-analysis.md` when the
+  plan carries no copy): "Read `<that path>` and do exactly what it says."
+  It rewrites `## Proposed issue set` in `.plan/PARKED.md` from scratch: each
+  proposed issue lists the entries it absorbs, their shared cause and its
+  links, a parent carries its design in full, and a plan-sized cluster is a
+  tracking issue for a later plan with its draft `/plan-stages` outcome
+  line.
+- [ ] **Commit `.plan/PARKED.md`** on this stage's branch, parents' designs
+  and all, in one commit. Its `### For the closeout Lessons` lines are read
+  by `/plan-close` as Lessons evidence.
+
 ### README, pointer line and cold reader
 
 Clean pass only, as above.
@@ -182,14 +209,14 @@ ledger. Re-running the stage resumes from the first unticked box. -->
 
 ## Acceptance
 
-- Every loose end captured from the ledger has exactly one outcome: an issue
-  (filed, or listed under `closeout will list` when unattended — a dated
-  follow-up carrying its date, exact check, pass condition and action on
-  failure), a later plan, an accepted-won't-fix reason, or a fix recorded in
-  the `#### Fixes` list (never more than 3) — paste the resulting list into
-  the ledger notes as evidence.
-- A pass that added a fix wrote no decisions entry, README change or pointer
-  line. On a clean pass, the rest of this list holds:
+- Every loose end captured from the ledger has exactly one outcome: a
+  `.plan/PARKED.md` entry (a dated follow-up carrying its date, exact check,
+  pass condition and action on failure), an accepted-won't-fix reason, or a
+  fix recorded in the `#### Fixes` list (never more than 3) — paste the
+  resulting list into the ledger notes as evidence. No issue was filed.
+- A pass that added a fix wrote no decisions entry, README change, pointer
+  line or proposed issue set. On a clean pass, the rest of this list holds:
+- `.plan/PARKED.md` › `## Proposed issue set` was rewritten by this pass.
 - Every frozen decision has an outcome in the `#### Kept decisions` list in the
   ledger notes, with how the list was approved, and every entry or ADR on it
   exists at its target path.
@@ -201,7 +228,8 @@ ledger. Re-running the stage resumes from the first unticked box. -->
 ## Artifacts
 
 <Any `Fix: …` stage (index row, ledger row and stage file) this review added,
-none expected; the decisions record it wrote (`DECISIONS.md` or the adopted document, and any
+none expected; `.plan/PARKED.md` (its entries and the proposed issue set);
+the decisions record it wrote (`DECISIONS.md` or the adopted document, and any
 ADRs); the README or module doc it updated; the agent instructions file that
 gained the pointer line. No product code — this stage writes documentation
 only.>

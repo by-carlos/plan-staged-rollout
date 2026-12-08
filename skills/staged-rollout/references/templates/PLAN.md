@@ -344,16 +344,17 @@ one never does, so most sessions never meet it.
      - **close this plan** as a milestone — add no stage here: mark the
        remaining stages `skipped` in `LEDGER.md` with the reason, run `SF`
        and closeout, and bootstrap a new plan for the new direction.
-     - **leave it out** — add no stage: record the work as a follow-up in
-       the `LEDGER.md` notes block of the stage that asked for it, or in
-       `SF`'s notes block when a person was adding it by hand.
+     - **leave it out** — add no stage: record the work as parked work
+       (*Scope discipline*, step 6) for the stage that asked for it, or for
+       `SF` when a person was adding it by hand; it reaches `.plan/PARKED.md`
+       at that stage's finish.
 2. **Record each added stage** as the first line of its notes block in
    `LEDGER.md`: `Added by <S<N> | hand> — <why> — referee: <verdict>`, plus
    ` → <choice>` after a **different plan** answer. A recorded line settles
    that stage: it is never refereed again, including on a redo.
-3. **Unattended, no stage is added.** The work goes in this stage's notes
-   block as a follow-up (*Scope discipline*, step 6), where the final review
-   finds it; the referee runs when a person later adds it.
+3. **Unattended, no stage is added.** The work is recorded as parked work
+   (*Scope discipline*, step 6), which reaches `.plan/PARKED.md` where the
+   final review finds it; the referee runs when a person later adds it.
 
 ## Operating protocol (every stage session)
 
@@ -640,10 +641,17 @@ with the changes in *A stage in another repository*, below. Every other stage
    the stage is finished. More of the same work — a proof of concept
    hardened into the production build, one more feature in the same files —
    is a new stage however natural the next step looks, and it is handled
-   exactly as above: a note, then the scope referee when attended, a
-   follow-up note when unattended. Work that crosses `## Requirements` ›
+   exactly as above: a note, then the scope referee when attended, parked
+   work when unattended. Work that crosses `## Requirements` ›
    **Outcome** or **Out of scope** is handled the same way before Acceptance
    passes too.
+   **Parked work** is work this stage found and will not do, and that no
+   stage of this plan will: a follow-up, a stage left out, a shortcut that
+   needs its own ticket. List each under a `#### Parked` heading in this
+   stage's notes block as you find it, one line each; finish step 5 writes
+   them to `.plan/PARKED.md`. **No stage session files an issue, the final
+   review (`SF`) included**: the final review proposes the issue set, and
+   `/plan-close` files it after a person's yes.
 7. **Finish protocol (required):**
    1. Run the stage's **Acceptance** checks; paste the real output into the
       stage's notes block in `LEDGER.md`. When S0's notes block holds a
@@ -741,13 +749,25 @@ with the changes in *A stage in another repository*, below. Every other stage
       `Actuals waived: <reason>` to the block instead. Commit the line with
       the `done` row and run the check again. With the check passing, flip the
       stage's row to `done` as a direct commit on the plan branch and push. The `done` edit lives on the plan branch, after the merge —
-      never on the stage branch. If the merge doesn't happen this session,
+      never on the stage branch.
+      **Parked work goes in the same commit.** For each line under the
+      stage's `#### Parked` heading (step 6), append one entry to
+      `.plan/PARKED.md` › `## Entries`, in the shape that file's comment
+      gives: self-contained, so a reader who never opens the ledger can act
+      on it, and carrying a wait's date, check, pass condition and action on
+      failure when it is one. Never edit another stage's entry: a suspected
+      duplicate is a new entry with a `Duplicates: <title>` line. A plan with
+      no `PARKED.md` (scaffolded before it existed) keeps the list in the
+      notes block, as before. A later session finishing this bookkeeping for
+      a stage it did not work writes the entries from that list. `SF` is the
+      exception: it writes its entries on its own branch, before its
+      analysis (`stage-f-review.md`), so its finish appends none. If the merge doesn't happen this session,
       leave the row `doing` and end anyway; the next session's preflight
       (step 0.5) completes this bookkeeping when it finds the merged PR.
       **If a sibling stage is running, this write races.** Both sessions
       commit directly on the plan branch, so: make the edit *after* the
-      fast-forward (never before), touch only your own row, and push
-      immediately. If the clone is dirty on arrival and the change isn't
+      fast-forward (never before), touch only your own row and append only
+      your own `PARKED.md` entries, and push immediately. If the clone is dirty on arrival and the change isn't
       yours — a sibling's session is mid-edit in this same clone — wait and
       retry rather than committing on top of it or folding it into your own
       commit; that is the one case the push-race handling below doesn't cover,
@@ -757,8 +777,8 @@ with the changes in *A stage in another repository*, below. Every other stage
       origin plan-<slug>`), then push again. **Never
       force-push the plan branch**: last-writer-wins would erase the
       sibling's `done` row. If the replay conflicts, both rows are wanted —
-      the two edits touch adjacent lines of the same table, so resolve by
-      keeping **both**.
+      the two edits touch adjacent lines of the same table, or append to the
+      end of the same `PARKED.md` list, so resolve by keeping **both**.
 
       **Then tear the worktree down, from the clone.** If the stage worktree
       is clean and fully pushed, remove it and delete the merged stage branch:

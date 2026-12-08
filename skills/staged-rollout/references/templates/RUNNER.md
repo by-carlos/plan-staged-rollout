@@ -195,9 +195,15 @@ You know about one stage and nothing else.
 - Do not send a notification of any kind — no email, no message, no comment
   written to be read as one.
 - Unattended (§3), do not add a stage. Work that belongs in a new stage is
-  written as a follow-up in this stage's notes block, where the final review
-  finds it; adding a stage passes the scope referee (`.plan/PLAN.md`,
-  *Adding a stage*), which needs a person present.
+  parked work: listed under this stage's `#### Parked` heading and written to
+  `.plan/PARKED.md` at the finish (`.plan/PLAN.md`, *Scope discipline* and
+  finish step 5), where the final review finds it; adding a stage passes the
+  scope referee (`.plan/PLAN.md`, *Adding a stage*), which needs a person
+  present.
+- Do not file an issue, in any mode. Work this stage will not do is parked
+  work, as above; `/plan-close` files the set the final review proposes,
+  after a person's yes.
 - Do not create files, flags or state beyond what the protocol already
-  writes: the ledger row, the stage's notes block, `.plan/BLOCKED.md`, a
-  regenerated `.plan/BRIEF.md` (§3), and the stage's own artifacts.
+  writes: the ledger row, the stage's notes block, the stage's own entries
+  in `.plan/PARKED.md`, `.plan/BLOCKED.md`, a regenerated `.plan/BRIEF.md`
+  (§3), and the stage's own artifacts.

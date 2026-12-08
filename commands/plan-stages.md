@@ -29,7 +29,7 @@ The templates to copy live at
 `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/templates/`
 (`PLAN.md`, `LEDGER.md`, `stage-N.md`, `stage-f-review.md`,
 `stage-decision-carry.md`, `README.md`,
-`RUNNER.md`, `BRIEF.md`). Two more references govern steps below:
+`RUNNER.md`, `BRIEF.md`, `PARKED.md`, `parked-analysis.md`). Two more references govern steps below:
 `references/plan-review.md` (the lenses, digest and outcomes) and
 `references/decisions-format.md` (*Where it lives* — which existing decision
 record a plan adopts).
@@ -580,7 +580,9 @@ ask with the brief (step 8) — plus the commit OK (step 9).
 
    Instruct it to fill every placeholder in `<repo>/.plan/`, using the
    copies there as its templates — **except `BRIEF.md` and `PLAN.md` ›
-   Plan review, which it leaves untouched** (steps 7 and 8 own them):
+   Plan review, which it leaves untouched** (steps 7 and 8 own them), and
+   `parked-analysis.md`, the final review's analysis brief, kept exactly as
+   copied; in `PARKED.md` it fills only the slug in the title:
    `stage-N.md` **once per stage**, each
    written as `stage-<N>-<slug>.md`, then the `.plan/stage-N.md` copy
    removed; and `stage-f-review.md` **once**, filled in place under the same

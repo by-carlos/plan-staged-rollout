@@ -1,0 +1,42 @@
+# Parked work — <plan slug>
+
+<!-- `.plan/PARKED.md`: one list for the work this plan found and will not
+do. Nobody files an issue from it while the plan runs: no stage session files
+one, the final review (SF) included.
+
+- Stages append entries under "## Entries", at the finish step, in the same
+  direct commit on the plan branch that records the stage `done` (PLAN.md,
+  finish step 5). A rejected push is replayed, never force-pushed.
+- An entry is self-contained: a reader who never opens the ledger can act on
+  it. A stage never edits another stage's entry. A suspected duplicate is a
+  new entry with a `Duplicates:` line naming the other entry's title.
+- SF, on its clean pass only, rewrites "## Proposed issue set" from scratch
+  (`.plan/parked-analysis.md`).
+- `/plan-close` presents that set, files it in one batch after a person's
+  yes, and fills each entry's `Went to:` line before the final PR body is
+  written, so a re-run never files twice. Unattended, it files nothing.
+
+Findings are not issues: 100 entries may become 2 issues or 200. -->
+
+## Entries
+
+<!-- Append below; never reorder or rewrite. One block per entry:
+
+### <title: the work, in plain words>
+- **From:** <stage id> · <YYYY-MM-DD>
+- **What:** <the work, what it touches and why it matters, enough to act on
+  without the ledger>
+- **Why parked:** <why this stage did not do it: out of scope, a different
+  plan, a wait measured in days, ...>
+- **Duplicates:** <title of an earlier entry> (only when suspected)
+- **Dated:** <date> · check: <exact check> · pass: <condition, with the basis
+  for its threshold> · on failure: <action> (only for a wait measured in days)
+- **Went to:** <filled by /plan-close: an issue link | later plan: <plan> |
+  dropped because <reason>>
+-->
+
+## Proposed issue set
+
+<!-- Written by SF on its clean pass and rewritten from scratch each time; empty
+until then. A plan whose SF left this section empty is walked flat at
+closeout, one issue per entry. -->

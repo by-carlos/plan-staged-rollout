@@ -14,7 +14,8 @@ Two jobs, deliberately kept in a script rather than in skill prose:
          drafts. Same log, same switch.
   usage  Print this session's actuals -- wall-clock span and summed tokens,
          subagents included -- and the `Actuals:` line a stage's ledger notes
-         carry. Reads only; never gated by `CLAUDE_EFFORT_LOG`.
+         carry; `--session <id>` measures another session's transcript.
+         Reads only; never gated by `CLAUDE_EFFORT_LOG`.
 
 Why a script. A skill could in principle instruct the model to do the same
 arithmetic inline, but the session that most needs this check is the one that
@@ -236,14 +237,15 @@ def parse_stamp(stamp: str | None) -> datetime | None:
         return None
 
 
-def measure_usage() -> dict:
-    """This session's actuals: wall-clock span and tokens, subagents included.
+def measure_usage(sid: str | None = None) -> dict:
+    """A session's actuals: wall-clock span and tokens, subagents included.
 
-    The span runs from the transcript's first timestamp to its last, so it
-    includes any time spent waiting on the user -- an estimate leaves that out,
-    and a reader comparing the two should know it.
+    `sid` defaults to this session. The span runs from the transcript's first
+    timestamp to its last, so it includes any time spent waiting on the user
+    -- an estimate leaves that out, and a reader comparing the two should
+    know it.
     """
-    sid = session_id()
+    sid = sid or session_id()
     if not sid:
         raise RuntimeError("CLAUDE_CODE_SESSION_ID is not set")
     transcript = find_transcript(sid)
@@ -284,7 +286,7 @@ def actuals_line(usage: dict) -> str:
 
 def cmd_usage(args: argparse.Namespace) -> int:
     try:
-        usage = measure_usage()
+        usage = measure_usage(args.session)
     except RuntimeError as exc:
         return fail(str(exc))
     usage["line"] = actuals_line(usage)
@@ -545,6 +547,7 @@ def build_parser() -> argparse.ArgumentParser:
     log.set_defaults(func=cmd_log)
 
     usage = subparsers.add_parser("usage", help="this session's elapsed time and token totals")
+    usage.add_argument("--session", help="measure this session id instead; defaults to CLAUDE_CODE_SESSION_ID")
     usage.set_defaults(func=cmd_usage)
 
     tally = subparsers.add_parser("tally", help="append one create-issue gap-review row")

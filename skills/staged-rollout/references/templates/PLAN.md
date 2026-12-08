@@ -337,8 +337,8 @@ one never does, so most sessions never meet it.
      Both lines are for the user only: never give them to the referee, and
      never write the impact label into `LEDGER.md`, which the referee reads
      from. Then offer four choices. The user decides.
-     - **carry on** — add it as asked: its row in the stage index, its stage
-       file and its record line (step 2).
+     - **carry on** — add it as asked: its row in the stage index, its row in
+       `LEDGER.md`, its stage file and its record line (step 2).
      - **re-plan** — amend `## Requirements` to the new direction with the
        user, then add it as above and renumber.
      - **close this plan** as a milestone — add no stage here: mark the

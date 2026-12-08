@@ -10,6 +10,21 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **The plan format can name other repositories (#382, part 1).** A plan kept
+  in a home repository may list the other repositories its stages change in
+  a `## Repositories` table (`repo | url | final-merge`), and mark each
+  stage's repository in a new last stage-index column, `repo` (empty means
+  home). One shared module, `scripts/multi_repo.py`, parses and checks both:
+  a repository name must be one safe folder name, a URL may not carry a user
+  or token, and every `repo` cell must name a row. The plugin validator runs
+  it on the example plans, and `/plan-stages` bootstrap fills the table,
+  strips userinfo from URLs it reads, and creates `plan-<slug>` in each listed
+  repository's sibling clone after the same commit OK. A plan without the
+  table works exactly as before. Running stages in other repositories comes
+  in later parts.
+
 ### Changed
 
 - **A kept plan moves to `.plans/<slug>/` at closeout.** With

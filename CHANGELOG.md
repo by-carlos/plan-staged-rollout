@@ -10,6 +10,8 @@ elsewhere. See 0.4.0 for the split.
 
 ## [0.23.0] - 2026-12-08
 
+**Codename:** Gotta Plan 'Em All
+
 ### Added
 
 - **A plan's parked work is grouped before anything is filed (#395).** No

@@ -209,7 +209,7 @@ In force for every link. "Stage" below means a stage of the multi-repository
 | Link | Status | Commit | Checks | Date |
 |---|---|---|---|---|
 | S0 | done | 3d92f6e, bbe8e46 | validate OK · pytest 310 passed · fixtures unchanged | 2026-12-08 |
-| S1 | todo | — | — | — |
+| S1 | done | b3bda31 | validate OK · pytest 357 passed · fixtures unchanged | 2026-12-08 |
 | S2 | todo | — | — | — |
 | S3 | todo | — | — | — |
 | S4 | todo | — | — | — |
@@ -269,4 +269,65 @@ For later links:
   `origin` check, worktree, branch, ledger record) to the same module.
 - The validator checks example plans only, not the template (its cells are
   placeholders).
+- Nothing left for the final link.
+
+#### S1
+
+Built:
+
+- D-14 decided: `## Stage locations` in `LEDGER.md`, between `## Status`
+  and `## Notes`, table `| Stage | Repo | Branch | PR |`, one row per stage
+  outside home, `—` in PR while in flight. Documented in
+  `references/templates/LEDGER.md` (the template says to delete the section
+  from a single-repository plan).
+- `multi_repo.py` (D-17, location part): `parse_records`, `write_record`
+  (creates the section before `## Notes` when absent, replaces a row in
+  place), `check_record` (repo is a row and equals the index cell; branch
+  matches `plan-<slug>-s<N>(-redo-<K>)?`; PR link host/owner/repo match the
+  row URL), `check_pr_link`, `pr_state` (`gh pr view <url> --json ...`;
+  checks base `plan-<slug>`, head = branch, head owner; a failed or missing
+  `gh` is a `StageStop` naming repo and call), `locate` (record, else the
+  branch in `../<name>` local or origin, highest redo; `None` for a home
+  stage), `find_branch`, `check_clone`, `same_remote`, `home_clone`,
+  `start_stage`, `record_pr`. All raise `StageStop`. CLI: `start`, `locate`,
+  `record-pr` (`--home`, `--slug`, `--stage`; `start --redo K`), JSON out,
+  exit 1 with `multi-repo: STOP · <reason>`.
+- `start_stage(home, slug, sid, redo=None)` reads `home/.plan/PLAN.md` and
+  `LEDGER.md` and writes the ledger file only; **the caller commits it on
+  the home `plan-<slug>`** (D-6). It cuts the branch with `--no-track` (no
+  upstream, so the stage branch never tracks `plan-<slug>`), resumes an
+  existing branch (local, origin-only or an existing worktree), and stops on
+  a diverged local `plan-<slug>`, a mismatched `origin`, a missing clone or
+  a missing `origin/plan-<slug>`.
+- `plan_run_local.py`: `stage_clone()` picks the clone a stage's branches
+  live in (record, then `repo` cell, then home); `start()` uses it for
+  `stage_heads` and halts with the new `STATUS: stage-location` (row added
+  to `docs/reference.md`) on a bad record or clone. `parse_index` adds a
+  `repo` key **only for a stage outside home**, so existing exact-dict tests
+  stay unedited.
+- `renumber_stages.py`: `located_stage_ids()` adds stages with a record, or
+  with a branch in the sibling clone, to the started set; no git call for a
+  plan without `## Repositories`; it resolves the main clone with
+  `home_clone()`, so it works from a stage worktree.
+- Tests: `skills/staged-rollout/tests/test_stage_location.py` (47), with two
+  local repos and bare remotes.
+
+For later links:
+
+- `hooks/session-start` and `ledger_slice.py` needed **no change**: both
+  read only `## Status` as status; `ledger_slice.py` prints the location
+  section in its plan-wide part, so every stage session sees all rows.
+- S3: the preflight heal, dependency gate and teardown are prose only, so
+  their wording is yours; call `multi_repo.py locate` / `pr_state` for a
+  stage outside home, `start` at stage start and `record-pr` when the PR
+  opens, then commit `.plan/LEDGER.md` on the home `plan-<slug>`.
+- S2: `pr_state` and `check_pr_link` validate a stage PR; the closeout's
+  plan→`main` PRs need their own base/head check (base is the default
+  branch, head `plan-<slug>`), not `pr_state` as is.
+- S4: the runner reads the record for stage heads only; the events line,
+  status row, halt text and `--add-dir` are yours. `stage["repo"]` exists
+  only for a stage outside home (`stage.get("repo", "")`).
+- `pr_state` needs a hosted https row URL (`repo_slug`) to check a PR, so a
+  local-path URL cannot have its PR checked; the S3 end-to-end test stubs PR
+  creation, as planned.
 - Nothing left for the final link.

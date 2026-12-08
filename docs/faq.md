@@ -313,6 +313,12 @@ three tickets is three sessions.
 One to three sessions of work: a ticket. Four or more, with parts that depend
 on each other: a plan. See [Tickets](tickets.md).
 
+### My work needs a few sessions but not a plan. How do I carry it over?
+
+Type `/plan-staged-rollout:handoff` before you close the session. It writes
+down the next step and prints the prompt that starts a fresh session on it.
+See [Pass work to a fresh session](tickets.md#pass-work-to-a-fresh-session--handoff).
+
 ### My project is too big for one plan
 
 Then it is a **programme**: one plan per milestone, rather than one plan for

@@ -50,8 +50,9 @@ fits.
 That is the **floor cost**. Below about 10 sessions of work, or when nothing
 needs what only a plan gives (parallel waves, risky writes needing the
 evidence ledger, a review worth its cost), the setup costs more than it
-saves: use one session, or linked tickets worked as a chain of sessions with
-handoffs. The same goes for exploratory work
+saves: use one session, or linked tickets worked as a chain of sessions, each
+ending with [`handoff`](tickets.md#pass-work-to-a-fresh-session--handoff).
+The same goes for exploratory work
 with no design you could write down, and for one inseparable step. The
 [full list](why.md#when-not-to-use-this) is on the Why page.
 

@@ -6,7 +6,9 @@
 one Jira ticket at a time. `create-issue` writes a ticket and posts it only
 after you approve. `work-issue` works a ticket you name: if the ticket has an
 **AI prompt** section, Claude implements it; without one, Claude only guides
-you. Nothing is posted, pushed or merged without your yes.
+you. Nothing is posted, pushed or merged without your yes. When the work runs
+past one session, [`handoff`](#pass-work-to-a-fresh-session--handoff) carries
+it into the next one.
 
 ```mermaid
 flowchart LR
@@ -156,6 +158,31 @@ in a row (about half an hour) also stop the wait, with the error shown.
   Declined counts as abandoned, so it asks first. The session checks every 10
   minutes through Claude Code's `CronCreate` tool; without that tool it
   refuses.
+
+## Pass work to a fresh session — `handoff`
+
+A long session gets slower and more expensive, and a compacted one forgets
+decisions. Before either happens, type:
+
+```
+/plan-staged-rollout:handoff
+```
+
+Claude writes down the exact next step and only what that step needs: the
+goal, the decisions it depends on, what is still open, what not to touch, the
+files involved, and a recommended model and effort. Then it prints the prompt
+to paste into a new session.
+
+- **Name the step to narrow it:** `/plan-staged-rollout:handoff fix the
+  failing import`. Other unfinished work is noted in a line, not carried.
+- **Typed on its own,** it writes one record for each unfinished thread.
+- **Use it** between the steps of a chain of sessions, when you stop for the
+  day, or when a session has grown large. A ticket is not required.
+- **You don't need it inside a staged rollout:** the plan's ledger already
+  carries each stage to the next.
+
+Records stay out of your repository. Where they go is in
+[Handoff records](reference.md#handoff-records).
 
 ## Trackers and requirements
 

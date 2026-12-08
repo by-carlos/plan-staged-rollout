@@ -52,6 +52,20 @@ elsewhere. See 0.4.0 for the split.
   that lists other repositories, and gains `--plan <slug>` to pick one plan
   branch when several exist. The decisions live in a new script,
   `scripts/multi_repo_close.py`.
+- **Stages run in another repository (#382, part 4).** The plan template's
+  operating protocol gains *A stage in another repository*. Such a stage's
+  branch is cut from that repository's `origin/plan-<slug>`, its worktree
+  sits at `../<name>-<slug>-s<N>`, and its PR goes into that repository's
+  plan branch. The session stays in the home clone, and every ledger write
+  for the stage, evidence included, is committed directly on the home
+  `plan-<slug>`. The preflight check, the dependency gate and teardown read
+  the stage's recorded PR through the new `scripts/multi_repo.py pr-state`.
+  A lookup that fails stops the stage and is never read as merged or not
+  merged. `/stage-run` runs these steps and asks which plan to use when
+  several `plan-*` branches exist and none is checked out. `RUNNER.md` stops
+  such a stage in the cloud or wherever the plugin's script is missing. A
+  scripted test runs two stages of the multi-repository example end to end.
+  The steps for a single-repository plan are unchanged.
 
 ### Changed
 

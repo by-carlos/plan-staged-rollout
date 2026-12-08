@@ -17,11 +17,14 @@ Usage:
     multi_repo.py strip-userinfo <url>
     multi_repo.py start --slug <slug> --stage S<N> [--home <clone>] [--redo <K>]
     multi_repo.py locate --slug <slug> --stage S<N> [--home <clone>]
+    multi_repo.py pr-state --slug <slug> --stage S<N> [--home <clone>]
     multi_repo.py record-pr --slug <slug> --stage S<N> --pr <url> [--home <clone>]
 
 `validate` prints each problem and exits 1 when there is any, 0 otherwise.
-`start`, `locate` and `record-pr` print JSON (`locate` prints `null` for a
-home stage) and exit 1 with a `STOP ·` line naming what a person must fix.
+`start`, `locate`, `pr-state` and `record-pr` print JSON (`locate` and
+`pr-state` print `null` for a home stage; `pr-state` adds the stage PR's
+`state` and `merged`) and exit 1 with a `STOP ·` line naming what a person
+must fix.
 """
 
 import argparse
@@ -425,6 +428,24 @@ def pr_state(row, pr_url, slug, branch, run=subprocess.run):
     return {"state": state, "merged": state == "MERGED" or bool(data.get("mergedAt"))}
 
 
+def stage_state(home, slug, sid, run=subprocess.run):
+    """locate() for stage `sid` plus its stage PR's state, for the preflight
+    heal, the dependency gate and teardown: None for a home stage; else the
+    location with `state` ('' while no PR is recorded) and `merged`.
+    Raises StageStop."""
+    home = Path(home).resolve()
+    plan_text = (home / ".plan" / "PLAN.md").read_text(encoding="utf-8")
+    loc = locate(home, plan_text, (home / ".plan" / "LEDGER.md").read_text(encoding="utf-8"),
+                 slug, sid, run=run)
+    if loc is None:
+        return None
+    out = {**loc, "clone": str(loc["clone"]), "state": "", "merged": False}
+    if loc["pr"]:
+        row = next(r for r in parse_repos(plan_text) if r["name"] == loc["repo"])
+        out.update(pr_state(row, loc["pr"], slug, loc["branch"], run=run))
+    return out
+
+
 def write_record(ledger_text, sid, repo, branch, pr=""):
     """`ledger_text` with stage `sid`'s location row set (added, or replaced
     in place). The section is created before `## Notes` when absent."""
@@ -561,7 +582,7 @@ def main(argv=None):
     r.add_argument("plan")
     s = sub.add_parser("strip-userinfo")
     s.add_argument("url")
-    for name in ("start", "locate", "record-pr"):
+    for name in ("start", "locate", "pr-state", "record-pr"):
         p = sub.add_parser(name)
         p.add_argument("--home", default=".", help="the home clone (default: here)")
         p.add_argument("--slug", required=True)
@@ -574,7 +595,7 @@ def main(argv=None):
     if args.cmd == "strip-userinfo":
         print(strip_userinfo(args.url))
         return 0
-    if args.cmd in ("start", "locate", "record-pr"):
+    if args.cmd in ("start", "locate", "pr-state", "record-pr"):
         sid = args.stage.upper() if args.stage.lower() != "f" else "SF"
         sid = sid if sid.startswith("S") else f"S{sid}"
         try:
@@ -582,6 +603,8 @@ def main(argv=None):
                 out = start_stage(args.home, args.slug, sid, redo=args.redo)
             elif args.cmd == "record-pr":
                 out = record_pr(args.home, args.slug, sid, args.pr)
+            elif args.cmd == "pr-state":
+                out = stage_state(args.home, args.slug, sid)
             else:
                 home = Path(args.home).resolve()
                 out = locate(home, (home / ".plan" / "PLAN.md").read_text(encoding="utf-8"),

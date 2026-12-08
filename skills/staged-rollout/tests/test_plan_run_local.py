@@ -897,6 +897,32 @@ class DriverLoop(LoopBase):
         line, _ = self.drive()
         self.assertTrue(line.startswith("STATUS: gated"), line)
 
+    # --- the history file ---
+
+    def history(self):
+        path = prl.state_dir(self.repo, "plan-demo") / prl.HISTORY_FILE
+        return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
+
+    def test_history_survives_a_second_run(self):
+        line, state = self.drive({"FAKE_MODE": "stop", "FAKE_STAGE": "S0"})
+        self.assertTrue(line.startswith("STATUS: stage-stopped"), line)
+        line, state = self.drive(resume="S0")
+        # The status file starts over; the history keeps the first run's session.
+        self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
+        rows = self.history()
+        self.assertEqual([(r["id"], r["outcome"]) for r in rows],
+                         [("S0", "stage-stopped"), ("S0", "done"), ("S1", "done")])
+        self.assertEqual(rows[0]["session_id"], "fake-S0")
+        for key in ("started", "finished", "usage", "model", "effort"):
+            self.assertIn(key, rows[0])
+        self.assertTrue(rows[0]["started"] and rows[0]["finished"])
+
+    def test_an_unwritable_history_file_does_not_stop_the_run(self):
+        (prl.state_dir(self.repo, "plan-demo") / prl.HISTORY_FILE).mkdir(parents=True)
+        line, state = self.drive()
+        self.assertTrue(line.startswith("STATUS: gated"), line)
+        self.assertEqual(self.outcomes(state), [("S0", "done"), ("S1", "done")])
+
     # --- the usage limit ---
 
     def test_a_limit_hit_waits_for_the_reset_and_resumes_the_stage(self):

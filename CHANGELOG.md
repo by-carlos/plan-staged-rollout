@@ -22,6 +22,17 @@ elsewhere. See 0.4.0 for the split.
   with the draft to post first, and a batch may hold more than one parent.
   Works on GitHub and Jira; a plain number or key behaves as before.
 
+- **Runner-measured actuals at closeout (#335).** When a stage session run by
+  the local runner crashes or times out before recording its time and tokens,
+  the closeout usage report now fills that stage in from the runner's record
+  instead of listing it as not measured: from the session's own transcript
+  when it is still on disk, otherwise from the runner's start and finish
+  times. Such rows are marked as runner-measured. The runner keeps that
+  record in a new `history.jsonl` that survives restarts, and
+  `effortlog.py usage` can now measure a named session with `--session`.
+  Stages with recorded or waived actuals, attended runs and cloud runs are
+  unchanged.
+
 - **Impact and cost on a "different plan" verdict (#334).** Before choosing,
   you now see whether the new stage is Required, Worthwhile now or Can be
   deferred, and the top of its estimate range. A fourth choice, "leave it

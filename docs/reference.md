@@ -215,7 +215,12 @@ memory read and the cap. The first stage is never held, a running stage is
 never stopped to make room, and CPU load is not read.
 
 The status file and one log per stage live in the clone's git directory,
-under `plan-run-local/<plan slug>/`, so nothing is committed.
+under `plan-run-local/<plan slug>/`, so nothing is committed. Beside them,
+`history.jsonl` keeps one line per ended stage session (its session id,
+start and finish times, outcome and token counts) across runs: the status
+file starts over on every run, the history does not. The closeout usage
+report reads it to fill in a stage whose session died before recording its
+own actuals.
 `plan_run_local.py status` prints the run so far and every stage in flight,
 and `next` names the stages `run` would start first without starting them.
 

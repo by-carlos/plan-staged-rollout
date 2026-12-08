@@ -9,7 +9,9 @@ Four jobs, each a reading of files that already exist -- nothing here writes:
              beside it, also what is left: the stages not yet `done`/`skipped`.
   report     The usage report `/plan-close` shows: per stage, the estimate
              against the `Actuals:` lines its ledger notes block carries, and
-             the plan's totals.
+             the plan's totals. A stage with neither an `Actuals:` line nor a
+             waiver is filled from the local runner's history, when it has
+             one, and marked as runner-measured.
   check      Gate for the finish protocol: exit 1, naming the stage, when its
              ledger notes block has neither an `Actuals:` line nor an
              `Actuals waived: <reason>` line. Run before a stage is recorded `done`.
@@ -41,6 +43,8 @@ import statistics
 import sys
 from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 RANGE_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(?:[–-]\s*(\d+(?:\.\d+)?))?\s*h\s*$")
 STAGE_RE = re.compile(r"^(S\d+[a-z]?|SF)\b")
@@ -222,11 +226,127 @@ def stamp(text: str) -> datetime | None:
         return None
 
 
+def default_history(plan_dir: Path) -> Path | None:
+    """The local runner's history file for the branch this clone is on.
+
+    The path rule is the runner's own (`state_dir`), never rebuilt here.
+    Anything that stops the lookup -- not a clone, git missing -- means no
+    history, which leaves the report as it was.
+    """
+    try:
+        import plan_run_local as prl
+        top = prl.git(plan_dir, "rev-parse", "--show-toplevel")
+        if top.returncode:
+            return None
+        repo = Path(top.stdout.strip())
+        return prl.state_dir(repo, prl.current_branch(repo)) / prl.HISTORY_FILE
+    except Exception:
+        return None
+
+
+def plan_born(plan_dir: Path) -> datetime | None:
+    """When this plan's PLAN.md was last added on the branch, or None.
+
+    The runner's history is kept per plan branch name, so a plan scaffolded
+    again under a slug used before would otherwise pick up the older plan's
+    sessions; records that started before this plan existed are skipped.
+    """
+    try:
+        import plan_run_local as prl
+        r = prl.git(plan_dir, "log", "--diff-filter=A", "-1", "--format=%cI", "--", "PLAN.md")
+    except Exception:
+        return None
+    return stamp(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+
+
+def read_history(path: Path | None, since: datetime | None) -> dict[str, list[dict]]:
+    """Runner history records with a session id, by stage. Bad lines are skipped."""
+    by_stage: dict[str, list[dict]] = {}
+    if path is None:
+        return by_stage
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return by_stage
+    seen: set[str] = set()
+    for raw in text.splitlines():
+        try:
+            rec = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or not rec.get("id") or not rec.get("session_id"):
+            continue
+        if rec["session_id"] in seen:
+            continue
+        started = stamp(str(rec.get("started") or ""))
+        if since and started and started < since:
+            continue
+        seen.add(rec["session_id"])
+        by_stage.setdefault(rec["id"], []).append(rec)
+    return by_stage
+
+
+RESULT_USAGE = {"in": "input_tokens", "out": "output_tokens",
+                "cache_read": "cache_read_input_tokens", "cache_write": "cache_creation_input_tokens"}
+
+
+def runner_fill(records: list[dict]) -> dict:
+    """A stage's figures from its runner records: each session's transcript
+    first, else the runner's start and finish times and its result-event
+    usage (tokens unknown when the session never reached that event)."""
+    import effortlog as el
+    out = {"minutes": 0, "tokens": None, "starts": [], "finishes": [], "sessions": len(records),
+           "transcript": 0, "times": 0, "no_tokens": 0}
+    for rec in records:
+        try:
+            got = el.measure_usage(rec["session_id"])
+            start, finish = stamp(got["start"] or ""), stamp(got["finish"] or "")
+            minutes, tokens = got["elapsed_minutes"], got["tokens"]
+            out["transcript"] += 1
+        except (RuntimeError, OSError):
+            start, finish = stamp(str(rec.get("started") or "")), stamp(str(rec.get("finished") or ""))
+            minutes = round((finish - start).total_seconds() / 60) if start and finish else None
+            usage = rec.get("usage")
+            tokens = ({k: int(usage.get(f, 0) or 0) for k, f in RESULT_USAGE.items()}
+                      if isinstance(usage, dict) else None)
+            out["times"] += 1
+        out["minutes"] += minutes or 0
+        if tokens is None:
+            out["no_tokens"] += 1
+        else:
+            out["tokens"] = {k: (out["tokens"] or {}).get(k, 0) + tokens[k] for k in RESULT_USAGE}
+        out["starts"] += [start] if start else []
+        out["finishes"] += [finish] if finish else []
+    return out
+
+
 def cmd_report(args: argparse.Namespace) -> int:
-    stages, statuses, actuals, _ = load(Path(args.plan_dir))
+    plan_dir = Path(args.plan_dir)
+    stages, statuses, actuals, waived = load(plan_dir)
+    history = Path(args.runner_history) if args.runner_history else default_history(plan_dir)
+    blank = [s["id"] for s in stages if not actuals.get(s["id"]) and not waived.get(s["id"])]
+    records = read_history(history, plan_born(plan_dir)) if blank else {}
     rows, grand = [], {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
     spent_min, starts, finishes, measured = 0, [], [], 0
+    filled: dict[str, dict] = {}
     for s in stages:
+        if s["id"] in blank and records.get(s["id"]):
+            fill = filled[s["id"]] = runner_fill(records[s["id"]])
+            tok = fill["tokens"]
+            for k in grand:
+                grand[k] += (tok or {}).get(k, 0)
+            spent_min += fill["minutes"]
+            measured += 1
+            starts += fill["starts"]
+            finishes += fill["finishes"]
+            rows.append(
+                f"| {s['name']} | {statuses.get(s['id'], '—')} | {s['estimate_text']} | "
+                f"{fill['minutes'] / 60:.1f}h | "
+                + (f"{tok['in'] + tok['cache_read'] + tok['cache_write']} | {tok['out']} |"
+                   if tok else "— | — |")
+                + f" {fill['sessions']} runner |"
+            )
+            continue
         lines = actuals.get(s["id"], [])
         minutes = sum(int(m["min"]) for m in lines if m["min"] != "None")
         tok = {
@@ -261,7 +381,22 @@ def cmd_report(args: argparse.Namespace) -> int:
         f"- **Tokens:** in {grand['in']} · out {grand['out']} · cache read {grand['cache_read']}"
         f" · cache write {grand['cache_write']}, subagents included.",
     ]
-    unmeasured = [s["id"] for s in stages if s["id"] not in actuals]
+    if filled:
+        parts = []
+        for sid, fill in filled.items():
+            how = []
+            if fill["transcript"]:
+                how.append(f"{fill['transcript']} from the session transcript")
+            if fill["times"]:
+                how.append(f"{fill['times']} from the runner's start and finish times")
+            if fill["no_tokens"]:
+                how.append(f"{fill['no_tokens']} with no token figures")
+            parts.append(f"{sid} ({', '.join(how)})")
+        report.append(
+            f"- **Runner-measured:** {'; '.join(parts)}. These stages have no `Actuals:` line; "
+            "their figures come from the local runner's record of the sessions it started."
+        )
+    unmeasured = [s["id"] for s in stages if s["id"] not in actuals and s["id"] not in filled]
     if unmeasured:
         report.append(f"- **Not measured:** {', '.join(unmeasured)} (no `Actuals:` line in the ledger).")
     print("\n".join(report))
@@ -337,6 +472,9 @@ def build_parser() -> argparse.ArgumentParser:
     plan.set_defaults(func=cmd_plan)
     report = sub.add_parser("report", help="estimate against actuals, per stage and for the plan")
     report.add_argument("--plan-dir", default=".plan")
+    report.add_argument("--runner-history",
+                        help="the local runner's history.jsonl; defaults to the one for the branch "
+                             "this clone is on")
     report.set_defaults(func=cmd_report)
     check = sub.add_parser("check", help="exit 1 naming a stage whose ledger notes block has no Actuals line")
     check.add_argument("--plan-dir", default=".plan")

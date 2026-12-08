@@ -1,0 +1,217 @@
+# Multi-repository plans (#382) — chain of sessions
+
+Issue #382 asks for one staged-rollout plan, kept in a home repository, to
+send each stage to the repository it changes. The design narrative is
+`docs/designs/2026-12-08-kept-plans-and-multi-repo.md` (Decisions 2 and 3).
+
+The work is below the plan line (about 10 sessions), so it runs as a **chain
+of sessions with handoffs**, not as a staged-rollout plan. Each link is one
+session working one brief in this folder, in order. The briefs came from a
+reviewed plan scaffold: four review lenses ran, and their 20 findings are
+already applied to the briefs and the decisions below.
+
+## Chain rules
+
+- **One branch.** Every link works on `feat/multi-repo` (cut from `main`)
+  in the main clone, with no worktree, no per-link branch and no per-link PR.
+  Commit in logical units and push after each one. The final link opens the
+  only PR, `feat/multi-repo` → `main`.
+- **Order, one link at a time** (they share the branch):
+
+  | Link | Brief | Needs | Model / effort | Estimate |
+  |---|---|---|---|---|
+  | S0 | `link-0-repos-format.md` | — | Opus / high | 0.8–1.5h |
+  | S1 | `link-1-stage-location.md` | S0 | Opus / medium | 0.8–1.5h |
+  | S2 | `link-2-closeout-cloud.md` | S0, S1 | Opus / medium | 0.8–1.1h |
+  | S3 | `link-3-stage-protocol.md` | S0, S1 | Opus / high | 1.1–1.5h |
+  | S4 | `link-4-local-runner.md` | S1 | Opus / high | 0.8–1.5h |
+  | S5 | `link-5-carry-decisions.md` | S0–S4 | Sonnet / medium | 0.2–0.4h |
+  | SF | `link-f-review.md` | S0–S5 | Opus / medium | 0.4–0.8h |
+
+  S2, S3 and S4 can go in any order after S1.
+- **Start of a link:** `git switch feat/multi-repo && git pull --ff-only`,
+  then read this file, the link's brief and the Progress log notes of every
+  earlier link.
+- **No questions mid-chain** (D-16). A link that hits something only the
+  operator can decide records it under its Progress log notes as
+  "left for the final link" and carries on with the rest of its brief. A
+  blocker that stops the whole link is recorded the same way, and the link
+  stops there.
+- **Finish of a link:** its Acceptance passes
+  (`python3 scripts/validate_plugin.py` and
+  `python3 -m pytest skills/staged-rollout/tests -q` at least); its
+  `CHANGELOG.md` entry is under `## [Unreleased]` with no version bump (D-13);
+  it adds its row and notes to the Progress log (what it built and what
+  later links need to know, nothing else); everything is committed with
+  Conventional Commits and pushed. Then it offers a handoff with a handoff
+  skill, whose next step is the next link's brief.
+- **Amending a decision:** edit it below, in the same commit as the change
+  that forces it, and say so in the link's notes.
+
+## Requirements
+
+- **Outcome:** One plan, kept in a home repository, sends each stage to the
+  repository it changes, while its progress record stays at home. A plan that
+  touches only one repository works exactly as today.
+- **Day to day:** The operator keeps plans in a coordination repository and
+  the other repositories' clones sit beside it on the same machine as sibling
+  folders. Stages run from the desktop app or the local runner
+  (`/plan-run-local`); every stage starts from the home clone. At the end,
+  each repository gets its own pull request into `main`, and each merge waits
+  for a person's yes.
+- **Constraints, ranked:** (1) a plan with no `repos` table behaves exactly as
+  today; (2) nothing merges into any repository's `main` without a person's
+  yes; (3) where an active plan lives (`.plan/` at the root of its plan
+  branch) does not change; (4) no cloud support for multi-repository plans —
+  `/plan-run-cloud` refuses them with a clear message; (5) if issue #382's AI
+  prompt and its description disagree, stop and ask.
+- **Out of scope:** cloud runs of multi-repository plans; cloning a missing
+  repository or a per-machine map of clone paths; several active plans on one
+  branch; atomic merges across repositories; kept plans (shipped in #383).
+- **Done, as checks:**
+  1. `python3 scripts/validate_plugin.py` and `python3 -m pytest
+     skills/staged-rollout/tests -q` pass after every stage.
+  2. The existing single-repository test fixtures pass without being edited
+     (`git diff main -- skills/staged-rollout/tests/fixtures` shows no change
+     to existing fixture files).
+  3. A test shows `/plan-run-cloud`'s refusal logic rejecting a plan whose
+     `repos` table is not empty.
+  4. A test shows the closeout logic producing one plan→`main` PR per touched
+     repository, in `repos` row order with home last, and merging none of
+     them.
+  5. A scripted test with two local repositories (each with a local bare
+     remote; PR creation stubbed) runs one stage of the `examples/`
+     multi-repository plan and shows: the stage worktree comes from the
+     sibling clone `../<name>`; its branch `plan-<slug>-s<N>` is cut from that
+     repository's `plan-<slug>`; the home ledger records repository, branch
+     and PR link; the stage evidence is committed on the home `plan-<slug>`.
+  6. The plan's review stage (SF) checks that each final PR merges on its
+
+## Frozen decisions
+
+In force for every link. "Stage" below means a stage of the multi-repository
+*feature* being built, not a link of this chain.
+
+- **D-1 — Home repository** *(Decided — issue #382 / design D2)*. The plan,
+  ledger and every `.plan/` write live in the home repository on
+  `plan-<slug>`.
+- **D-2 — `repos` table** *(Decided — #382)*. `PLAN.md` gains a `repos`
+  table: name, remote URL, `final-merge` type. It lists the OTHER
+  repositories only; home keeps its `final-merge` on the plan flags line.
+  Empty or absent table = single-repository plan, behaviour unchanged. The
+  row's URL **identifies** the repository; it is never a push target on its
+  own. Parsing and validating the table lives in one shared module (D-17):
+  a strict name regex (one safe path segment, no `/`, `\`, `:`, `..`, leading
+  `-` or `.`), a child-of-parent path check, and "the `repo` cell must name a
+  row" — the validator and every reader call it. A URL carrying userinfo
+  (`user:token@`) is rejected, and bootstrap strips it from the URL it reads
+  from `origin`. Adding a `repos` row after bootstrap is attended-only: no
+  stage and no unattended runner adds one.
+- **D-3 — `repo` column** *(Decided — #382)*. The stage index gains a `repo`
+  column, added LAST (after `estimate`), because positional readers
+  (`renumber_stages.py` `parse_index`, `plan_run_local.py`, the session-start
+  hook) read columns by position. Empty means home. A non-empty value must
+  name a row of the `repos` table.
+- **D-4 — Sibling clone rule** *(Decided — #382)*. A stage in repository X
+  makes its worktree from the clone at `../<name>` (relative to the home
+  clone); a missing clone stops the stage and names the path. The `origin`
+  of `../<name>` is compared with the row URL at bootstrap, at stage start
+  and at closeout, and a mismatch stops with both values named. X's
+  `plan-<slug>` is created only by bootstrap (attended), never by a stage.
+  A stage fetches X and cuts its branch `plan-<slug>-s<N>` from
+  `origin/plan-<slug>` (stopping if the local branch has diverged); its PR
+  targets X's `plan-<slug>`. Worktree path `../<name>-<slug>-s<N>`
+  (`-redo-<K>` for a redo), so two plans with a stage in X never collide.
+  The runner checks every `repo` row at start — clone present, a git
+  repository, `origin` URL matching, `origin/plan-<slug>` present — and
+  reports all problems at once.
+- **D-5 — Where a stage lives** *(Decided — #382)*. When a stage starts it
+  records in the home ledger the repository and branch; the PR link is added
+  at finish, when the PR opens ("branch, no PR" means in flight). The checks
+  that today look for stage branches in the home repository —
+  `plan_run_local.py` stage heads, the preflight reconcile and heal of a
+  merged stage to `done`, the dependency gate, worktree teardown,
+  `renumber_stages.py`'s live-stage check and `/plan-close`'s open-PR gate —
+  read that record instead. A record is validated before use: the repo is a
+  `repos` row; the branch matches `plan-<slug>-s<N>(-redo-<K>)?`; the PR's
+  owner, repo, base and head match; refs are passed to git as
+  `refs/heads/<branch>` or after `--`. With no record and a non-empty `repo`,
+  the check looks for the branch in `../<name>` (local and origin) and
+  resumes it. A PR lookup that is unreachable or unauthorised is a stop
+  naming the repo and the call, never read as merged or not merged.
+- **D-6 — Evidence at home** *(Decided — #382)*. Stage evidence (notes,
+  actual hours, artifacts check, blocked entries) is committed directly on
+  the home `plan-<slug>`, and so is every other ledger write for a stage that
+  lives in repository X (start record, PR link, `done`, blocks). This is an
+  exception to "evidence is committed on the stage branch" and is recorded in
+  `DECISIONS.md` by S5.
+- **D-7 — Closeout per repository** *(Decided — #382)*. `/plan-close` opens
+  one plan→`main` PR per touched repository, listed in `repos` row order with
+  home last; each merge is its own yes using that repository's `final-merge`
+  type; a partial state is named in the report. It never merges on its own.
+  "Touched" means X's `plan-<slug>` is ahead of its default branch; a listed
+  repository that is not touched is reported "no changes, no PR". Closeout is
+  re-runnable: it skips a repository whose PR merged, reuses one already
+  open, records each PR link in the home ledger, and ends its report with the
+  next command and the forward-only rule.
+- **D-8 — One plan per clone** *(Decided — #382 / design D3)*. The plan is
+  chosen by the checked-out branch. `/stage-run` asks when several `plan-*`
+  branches exist and none is checked out; `/plan-run-local` stops and names
+  them; `/plan-run-cloud` gains `--plan <slug>`. The session-start hook keeps
+  its #304 behaviour.
+- **D-9 — Cloud refusal** *(Decided — #382)*. `/plan-run-cloud` refuses a
+  plan whose `repos` table is not empty, with a clear message.
+- **D-10 — Decisions record** *(Decided)*. The repo already keeps
+  `DECISIONS.md` at its root (decisions-format 1); the plan's lasting
+  decisions go there. No parallel list.
+- **D-11 — Closing order** *(Decided — reversible)*. The order of rows in the
+  `repos` table is the dependency/closing order; home is always last.
+- **D-12 — Per-repository final-merge lookup** *(Decided — reversible)*.
+  `/plan-stages` reads each listed repository's final-merge method with the
+  existing `scripts/final_merge.py`, the same way it does for home.
+- **D-13 — Changelog** *(Decided — repo rule)*. Every stage adds its entry
+  under `## [Unreleased]` in `CHANGELOG.md`; no version bump, no versioned
+  heading.
+- **D-14 — Ledger record format** *(Default for now — revisit in S1)*. The
+  exact wording of the "where a stage lives" record is S1's to choose, under
+  two constraints: the ledger table's existing columns are not changed or
+  reordered, and the record lives in its own `##` section of `LEDGER.md`,
+  never under `## Status` (the four ledger readers — the session-start hook,
+  `plan_run_local.py`, `renumber_stages.py` and `ledger_slice.py` — would
+  misread it there).
+- **D-17 — One shared multi-repository module** *(Decided — review F1, F2)*.
+  `skills/staged-rollout/scripts/multi_repo.py` holds the `repos` table
+  parser and validator (S0 creates the parser, S1 extends it) and the
+  X-stage start: fetch, clone and `origin` check, worktree, branch, ledger
+  record. S3's protocol and `/stage-run` and S4's runner call it, and S3's
+  end-to-end test runs it. The runner also passes the sibling paths to the
+  stage session (for example `--add-dir`), and its events line, status row
+  and halt text name the repo (and branch or PR) for a stage outside home.
+- **D-15 — Starting state** *(Decided)*. The plan changes existing code with
+  checks. Commands:
+  - `python3 scripts/validate_plugin.py`
+  - `python3 -m unittest discover -s tickets/tests`
+  - `python3 -m unittest discover -s tickets/scripts/tests`
+  - `python3 -m unittest discover -s skills/staged-rollout/tests`
+  - `python3 -m pytest skills/staged-rollout/tests -q`
+- **D-16 — Gating** *(Decided — user confirmed)*. Every question and approval
+  point is at the start (already settled) or in the final link (one batch,
+  then the merge); links S0–S5 run without asking, and the end-to-end check
+  is a scripted local test, so no link needs a person, a GitHub test
+  repository or a specific machine.
+
+## Progress log
+
+| Link | Status | Commit | Checks | Date |
+|---|---|---|---|---|
+| S0 | todo | — | — | — |
+| S1 | todo | — | — | — |
+| S2 | todo | — | — | — |
+| S3 | todo | — | — | — |
+| S4 | todo | — | — | — |
+| S5 | todo | — | — | — |
+| SF | todo | — | — | — |
+
+### Notes
+
+<!-- One `#### S<N>` block per link, appended at its finish. -->

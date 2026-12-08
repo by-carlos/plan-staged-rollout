@@ -32,7 +32,8 @@ one a step names when that step needs more than this file says.
 - **Work folder:** one per run, holding `template.json`, `draft.json`,
   `source.md`, `siblings.txt`, `context.md`, `estimate-comment.md`, `payload.json`, `review-prompt.md`, `review.json`,
   `review-filtered.json` (or `review-skipped.json`), `answers.json`,
-  `estimate.json` and `body.md`. Use the session scratchpad when the harness provides one,
+  `estimate.json` and `body.md`, plus `posted.json`, which the adapter writes
+  once the ticket exists. Use the session scratchpad when the harness provides one,
   otherwise a new temporary directory. Never the repo working tree. A run
   with several drafts gives each draft its own subfolder, since the file names
   are fixed; the batch's own files (`batch-review-prompt.md`,
@@ -425,6 +426,16 @@ once for the batch instead of once per draft.
    parent design itself, even in the same batch: the parent is what the
    full review settles. Any ticket not split from a reviewed design gets
    the full review too.
+
+   **A parent with no number yet** (filed in this same batch) is named by
+   its subfolder: `"parent": "@batch:<subfolder>"`, the same form in a
+   `links[].target`, and `@batch:<subfolder>` in the body where the link to
+   the parent goes. Never leave the link out or write a placeholder to patch
+   by hand later. `check` accepts the form only when that subfolder holds a
+   draft and the references never lead back to the draft itself; the
+   preview shows it as `new: <that draft's title>`, and the post puts the
+   number in place (`adapter-contract.md`, **Batch references**). A batch
+   may hold more than one parent, each with its own children.
 3. **One reviewer.** Run `core prepare` for every subfolder in one Bash call,
    then `core batch-review-prompt --template <subfolder>/template.json --work <subfolder> [--work <subfolder> ...] --out <run folder>/batch-review-prompt.md`.
    It loads the rubric and the template once and names each draft's
@@ -445,6 +456,9 @@ once for the batch instead of once per draft.
    send a drafter back for a revision round. Put every draft's questions to
    the user in one message, grouped under each ticket's title.
 6. **One approval table.** Build every GitHub payload first, as step 6 says.
+   A child that references a parent not posted yet builds with a
+   `batch_pending` warning; that is expected here and shows in its row as
+   "parent: new: <parent title>".
    Write every rendered body, under its title, to
    `<run folder>/batch-preview.md` and hand that file over (with
    `SendUserFile` where the harness has it); show one table in the
@@ -457,9 +471,14 @@ once for the batch instead of once per draft.
    and through review as a smaller batch, then shows the table again. A dry
    run ends at the table. For the tally line, "Edit some" counts as "Edit
    first".
-7. **Post in order.** After "Post all", post the parent first so each child
-   can link to it, then each child, one adapter call per ticket as step 7
-   says. A stop on one ticket stops the run there; report what posted.
+7. **Post in order.** After "Post all", post each ticket only after every
+   ticket it references (`@batch:`): each parent before its children, so
+   with two parents, either parent and then its children. One adapter call
+   per ticket as step 7 says; each create records the new key in the
+   draft's folder, and the next ticket's build reads it, so no draft is
+   edited after the approval. A refusal naming a draft to post first means
+   the order was wrong: post that one, then this one again. A stop on one
+   ticket stops the run there; report what posted.
 8. **No idle turns.** No subagent runs in the background, every per-folder
    script call for the batch goes in one Bash call, and no turn exists only
    to say the run is still waiting.

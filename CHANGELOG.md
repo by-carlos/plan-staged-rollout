@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A batch can file a new parent and its children in one run (#393).** A
+  child's draft names a parent that has no number yet as
+  `@batch:<subfolder>` (in its parent, a link target or its text). The
+  approval preview shows it as "new: <parent title>", and posting the
+  parent records its number so each child's post fills it in: the child
+  becomes a sub-issue of the new parent and its body links to it, with no
+  hand edit after the approval. A child posted before its parent is refused
+  with the draft to post first, and a batch may hold more than one parent.
+  Works on GitHub and Jira; a plain number or key behaves as before.
+
 - **Runner-measured actuals at closeout (#335).** When a stage session run by
   the local runner crashes or times out before recording its time and tokens,
   the closeout usage report now fills that stage in from the runner's record

@@ -831,6 +831,10 @@ def drive(run: Path, confirm: bool) -> dict:
             return unknown_create(run, payload)
         state.update({"key": key, "created_at": result_file.stat().st_mtime})
         save_state(run, state)
+        if payload.get("draft_dir"):
+            # For a sibling's `@batch:` reference; the issue exists either way.
+            core.record_posted(Path(payload["draft_dir"]), key,
+                               f"{payload['site_url'].rstrip('/')}/browse/{key}" if payload.get("site_url") else None)
     elif payload.get("write") == "edit" and not state.get("edited"):
         if not result_path(run, "edit").exists():
             need_confirm("edit the issue")
@@ -1244,12 +1248,25 @@ def cmd_build(args) -> tuple[int, dict]:
     ticket = load_json(args.ticket)
     template = load_template(args.template)
     env = load_json(args.env)
+    draft_dir = Path(args.ticket).resolve().parent
+    # A `@batch:<subfolder>` reference to a sibling draft becomes that
+    # sibling's key, read from the posted.json its create left beside it.
+    # Building is the step before the create here, so a sibling not posted
+    # yet stops the build.
+    ticket, pending, batch_errors = core.resolve_batch(ticket, draft_dir, "jira")
+    if batch_errors or pending:
+        errors = batch_errors + ([f"{', '.join(pending)}: not posted yet; post the draft in "
+                                  + " and ".join(f"{name}/" for name in pending)
+                                  + " first, then build this one again"] if pending else [])
+        return EXIT_INVALID, {"status": "INVALID", "errors": errors, "batch_pending": pending,
+                              "message": f"{len(errors)} validation error(s); nothing was sent"}
     payload, errors, warnings = build(ticket, template, env)
     if write_guard.guard_enabled(Path.cwd()):
-        errors += write_guard.pipeline_gate(Path(args.ticket).resolve().parent, template)
+        errors += write_guard.pipeline_gate(draft_dir, template)
     if errors:
         return EXIT_INVALID, {"status": "INVALID", "errors": errors, "warnings": warnings,
                               "message": f"{len(errors)} validation error(s); nothing was sent"}
+    payload["draft_dir"] = str(draft_dir)
     run = Path(args.run)
     write_payload(run, payload)
     return EXIT_OK, {"status": "BUILT", "payload": str(run / "payload.json"), "warnings": warnings,

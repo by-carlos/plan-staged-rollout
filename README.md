@@ -13,6 +13,10 @@ It also includes two skills for single tickets: `create-issue` writes a
 GitHub issue or Jira ticket, and `work-issue` has Claude work one. See
 [Tickets](docs/tickets.md).
 
+For a chain of sessions without a plan, `handoff` writes down what the next
+session needs and prints the prompt that starts it. See
+[Handoff records](docs/reference.md#handoff-records).
+
 ## Is it for me?
 
 | Your situation | What to use |
@@ -125,7 +129,8 @@ through the Atlassian tools you have connected yourself.
 
 All commands start with `/plan-staged-rollout:`. Four of them (`plan-stages`,
 `plan-run-local`, `plan-run-cloud` and `plan-close`) start only when you type
-the command, so they do not add to the skill list every session loads; the
+the command, so they do not add to the skill list every session loads.
+`handoff` starts only when you type it or accept a dialog that offers it; the
 others also start from plain language once the plugin is installed.
 
 | To… | Command | Or say |
@@ -137,6 +142,7 @@ others also start from plain language once the plugin is installed.
 | Finish the plan and propose the final PR | `plan-close` | Type the command only |
 | Write one ticket | `create-issue` | "create an issue for …" |
 | Have Claude work one ticket | `work-issue <ticket>` | "work issue 124" |
+| Hand the next step to a fresh session | `handoff [step]` | Type the command only |
 
 ## Documentation
 

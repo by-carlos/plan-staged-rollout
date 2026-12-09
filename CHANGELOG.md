@@ -8,6 +8,15 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **The gh body guard no longer blocks `--body-file` off Windows.** Only native
+  Windows `gh` reads the file as cp1252; on Linux and macOS it reads UTF-8, so
+  the denial sent every PR there through the adapter for nothing. The
+  `--body "@path"` denial still applies everywhere.
+
 ## [0.23.0] - 2026-12-08
 
 **Codename:** Gotta Plan 'Em All

@@ -783,9 +783,10 @@ def find_bash() -> str | None:
 
 @unittest.skipUnless(find_bash(), "needs bash")
 class HookTests(unittest.TestCase):
-    def decision(self, command: str) -> str:
+    def decision(self, command: str, platform: str = "win32") -> str:
         proc = subprocess.run([find_bash(), str(HOOKS / "gh-body-guard")],
                               input=json.dumps({"tool_input": {"command": command}}),
+                              env={**os.environ, "GH_BODY_GUARD_PLATFORM": platform},
                               capture_output=True, text=True, encoding="utf-8", check=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         if not proc.stdout.strip():
@@ -804,11 +805,20 @@ class HookTests(unittest.TestCase):
                     "gh pr comment 3 -Fb.md"):
             self.assertEqual(self.decision(cmd), "deny", cmd)
 
+    def test_body_file_passes_off_windows_but_at_path_still_denies(self):
+        for cmd in ("gh issue create --title t --body-file b.md",
+                    "gh pr comment 3 -F b.md",
+                    "gh pr create --base main --title t --body-file b.md"):
+            self.assertEqual(self.decision(cmd, platform="linux"), "pass", cmd)
+        for cmd in ("gh issue edit 4 --body \"@b.md\"", "command gh pr create -b @b.md"):
+            self.assertEqual(self.decision(cmd, platform="linux"), "deny", cmd)
+
     def test_deny_names_a_runnable_adapter_path(self):
         # CLAUDE_PLUGIN_ROOT is unset in the Bash tool, so the suggested
         # command must carry the adapter's real path, not the variable.
         proc = subprocess.run([find_bash(), str(HOOKS / "gh-body-guard")],
                               input=json.dumps({"tool_input": {"command": "gh pr comment 3 -F b.md"}}),
+                              env={**os.environ, "GH_BODY_GUARD_PLATFORM": "win32"},
                               capture_output=True, text=True, encoding="utf-8", check=False)
         reason = json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
         self.assertNotIn("CLAUDE_PLUGIN_ROOT", reason)
@@ -819,6 +829,7 @@ class HookTests(unittest.TestCase):
     def reason(self, command: str) -> str:
         proc = subprocess.run([find_bash(), str(HOOKS / "gh-body-guard")],
                               input=json.dumps({"tool_input": {"command": command}}),
+                              env={**os.environ, "GH_BODY_GUARD_PLATFORM": "win32"},
                               capture_output=True, text=True, encoding="utf-8", check=False)
         return json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
 
@@ -842,7 +853,7 @@ class HookTests(unittest.TestCase):
                 proc = subprocess.run([shutil.which("bash"), str(HOOKS / "gh-body-guard")],
                                       input=json.dumps({"tool_input": {"command": command}}),
                                       capture_output=True, text=True, encoding="utf-8", check=False,
-                                      env={**os.environ, "PATH": str(bindir)})
+                                      env={**os.environ, "PATH": str(bindir), "GH_BODY_GUARD_PLATFORM": "win32"})
                 reason = json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
                 named = re.search(r'(\S+) "[^"]+github_adapter\.py"', reason).group(1)
                 self.assertEqual(named, only, reason)

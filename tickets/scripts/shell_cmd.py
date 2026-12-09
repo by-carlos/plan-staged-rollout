@@ -20,6 +20,7 @@ that mentions `gh issue create -F x` is not a gh call, while
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import sys
@@ -115,17 +116,24 @@ def words(seg: str) -> list[str]:
 
 # ------------------------------------------------------------ gh judgements
 
+def on_windows() -> bool:
+    """True where gh is a native Windows binary: native, MSYS/Git Bash or Cygwin
+    Python alike. GH_BODY_GUARD_PLATFORM overrides sys.platform for tests."""
+    return os.environ.get("GH_BODY_GUARD_PLATFORM", sys.platform) in ("win32", "cygwin", "msys")
+
+
 def gh_body_problem(seg: str) -> str | None:
     """Why this command would corrupt a gh issue/pr body, or None.
 
-    --body-file / -F: on native Windows gh reads the file as cp1252, so every
-    non-ASCII character is double-encoded. --body/-b "@path": only gh api
+    --body-file / -F (Windows only): native Windows gh reads the file as
+    cp1252, so every non-ASCII character is double-encoded; elsewhere it reads
+    UTF-8 and the flag is safe. --body/-b "@path": only gh api
     expands @<path>; here it posts the path as the body and exits 0."""
     w = words(seg)
     if len(w) < 3 or w[0] != "gh" or w[1] not in ("issue", "pr") or w[2] not in ("create", "comment", "edit"):
         return None
     for k, tok in enumerate(w[3:], start=3):
-        if tok == "--body-file" or tok.startswith(("--body-file=", "-F")):
+        if on_windows() and (tok == "--body-file" or tok.startswith(("--body-file=", "-F"))):
             return ("gh issue/pr --body-file (and its -F alias) reads the file as cp1252 on native "
                     "Windows, double-encoding every non-ASCII character.")
         nxt = w[k + 1] if k + 1 < len(w) else ""

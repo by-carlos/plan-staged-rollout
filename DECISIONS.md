@@ -843,6 +843,17 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   a board-only column is moved too. Revisit: if GitHub starts moving parents
   itself, or issue statuses change before leaving preview. Source:
   by-carlos/claude-plugins#18
+- **A work-issue effort-log row takes board values as `--board-field
+  NAME=VALUE` under the board's own names, and the effort the run worked at
+  as `--effort` noted at the claim; `effortlog.py` names no board field.** —
+  templates name and shape their board fields differently, so a fixed `size`
+  column breaks on the next template; and `CLAUDE_EFFORT` read at log time
+  records the `low` the close sets, which made about half the analysed rows
+  wrong. Operator messages count user rows with `origin.kind == "human"`,
+  falling back to the text shape where a transcript predates `origin`; active
+  time caps each idle gap at 5 minutes, a starting value with no measured
+  basis. Revisit: once rows can be compared with how long runs really took,
+  or if the transcript drops `origin`. Source: #404
 
 ## Handoff
 

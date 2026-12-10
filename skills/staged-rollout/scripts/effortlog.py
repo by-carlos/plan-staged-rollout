@@ -237,13 +237,111 @@ def parse_stamp(stamp: str | None) -> datetime | None:
         return None
 
 
+# Active time sums the gaps between consecutive transcript events, each gap
+# capped here, so a long wait on CI or on the operator counts as at most this
+# much work. 5 minutes is a starting value with no measured basis; revise it
+# once logged rows can be compared with how long runs really took.
+ACTIVE_GAP_CAP_SECONDS = 5 * 60
+
+# The tool that puts a question dialog in front of the operator.
+DIALOG_TOOL = "AskUserQuestion"
+
+
+def row_text(content) -> str | None:
+    """A user row's text, or None when it carries a tool result."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return None
+    if any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+        return None
+    return " ".join(
+        b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"
+    )
+
+
+def looks_typed(text: str) -> bool:
+    """Fallback for transcripts that predate the `origin` field: harness-written
+    rows open with a tag (`<task-notification>`, `<local-command-stdout>`,
+    `<command-name>` for a built-in such as /compact) or an interruption
+    marker. A typed skill command opens with `<command-message>` and counts,
+    as it does where `origin` exists. Approximate: a prompt another session
+    started this one with also counts here."""
+    text = text.lstrip()
+    if text.startswith("<command-message>"):
+        return True
+    return not text.startswith("<") and not text.startswith("[Request interrupted")
+
+
+def read_activity(transcript: Path) -> dict:
+    """Active minutes, operator messages and dialogs in one transcript.
+
+    An operator message is a user row the operator wrote: never a tool result,
+    a skill or reminder injected as `isMeta`, or a compaction summary. Where
+    the transcript carries `origin` on its user rows (newer Claude Code), the
+    rule is exact: `origin.kind == "human"`; background-task notifications and
+    messages from other sessions carry other kinds. Older transcripts fall back
+    to `looks_typed`. The opening request counts, so a run nobody stepped into
+    reads 1.
+
+    A dialog is one `AskUserQuestion` call, counted once per tool-use id since
+    streaming can repeat a message across lines.
+    """
+    active = 0.0
+    previous = None
+    dialogs: set[str] = set()
+    by_origin = fallback = 0
+    origin_seen = False
+    with transcript.open(encoding="utf-8", errors="ignore") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            stamp = parse_stamp(row.get("timestamp")) if isinstance(row.get("timestamp"), str) else None
+            if stamp is not None:
+                if previous is not None:
+                    gap = (stamp - previous).total_seconds()
+                    active += min(max(gap, 0.0), ACTIVE_GAP_CAP_SECONDS)
+                previous = stamp
+            message = row.get("message") or {}
+            if row.get("type") == "assistant":
+                for block in message.get("content") or []:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" \
+                            and block.get("name") == DIALOG_TOOL:
+                        dialogs.add(block.get("id") or f"{row.get('uuid')}:{len(dialogs)}")
+                continue
+            if row.get("type") != "user" or row.get("isMeta") or row.get("isCompactSummary") \
+                    or row.get("toolUseResult"):
+                continue
+            text = row_text(message.get("content"))
+            if text is None:
+                continue
+            origin = row.get("origin")
+            if isinstance(origin, dict):
+                origin_seen = True
+                by_origin += origin.get("kind") == "human"
+            fallback += looks_typed(text)
+    return {
+        "active_minutes": round(active / 60) if previous is not None else None,
+        "operator_messages": by_origin if origin_seen else fallback,
+        "dialogs": len(dialogs),
+    }
+
+
 def measure_usage(sid: str | None = None) -> dict:
     """A session's actuals: wall-clock span and tokens, subagents included.
 
     `sid` defaults to this session. The span runs from the transcript's first
     timestamp to its last, so it includes any time spent waiting on the user
     -- an estimate leaves that out, and a reader comparing the two should
-    know it.
+    know it. `active_minutes` is the same span with each idle gap capped
+    (`ACTIVE_GAP_CAP_SECONDS`); it and the operator message and dialog counts
+    come from the session's own transcript only, since subagents run inside
+    its time and never talk to the operator.
     """
     sid = sid or session_id()
     if not sid:
@@ -259,10 +357,14 @@ def measure_usage(sid: str | None = None) -> dict:
             tokens[name] += value
     start, finish = parse_stamp(main["start"]), parse_stamp(main["finish"])
     minutes = round((finish - start).total_seconds() / 60) if start and finish else None
+    activity = read_activity(transcript)
     return {
         "start": main["start"],
         "finish": main["finish"],
         "elapsed_minutes": minutes,
+        "active_minutes": activity["active_minutes"],
+        "operator_messages": activity["operator_messages"],
+        "dialogs": activity["dialogs"],
         "tokens": tokens,
         "subagents": len(subagents),
         "session_id": sid,
@@ -414,10 +516,16 @@ def cmd_log(args: argparse.Namespace) -> int:
         "target": args.target,
         "estimated_tier": args.estimated_tier,
         "actual_model": args.model or model,
-        "actual_effort": os.environ.get("CLAUDE_EFFORT"),
+        # The caller's captured effort wins: by log time a run may have
+        # lowered the session's effort for its close.
+        "actual_effort": args.effort or os.environ.get("CLAUDE_EFFORT"),
         "size": args.size,
         "estimate": args.estimate,
+        "board": dict(args.board_field) if args.board_field else None,
         "elapsed_minutes": usage.get("elapsed_minutes"),
+        "active_minutes": usage.get("active_minutes"),
+        "operator_messages": usage.get("operator_messages"),
+        "dialogs": usage.get("dialogs"),
         "tokens": usage.get("tokens"),
         "context_tokens": total,
         "subagent_tokens": measure_subagents(),
@@ -515,6 +623,15 @@ def cmd_tally(args: argparse.Namespace) -> int:
     return append_row(Path(destination), row)
 
 
+def board_field(text: str) -> tuple[str, str]:
+    """`NAME=VALUE` -> (name, value), split at the first `=`. No field name is
+    known here: the board decides them, and the row keeps them as given."""
+    name, sep, value = text.partition("=")
+    if not sep or not name.strip():
+        raise argparse.ArgumentTypeError(f"expected NAME=VALUE, got {text!r}")
+    return name.strip(), value.strip()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="effortlog.py")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -538,6 +655,19 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("--model", help="override; by default read from the transcript")
     log.add_argument("--size", help="declared scope, when there is one")
     log.add_argument("--estimate", help="the stage's estimate from the index, e.g. 1-2h")
+    log.add_argument(
+        "--effort",
+        help="the effort the run worked at, captured before any close lowered it; "
+             "defaults to CLAUDE_EFFORT",
+    )
+    log.add_argument(
+        "--board-field",
+        dest="board_field",
+        action="append",
+        type=board_field,
+        metavar="NAME=VALUE",
+        help="one of the ticket's board values, under the board's own field name; repeat per field",
+    )
     log.add_argument(
         "--outcome",
         help="merged | pr-open | abandoned | stage-done | stage-blocked | plan-scaffolded",

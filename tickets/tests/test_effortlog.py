@@ -1,4 +1,5 @@
-"""Script tests for effortlog.py's create-issue `tally` subcommand.
+"""Script tests for effortlog.py's create-issue `tally` subcommand and the
+work-issue `log` row.
 
 The script lives under skills/staged-rollout, but these tests sit here so the
 CI step that already runs tickets/tests covers them. No network. Run from
@@ -152,6 +153,139 @@ class TallyTest(unittest.TestCase):
     def test_bad_gate_is_rejected(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             self.tally("--gate", "maybe", log=str(self.log))
+
+
+def _row(kind, stamp, **extra):
+    return {"type": kind, "timestamp": stamp, **extra}
+
+
+HUMAN = {"kind": "human"}
+USAGE = {"input_tokens": 1, "output_tokens": 10}
+ASK = {"type": "tool_use", "id": "ask-1", "name": "AskUserQuestion", "input": {}}
+
+# A run with a 60-minute idle wait: 65 minutes wall-clock, 10 minutes active
+# (gaps 5+1+54+60+30+30 s, the 60-minute wait capped at 300 s, then 60+60 s),
+# two operator messages and two dialogs (the first streamed twice).
+TRANSCRIPT = [
+    _row("user", "2026-12-01T10:00:00Z", origin=HUMAN, message={"role": "user", "content": "Work issue 7"}),
+    _row("assistant", "2026-12-01T10:00:05Z", message={"id": "m1", "usage": USAGE, "content": [ASK]}),
+    _row("assistant", "2026-12-01T10:00:06Z", message={"id": "m1", "usage": USAGE, "content": [ASK]}),
+    _row("user", "2026-12-01T10:01:00Z", toolUseResult={"answers": {}},
+         message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": "ask-1"}]}),
+    _row("assistant", "2026-12-01T10:02:00Z", message={"id": "m2", "usage": USAGE, "content": []}),
+    _row("user", "2026-12-01T10:02:30Z", isMeta=True,
+         message={"role": "user", "content": [{"type": "text", "text": "Base directory for this skill"}]}),
+    _row("user", "2026-12-01T10:03:00Z", origin={"kind": "task-notification"},
+         message={"role": "user", "content": "<task-notification>done</task-notification>"}),
+    _row("user", "2026-12-01T11:03:00Z", origin=HUMAN,
+         message={"role": "user", "content": [{"type": "text", "text": "yes, merge"}]}),
+    _row("assistant", "2026-12-01T11:04:00Z", message={"id": "m3", "usage": USAGE, "content": [
+        {"type": "tool_use", "id": "ask-2", "name": "AskUserQuestion", "input": {}}]}),
+    _row("user", "2026-12-01T11:05:00Z", isCompactSummary=True,
+         message={"role": "user", "content": "This session is being continued"}),
+]
+
+
+class LogTest(unittest.TestCase):
+    SID = "sess-404"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = Path(self._tmp.name)
+        self.log = self.home / "effort.ndjson"
+        self.transcript(TRANSCRIPT)
+
+    def transcript(self, rows: list[dict]) -> Path:
+        folder = self.home / ".claude" / "projects" / "demo"
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"{self.SID}.jsonl"
+        path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+        return path
+
+    def log_run(self, *extra: str, effort_env: str | None = "low") -> int:
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_EFFORT_LOG", "CLAUDE_EFFORT")}
+        env.update({"CLAUDE_EFFORT_LOG": str(self.log), "CLAUDE_CODE_SESSION_ID": self.SID})
+        if effort_env is not None:
+            env["CLAUDE_EFFORT"] = effort_env
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch("pathlib.Path.home", return_value=self.home), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return effortlog.main(["log", "--source", "work-issue", "--target", "7", *extra])
+
+    def row(self) -> dict:
+        (row,) = [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+        return row
+
+    def test_board_round_trips_with_any_field_names(self):
+        code = self.log_run("--board-field", "Story points=3", "--board-field", "Tshirt=M",
+                            "--board-field", "Note=a=b", "--board-field", "Blank=")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.row()["board"], {"Story points": "3", "Tshirt": "M", "Note": "a=b", "Blank": ""})
+
+    def test_no_board_field_leaves_board_empty(self):
+        self.log_run()
+        self.assertIsNone(self.row()["board"])
+
+    def test_malformed_board_field_is_rejected(self):
+        for bad in ("Size", "=M"):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as caught:
+                self.log_run("--board-field", bad)
+            self.assertEqual(caught.exception.code, 2)
+        self.assertFalse(self.log.exists())
+
+    def test_effort_flag_wins_over_environment(self):
+        self.log_run("--effort", "high", effort_env="low")
+        self.assertEqual(self.row()["actual_effort"], "high")
+
+    def test_effort_falls_back_to_environment(self):
+        self.log_run(effort_env="medium")
+        self.assertEqual(self.row()["actual_effort"], "medium")
+
+    def test_active_minutes_drop_the_long_wait(self):
+        self.log_run()
+        row = self.row()
+        self.assertEqual(row["elapsed_minutes"], 65)
+        self.assertEqual(row["active_minutes"], 10)
+        self.assertLess(row["active_minutes"], row["elapsed_minutes"])
+
+    def test_operator_messages_and_dialogs_match_the_fixture(self):
+        self.log_run()
+        row = self.row()
+        self.assertEqual((row["operator_messages"], row["dialogs"]), (2, 2))
+
+    def test_existing_keys_are_kept(self):
+        self.log_run("--estimated-tier", "sonnet-high", "--outcome", "merged")
+        row = self.row()
+        for key in ("ts", "source", "repo", "target", "estimated_tier", "actual_model", "actual_effort",
+                    "size", "estimate", "elapsed_minutes", "tokens", "context_tokens", "subagent_tokens",
+                    "tripped", "attended", "outcome", "note", "session_id"):
+            self.assertIn(key, row)
+        self.assertEqual((row["estimated_tier"], row["outcome"]), ("sonnet-high", "merged"))
+        self.assertEqual(row["tokens"]["out"], 30)  # m1, m2, m3; m1 streamed twice counts once
+
+    def test_unset_log_writes_nothing(self):
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_EFFORT_LOG"}
+        with mock.patch.dict(os.environ, env, clear=True), contextlib.redirect_stdout(io.StringIO()):
+            code = effortlog.main(["log", "--source", "work-issue", "--board-field", "Size=M"])
+        self.assertEqual(code, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_transcript_without_origin_falls_back_to_text_shape(self):
+        rows = [dict(r) for r in TRANSCRIPT if r["type"] == "user" or r["type"] == "assistant"]
+        for r in rows:
+            r.pop("origin", None)
+        rows.insert(1, _row("user", "2026-12-01T10:00:01Z",
+                            message={"role": "user", "content": "<command-message>work-issue</command-message>"}))
+        rows.insert(2, _row("user", "2026-12-01T10:00:02Z",
+                            message={"role": "user", "content": [{"type": "text", "text": "[Request interrupted by user]"}]}))
+        rows.insert(3, _row("user", "2026-12-01T10:00:03Z",
+                            message={"role": "user", "content": "<command-name>/compact</command-name>"}))
+        got = effortlog.read_activity(self.transcript(rows))
+        # "Work issue 7", the typed skill command and "yes, merge"; the task
+        # notification, interruption and /compact do not count.
+        self.assertEqual(got["operator_messages"], 3)
+        self.assertEqual(got["dialogs"], 2)
 
 
 if __name__ == "__main__":

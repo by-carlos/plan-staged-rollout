@@ -10,6 +10,18 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A work-issue run's effort-log row can now answer whether its tier was
+  right.** `effortlog.py log` takes a repeatable `--board-field NAME=VALUE`,
+  stored as a `board` object under the board's own field names, and an
+  `--effort` that wins over `CLAUDE_EFFORT`. The row also gains
+  `active_minutes` (idle gaps capped at 5 minutes) beside `elapsed_minutes`,
+  and counts of operator messages and question dialogs read from the
+  transcript. The work-issue skill notes the effort at the claim, before the
+  close lowers it, and passes it with every board value. Every existing key
+  keeps its meaning.
+
 ### Fixed
 
 - **A board field the routed board lacks no longer fails the whole filing.**

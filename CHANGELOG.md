@@ -12,6 +12,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A handoff now offers to archive the old session once the new one takes
+  over.** Where the desktop app can archive sessions, the handoff asks once,
+  in the end-of-turn question after the session card, and on a yes archives
+  itself on the new session's first wake (or at once when no card was used),
+  as the last call after the closing message. Without it, the old session
+  kept being woken, and billed on its whole context, each time the new one
+  ended a turn.
 - **A work-issue run's effort-log row can now answer whether its tier was
   right.** `effortlog.py log` takes a repeatable `--board-field NAME=VALUE`,
   stored as a `board` object under the board's own field names, and an

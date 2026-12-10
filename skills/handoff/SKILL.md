@@ -122,7 +122,27 @@ deferred), offer the same prompt as a session card: `initiation`
 recommendation (the card cannot raise the model above the current
 session's, so if the recommendation is higher, say so in the model line and
 leave `model` unset). Without that tool, stop after the model/effort line. The card
-(or that line) is the end of the response. Nothing follows.
+(or that line) is the end of the response. Nothing follows — except the
+archive question below.
+
+**Archive this session once the next one takes over.** Where the app can
+archive sessions (`mcp__ccd_session_mgmt__archive_session`, deferred), ask
+once whether to archive this session when the new one takes over: an idle
+session is woken, and billed on its whole context, each time a session it
+started ends a turn. Put the question in the app's end-of-turn question box
+when it has one, called after the card; otherwise it is one plain line after
+the card, and that line ends the response. Never a second dialog. Archive
+only on an explicit yes:
+
+- **Card started** — archive on the first wake from the new session. Nothing
+  needs detaching: archiving this session leaves the card-started session
+  running and unlinks it.
+- **No card, or the prompt pasted by hand** — nothing will wake this session,
+  so archive on the yes.
+
+Archiving `"self"` ends the conversation before the call returns, so write
+the closing message first and make the archive the very last call of the
+turn. Keep-alive never arms on the turn that asks or the turn that archives.
 
 ## Failure cases
 

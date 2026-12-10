@@ -873,6 +873,19 @@ Paths: `skills/handoff/SKILL.md`, `skills/handoff/docs/rationale.md`
   used only when a Daikenja config covers the project, with a file under the
   Claude home otherwise. Revisit: if the skill starts unasked or users ask to
   turn it off. Source: #385
+- **A handoff ends by asking once, in the existing end-of-turn question, to
+  archive this session when the next one takes over; the skill carries its
+  own line rather than leaning on the output style.** — as of 2026-12-11 in
+  the desktop app, each turn the new session ends wakes the idle old one,
+  billed on its whole context; archiving `"self"` leaves a card-started
+  session running and unlinks it, and ends the conversation before the call
+  returns, so the closing message comes first. The skill's steps win over an
+  output style, so Tensei's general rule alone would not reach it. Rejected:
+  a second dialog (the wait it brings back), archiving without a yes (the
+  app requires one), detaching first (a card-started session cannot be
+  detached and need not be), and archiving in the handoff turn itself (the
+  card would not yet be started). Revisit: if the app stops waking a parent.
+  Source: by-carlos/tensei#26
 
 ## Designs
 

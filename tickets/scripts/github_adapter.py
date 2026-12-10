@@ -383,15 +383,19 @@ def board_number(board: dict) -> int:
                              "Pass --board N to `build`, or add the repo to the template's routing.")
 
 
-def set_board_fields(board: dict, issue_url: str, values: dict) -> list[str]:
+def set_board_fields(board: dict, issue_url: str, values: dict) -> tuple[list[str], list[str]]:
     """Add the issue to the board and set the named single-select fields.
-    Returns the problems (a field or option the board lacks, after the schema
-    was re-read once); an empty list means every value was applied."""
+    Returns (problems, missing), each judged after the schema was re-read
+    once. A problem is an option an existing field lacks: the value was
+    chosen on purpose, so dropping it would hide a real mismatch. `missing`
+    names the fields the board does not have at all; they are left blank and
+    the rest are still set. Both empty means every value was applied."""
     owner, number = board["owner"], board_number(board)
     schema = project_fields(owner, number)
     item = gh_json(["project", "item-add", str(number), "--owner", owner,
                     "--url", issue_url, "--format", "json"])
     problems: list[str] = []
+    missing: list[str] = []
     refreshed = False
     for name, option in values.items():
         if not option:
@@ -406,14 +410,14 @@ def set_board_fields(board: dict, issue_url: str, values: dict) -> list[str]:
             field = schema["fields"].get(name)
             option_id = field["options"].get(option) if field else None
         if not field:
-            problems.append(f"board has no field {name!r}")
+            missing.append(name)
             continue
         if not option_id:
             problems.append(f"field {name!r} has no option {option!r}")
             continue
         gh(["project", "item-edit", "--id", item["id"], "--project-id", schema["projectId"],
             "--field-id", field["id"], "--single-select-option-id", option_id])
-    return problems
+    return problems, missing
 
 
 # --------------------------------------------------------------------------
@@ -825,20 +829,25 @@ def op_set_fields(args) -> int:
         return EXIT_OK
     url = f"https://github.com/{repo}/issues/{args.number}"
     try:
-        problems = set_board_fields(board, url, board["values"])
+        problems, missing = set_board_fields(board, url, board["values"])
         actual = read_board_fields(repo, args.number, board_number(board))
     except GhError as exc:
         if is_denied(exc):
             raise denied(exc, args.payload)
         raise fail(EXIT_TRACKER, f"Setting board fields failed: {exc.stderr.strip()[:300]}")
-    fields = compare_board(board["values"], actual)
+    # A field the board lacks is left blank, not failed: comparing it would
+    # fail the step and stop `post` before its link and comment steps.
+    fields = compare_board({k: v for k, v in board["values"].items() if k not in missing}, actual)
     status = verdict(fields, False)
     message = "Board fields set and read back." if status == "VERIFIED" else (
         "; ".join(problems) or failed_message(fields))
     blank = [x["what"] for x in left["unset"] + left["proposal_only"] if x["what"] != "type"]
+    blank += [f"{name} (the board has no such field)" for name in missing]
     if blank:
         message += " Left blank on the board: " + ", ".join(blank) + "."
-    return finish(result(status, args.number, url, fields, message, **left))
+    warnings = [f"board has no field {name!r}: left blank" for name in missing]
+    return finish(result(status, args.number, url, fields, message, **left,
+                         **({"warnings": warnings} if warnings else {})))
 
 
 ISSUE_REF_RE = re.compile(r"^(?:#|([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/issues/)?"
@@ -1320,6 +1329,7 @@ def op_repair(args) -> int:
         stale = {f["name"][len("board."):]: board["values"][f["name"][len("board."):]]
                  for f in bad if f["name"].startswith("board.")}
         if stale:
+            # Its (problems, missing) answer is not needed: the read-back below judges.
             set_board_fields(board, f"https://github.com/{repo}/issues/{number}", stale)
         fields = diff_all(payload, readback(repo, number, payload))
     except GhError as exc:

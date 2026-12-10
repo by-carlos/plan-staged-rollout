@@ -366,6 +366,57 @@ class BoardTests(AdapterCase):
         self.assertEqual((code, out["status"]), (2, "FAILED"), out)
         self.assertIn("P9", out["message"])
 
+    def board_without_effort(self):
+        fields = fixture("project-field-list.json")
+        fields["fields"] = [f for f in fields["fields"] if f["name"] != "Effort"]
+        readback = fixture("graphql-board.json")
+        item = readback["data"]["repository"]["issue"]["projectItems"]["nodes"][0]
+        item["fieldValues"]["nodes"] = [n for n in item["fieldValues"]["nodes"]
+                                        if n.get("field", {}).get("name") != "Effort"]
+        self.fake.on("api graphql", readback)  # first match wins over board_routes' own
+        self.board_routes(fields)
+
+    def test_a_field_the_board_lacks_is_left_blank_with_a_warning(self):
+        self.board_without_effort()
+        code, out = self.run_op("set-fields", "--payload", self.payload(), "--number", 42, "--confirm")
+        self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+        self.assertEqual(len(self.fake.seen("project item-edit")), 2)
+        self.assertEqual(len(self.fake.seen("project field-list")), 2)  # re-read once before believing it
+        self.assertEqual(out["warnings"], ["board has no field 'Effort': left blank"])
+        self.assertIn("Left blank on the board: Effort (the board has no such field).", out["message"])
+        self.assertEqual({f["name"] for f in out["fields"]}, {"board.Priority", "board.Size"})
+
+    def test_post_reaches_link_and_comment_when_the_board_lacks_a_field(self):
+        self.board_without_effort()
+
+        def stub(op_name, **answer):
+            def op(args):
+                ga.emit({"status": "VERIFIED", "message": f"{op_name} stub", **answer})
+                return 0
+            return op
+
+        ran = []
+        for name, answer in (("op_detect", {}), ("op_link", {}), ("op_comment", {}),
+                             ("op_create", {"key": 42, "url": f"https://github.com/{REPO}/issues/42"})):
+            original = getattr(ga, name)
+            self.addCleanup(setattr, ga, name, original)
+            fake_op = stub(name, **answer)
+            setattr(ga, name, lambda args, f=fake_op, n=name: (ran.append(n), f(args))[1])
+        draft = fixture("draft-routed.json")
+        draft["links"] = [{"kind": "blocks", "direction": "inward", "target": "41"}]
+        comment = self.tmp / "comment.md"
+        comment.write_text("Estimate: S", encoding="utf-8")
+        self.fake.on("repos/example-org/widgets/issue-types", json.dumps(fixture("issue-types.json")))
+        code, out = self.run_op("post", "--template", self.routed_template(),
+                                "--draft", self.write("draft.json", draft),
+                                "--comment-file", comment, "--confirm")
+        self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+        self.assertEqual([s["op"] for s in out["steps"]],
+                         ["build", "detect", "create", "set-fields", "link", "comment"])
+        self.assertEqual(ran, ["op_detect", "op_create", "op_link", "op_comment"])
+        fields_step = out["steps"][3]
+        self.assertEqual(fields_step["warnings"], ["board has no field 'Effort': left blank"])
+
     def test_no_board_means_nothing_is_set(self):
         draft = fixture("draft-routed.json")
         draft["target"]["repo"] = "example-org/scratch"

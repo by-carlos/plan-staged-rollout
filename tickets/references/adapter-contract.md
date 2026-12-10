@@ -345,7 +345,12 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   investigated, a number field), `build` lists it under `proposal_only` with
   the reason, and nothing is written. A mapped board field the draft has no
   value for is listed under `unset`, and `set-fields` names every field left
-  blank in its message, so a `VERIFIED` read-back never hides one. With `fallback = "stop"`, a repo with
+  blank in its message, so a `VERIFIED` read-back never hides one. A mapped
+  field the routed board does not have at all (after one schema re-read) is
+  also left blank: `set-fields` sets the other fields, names it in its message
+  and under `warnings`, and still verifies, so `post` goes on to `link` and
+  `comment`. A field that exists but lacks the requested option fails the
+  step. With `fallback = "stop"`, a repo with
   no routing entry makes `build` exit 1 with `needs_user: "board"`; the skill
   asks and passes `--board N`.
 - **Schema cache.** Field and option ids are cached on disk under

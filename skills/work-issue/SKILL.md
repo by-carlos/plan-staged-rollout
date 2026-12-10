@@ -188,7 +188,10 @@ Then run `assess` again with `--repo` and `--base` and continue from its new
 
 ## 4. Claim, read and scope (act)
 
-1. **Claim.** When the template sets `[work].status.on_start`:
+1. **Claim.** First note the effort the run works at: `CLAUDE_EFFORT` as it
+   reads now, before section 8 lowers it for the close. Section 11 logs
+   this value; read at log time, it would say `low`. Then, when the
+   template sets `[work].status.on_start`:
    `work status --template template.json --tracker <t> --repo <owner/repo> --when on_start --out status.json`.
    A `skip` is said only when it is not "the template sets no status"; a
    `needs_user: board` is one question. Otherwise write it:
@@ -624,13 +627,25 @@ sailed through on a heavy tier is the only evidence the tier could have been
 lighter, and a log of only the bad runs can say nothing but "go heavier".
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" log   --source work-issue --repo <owner/repo> --target <ticket number or key>   --estimated-tier <effort from assess.json>   --outcome <merged|pr-open|abandoned>   --note "<one line: what made this ticket easy or hard>"
+python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" log   --source work-issue --repo <owner/repo> --target <ticket number or key>   --estimated-tier <effort from assess.json>   --effort <effort noted at the claim>   --board-field "<name>=<value>" ...   --outcome <merged|pr-open|abandoned>   --note "<one line: what made this ticket easy or hard>"
 ```
 
 - `--estimated-tier` is the `effort` value `assess` returned, verbatim, never a
   fresh judgement of what the tier should have been. Leave the flag out when
   the ticket had no tier. For a Jira ticket, `--repo` is the repository the
   AI prompt names.
+- `--effort` is the level noted at the claim (section 4, step 1), never
+  `CLAUDE_EFFORT` read now: by this step the close may have lowered it. Leave
+  the flag out when nothing was noted, and the script falls back to
+  `CLAUDE_EFFORT`.
+- `--board-field` is repeated once per entry of the `board` object in
+  `ticket.json` (a GitHub ticket fetched with `--with-board`), with the
+  board's own field name and value exactly as fetched, so rows can be grouped
+  by size, priority or whatever the board holds. A ticket with no `board`
+  object gets no `--board-field`.
+- The script adds the rest itself, from this session's transcript: wall-clock
+  and active minutes (idle gaps capped), and how many messages the operator
+  wrote and how many question dialogs the run asked.
 - The `--note` is context for a person reading the log later. Nothing here
   asks the session to grade its own run.
 - Writing is opt-in: with `CLAUDE_EFFORT_LOG` unset the script writes nothing

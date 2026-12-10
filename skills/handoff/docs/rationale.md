@@ -84,3 +84,16 @@ worktrees — cannot collide or silently clobber one another. Deliberately
 sessions handing off at once would race on it and one record would become
 unreachable. The full path is printed in §5 instead, so nothing has to be
 looked up.
+
+## Why the handoff offers to archive the old session
+
+**Each turn the new session ends wakes the old one, billed on its whole
+context** (desktop app, verified 2026-12-11). The point of a handoff is to
+stop paying for a large context, so leaving the old session linked and idle
+defeats it. Archiving it leaves a card-started session running and unlinks
+it; such a session cannot be detached, and does not need to be. The app
+requires an explicit yes, so the skill asks once, in the end-of-turn question
+it already shows, never a second dialog. The archive waits for the first wake
+when a card was used, because before that the new session may not have
+started; and it is the last call, because archiving `"self"` ends the
+conversation before the call returns.

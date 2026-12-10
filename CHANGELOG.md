@@ -21,6 +21,14 @@ elsewhere. See 0.4.0 for the split.
   transcript. The work-issue skill notes the effort at the claim, before the
   close lowers it, and passes it with every board value. Every existing key
   keeps its meaning.
+- **The effort log can now be read back as a calibration summary.**
+  `effortlog.py report` reads the log (`--log`, else `CLAUDE_EFFORT_LOG`)
+  without writing to it and prints Markdown tables of the work-issue runs,
+  grouped by the effort each run worked at (with the estimated tier beside
+  it) and by each board value found in the rows. Each group shows its run
+  count, outcomes, total and median active minutes, tokens, and operator
+  message and dialog counts. A run missing the field goes to an `unlogged`
+  group, and the optional `--min-rows` hides small groups.
 
 ### Fixed
 

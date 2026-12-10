@@ -16,6 +16,16 @@ Two jobs, deliberately kept in a script rather than in skill prose:
          subagents included -- and the `Actuals:` line a stage's ledger notes
          carry; `--session <id>` measures another session's transcript.
          Reads only; never gated by `CLAUDE_EFFORT_LOG`.
+  report Summarize the log's work-issue rows for calibrating effort tiers.
+         Reads `--log <path>` (default: `CLAUDE_EFFORT_LOG`) and never
+         writes. Prints one Markdown table grouped by the effort the run
+         worked at (`actual_effort`, with `estimated_tier` beside it), then
+         one per board field found under the rows' `board`, no field name
+         assumed. Each group gives its row count, outcomes, total and median
+         active minutes, tokens (every kind summed) and the raw operator
+         message and dialog counts. A row missing the grouped field joins an
+         `unlogged` group. `--min-rows N` leaves out smaller groups; without
+         it every group is shown. Judging a tier stays with the reader.
 
 Why a script. A skill could in principle instruct the model to do the same
 arithmetic inline, but the session that most needs this check is the one that
@@ -50,6 +60,7 @@ Exit codes
   log     0 written or deliberately skipped, 2 usage/IO failure
   tally   0 written or deliberately skipped, 2 usage/IO failure
   usage   0 printed, 2 no session id, transcript or usage
+  report  0 printed (an empty log included), 2 no log named, or it cannot be read
 """
 
 from __future__ import annotations
@@ -57,6 +68,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import statistics
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -623,6 +635,169 @@ def cmd_tally(args: argparse.Namespace) -> int:
     return append_row(Path(destination), row)
 
 
+# The group a row joins when it lacks the field being grouped on.
+UNLOGGED = "unlogged"
+
+
+def read_log(path: Path) -> tuple[list[dict], int]:
+    """Every object row in the log, and how many lines could not be read.
+
+    Opened for reading only: `report` must leave the log byte-identical.
+    """
+    rows: list[dict] = []
+    skipped = 0
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                skipped += 1
+                continue
+            if isinstance(row, dict):
+                rows.append(row)
+            else:
+                skipped += 1
+    return rows, skipped
+
+
+def group_key(value) -> str:
+    """A row's group under one field: its value as text, or `unlogged`."""
+    if value is None or value == "":
+        return UNLOGGED
+    return str(value)
+
+
+def counts_text(values) -> str:
+    """`a 3, b 1`: each distinct value with its count, most frequent first."""
+    tally: dict[str, int] = {}
+    for value in values:
+        key = group_key(value)
+        tally[key] = tally.get(key, 0) + 1
+    ordered = sorted(tally.items(), key=lambda item: (-item[1], item[0] == UNLOGGED, item[0]))
+    return ", ".join(f"{name} {count}" for name, count in ordered)
+
+
+def number_text(value) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, float) and not value.is_integer():
+        return f"{value:.1f}"
+    return str(int(value))
+
+
+def numbers(rows: list[dict], key: str) -> list[int | float]:
+    """The row values under `key` that are numbers; a missing one is left out."""
+    return [row[key] for row in rows
+            if isinstance(row.get(key), (int, float)) and not isinstance(row.get(key), bool)]
+
+
+def row_tokens(row: dict) -> int | None:
+    """The row's tokens, every kind summed, or None when it logged none."""
+    tokens = row.get("tokens")
+    if not isinstance(tokens, dict):
+        return None
+    values = [v for v in tokens.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return int(sum(values)) if values else None
+
+
+def group_line(name: str, rows: list[dict]) -> str:
+    """One table row: a group's count, outcomes, time, cost and operator load."""
+    active = numbers(rows, "active_minutes")
+    tokens = [t for t in (row_tokens(row) for row in rows) if t is not None]
+    messages = numbers(rows, "operator_messages")
+    dialogs = numbers(rows, "dialogs")
+    cells = [
+        name,
+        str(len(rows)),
+        counts_text(row.get("estimated_tier") for row in rows),
+        counts_text(row.get("outcome") for row in rows),
+        number_text(sum(active)) if active else "-",
+        number_text(statistics.median(active)) if active else "-",
+        number_text(sum(tokens)) if tokens else "-",
+        number_text(sum(messages)) if messages else "-",
+        number_text(sum(dialogs)) if dialogs else "-",
+    ]
+    return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
+
+
+REPORT_HEADER = (
+    "| group | rows | estimated tier | outcomes | active min total | active min median "
+    "| tokens | operator messages | dialogs |\n"
+    "|---|---:|---|---|---:|---:|---:|---:|---:|"
+)
+
+
+def report_section(title: str, groups: dict[str, list[dict]], min_rows: int | None) -> list[str]:
+    """A titled table, one line per group, `unlogged` last; with `min_rows`,
+    a group with fewer rows is left out and the count of those is said."""
+    shown = {name: rows for name, rows in groups.items()
+             if min_rows is None or len(rows) >= min_rows}
+    order = sorted(shown, key=lambda name: (name == UNLOGGED, name))
+    lines = [f"## {title}", ""]
+    if order:
+        lines.append(REPORT_HEADER)
+        lines.extend(group_line(name, shown[name]) for name in order)
+    else:
+        lines.append("No group has enough rows.")
+    hidden = len(groups) - len(shown)
+    if hidden:
+        lines.extend(["", f"{hidden} group(s) with fewer than {min_rows} rows left out."])
+    lines.append("")
+    return lines
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    source = args.log or os.environ.get("CLAUDE_EFFORT_LOG")
+    if not source:
+        return fail("no log to read: pass --log or set CLAUDE_EFFORT_LOG")
+    if args.min_rows is not None and args.min_rows < 1:
+        return fail("--min-rows must be 1 or more")
+    path = Path(source)
+    try:
+        rows, skipped = read_log(path)
+    except OSError as exc:
+        return fail(f"could not read {path}: {exc}")
+
+    runs = [row for row in rows if row.get("source") == "work-issue"]
+    lines = [
+        f"# Effort calibration: {path.name}",
+        "",
+        f"{len(runs)} work-issue row(s) of {len(rows)} in the log.",
+    ]
+    if skipped:
+        lines.append(f"{skipped} unreadable line(s) skipped.")
+    lines.append("")
+    if not runs:
+        print("\n".join(lines).rstrip())
+        return 0
+
+    by_tier: dict[str, list[dict]] = {}
+    for row in runs:
+        by_tier.setdefault(group_key(row.get("actual_effort")), []).append(row)
+    lines.extend(report_section("Effort tier (actual_effort)", by_tier, args.min_rows))
+
+    # Field names come from the rows: the board decides them, not this script.
+    fields = dict.fromkeys(
+        name for row in runs if isinstance(row.get("board"), dict) for name in row["board"]
+    )
+    for field in sorted(fields):
+        groups: dict[str, list[dict]] = {}
+        for row in runs:
+            board = row.get("board") if isinstance(row.get("board"), dict) else {}
+            groups.setdefault(group_key(board.get(field)), []).append(row)
+        lines.extend(report_section(f"Board: {field}", groups, args.min_rows))
+    if not fields:
+        lines.extend(["No row carries board values.", ""])
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    print("\n".join(lines).rstrip())
+    return 0
+
+
 def board_field(text: str) -> tuple[str, str]:
     """`NAME=VALUE` -> (name, value), split at the first `=`. No field name is
     known here: the board decides them, and the row keeps them as given."""
@@ -700,6 +875,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="an answered question changed the draft (applied nits are counted from the review itself)",
     )
     tally.set_defaults(func=cmd_tally)
+
+    report = subparsers.add_parser("report", help="summarize work-issue rows by effort tier and board value")
+    report.add_argument("--log", help="the log to read; defaults to CLAUDE_EFFORT_LOG")
+    report.add_argument(
+        "--min-rows",
+        dest="min_rows",
+        type=int,
+        metavar="N",
+        help="leave out groups with fewer than N rows; omitted shows every group",
+    )
+    report.set_defaults(func=cmd_report)
 
     return parser
 

@@ -854,6 +854,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   time caps each idle gap at 5 minutes, a starting value with no measured
   basis. Revisit: once rows can be compared with how long runs really took,
   or if the transcript drops `origin`. Source: #404
+- **`effortlog.py report` only reads and summarizes: it groups work-issue rows
+  by `actual_effort` and by whatever board fields the rows carry, and every
+  threshold is an argument with no default in the code.** — a report that
+  judged a tier, or hid groups below a built-in cut-off, would bake in a
+  calibration nobody has measured yet; the reader decides from the counts.
+  Revisit: once enough rows exist to agree a threshold worth defaulting.
+  Source: #405
 
 ## Handoff
 

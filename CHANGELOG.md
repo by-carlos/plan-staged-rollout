@@ -8,6 +8,16 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **A board field the routed board lacks no longer fails the whole filing.**
+  When a template maps a field that one routed board does not have, the GitHub
+  adapter now leaves that field blank with a warning, sets the other fields,
+  and reports set-fields as verified, so `post` still runs its link and comment
+  steps. A field that exists but lacks the requested option still fails.
+
 ## [0.23.1] - 2026-12-09
 
 ### Fixed

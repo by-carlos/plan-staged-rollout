@@ -692,6 +692,17 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   with the plugin). Revisit: if the effort confirmations cost more attention
   than the lowering saves.
 
+- **A board field the routed board lacks is a warning; an option an existing
+  field lacks is a failure.** — a template maps fields once for every board it
+  routes to, so one board missing a field is expected drift, and failing on it
+  stopped `post` before the link and estimate comment on every ticket filed
+  there. A wrong option on an existing field is a typo or drift the author
+  chose on purpose, so it still fails. Rejected: treating both as warnings
+  (hides the typo), and letting `post` continue past a failed `set-fields`
+  (a real tracker failure must still stop the later steps). Revisit: if a
+  missing field turns out to hide a misrouted board. Source:
+  by-carlos/plan-staged-rollout#406, 2026-12-11
+
 - **A follow-up issue is linked to the issue it came from with a GitHub
   `relates` link, made by the adapter's `link` op through GraphQL
   (`addRelatesTo`) and read back through `relatesTo`.** — GitHub has no REST

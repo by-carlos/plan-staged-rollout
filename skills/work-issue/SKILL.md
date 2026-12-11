@@ -145,7 +145,11 @@ and no `[work]` key can switch one off.
      says, taking the target from the JSON's `ticket.model` and
      `ticket.effort` and the current values from `session`; `line` is the
      fallback when the switch is unavailable or does not take. A switch
-     that takes re-runs this check, as a **go** would.
+     that takes re-runs this check, as a **go** would. The offer comes
+     first, regardless of any other reason the ticket gives to stop or wait
+     (a not-before date, a hold, a blocker named in its prose): those are
+     the work session's own steps once the tier matches, never a reason to
+     skip the switch.
    - `ask`: the model or tier matches no known tier. Show `line`, name the
      exact model ID, and ask which tier applies (`AskUserQuestion`, header
      `Tier`); do not guess.
@@ -674,7 +678,7 @@ plan is the whole answer.
 | AI prompt names no way to verify | Say it in the plan; agree how to verify before the push gate. |
 | Ticket is closed | `Closed` question before anything else. |
 | Thread digest fails `thread-check` twice | Read the thread whole from `ticket.json`, and say so in one line. |
-| Ticket's tier differs from this session | Stop on `weight-check`'s line; nothing is claimed or written. A **go** re-checks from section 1. |
+| Ticket's tier differs from this session | Offer the in-place switch first, regardless of any other reason the ticket gives to stop or wait; when the switch is unavailable or does not take, stop on `weight-check`'s line. Nothing is claimed or written. A **go** re-checks from section 1. |
 | Working directory is not a clone of the target repo | Ask for the clone's path. Never clone or add a worktree unasked. |
 | Dirty working tree | Stop and list it. Never stash. |
 | Open pull request already exists | `Resume?` question. Never a second branch on top. |

@@ -39,6 +39,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **work-issue always offers the in-place model switch on a tier mismatch.**
+  The offer now comes first, regardless of any other reason the ticket gives
+  to stop or wait, such as a not-before date in its AI prompt; before, such a
+  reason could lead the session to stop on the manual "switch, then type go"
+  line without offering the switch.
 - **A board field the routed board lacks no longer fails the whole filing.**
   When a template maps a field that one routed board does not have, the GitHub
   adapter now leaves that field blank with a warning, sets the other fields,

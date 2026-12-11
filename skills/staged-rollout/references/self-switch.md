@@ -33,9 +33,23 @@ A caller whose check only advises (the `/plan-run-local` notice) may add one
 more option between the two, such as "Run on \<current model> / \<effort>",
 and says so where it calls this file.
 
+**A caller that skips the ask** (`work-issue`'s model check and
+`/stage-run`'s weight check, with the `PLAN.md` template's copy) has no
+alternative to offer but its stop, so the app's own confirmations are the
+question: asking first would cost the person one more click for the same
+decision. It writes one plain line instead, naming what will switch and
+why, for example *"Ticket needs Sonnet / low; this session is Haiku /
+medium — the app will ask to approve each switch"*, then goes straight to
+**The switch**. When the model and effort already match, it says so in one
+line and makes no call. A denied confirmation is a declined switch: **The
+re-check** finds the mismatch and goes to **The fallback**, the caller's
+stop.
+
 ## The switch
 
-On the first option, in **one message**, call only what differs:
+On the first option (or straight after the line, for a caller that skips
+the ask), in **one message**, call only what differs, model first, then
+effort:
 
 - `set_session_model` with `session_id: "self"` **only** when the model must
   change. The `model` argument is the app's id for that family, the newest

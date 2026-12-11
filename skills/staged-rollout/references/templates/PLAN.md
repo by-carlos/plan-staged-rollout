@@ -556,11 +556,12 @@ with the changes in *A stage in another repository*, below. Every other stage
    row stays `todo`. A heavier model alone is not a mismatch. Attended, first
    load `mcp__ccd_session_mgmt__set_session_model` and
    `mcp__ccd_session_mgmt__set_session_effort` with one `ToolSearch`
-   (`select:` both); if they load, ask once (header `Switch`: "Switch to
-   \<model> / \<effort> (Recommended)" / "Stop"), and on yes call, in one
-   message and with `session_id: "self"`, only the one(s) whose value differs,
-   then re-run this check (the switch applies mid-turn; `CLAUDE_EFFORT`
-   follows it). No tools, a declined switch, or a still-failing check: end
+   (`select:` both); if they load, ask no question of your own: say in one
+   plain line what will switch and why (the app asks to approve each
+   switch), then call, in one message and with `session_id: "self"`, only
+   the one(s) whose value differs, model first, then effort, and re-run
+   this check (the switch applies mid-turn; `CLAUDE_EFFORT`
+   follows it). No tools, a denied prompt, or a still-failing check: end
    the stop with one plain line the operator can act on in place — *"switch
    the model and effort in this session's model menu to \<model> /
    \<effort>, then type **go** (or just **.**)"* — and treat a **go** or

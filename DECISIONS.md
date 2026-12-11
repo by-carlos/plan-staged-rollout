@@ -544,7 +544,10 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   above stands. Plans scaffolded before this keep the manual stop. In
   `work-issue` the offer comes before any other reason the ticket gives to
   stop or wait (a not-before date, a hold): those are the work session's
-  steps once the tier matches (#412).
+  steps once the tier matches (#412). `work-issue` and `/stage-run` ask no
+  question of their own: their only alternative is the stop, so the app's per-call confirmations
+  are the question, preceded by one line naming what will switch and why; a
+  denied one stops on the mismatch line.
   Revisit: if the tools reach the CLI or cloud sessions. Source: #373
 - **No path-limited commits of "only the files this session wrote".** — a
   worktree and a branch per stage already isolate each stage's changes.

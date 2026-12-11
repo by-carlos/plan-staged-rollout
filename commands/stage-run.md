@@ -181,12 +181,16 @@ Work through these steps **in order**:
    stays `todo` for the relaunched session. A heavier model alone is not a
    mismatch.
 
-   **Offer the switch.** Attended, and before the manual line below, offer
-   to switch this session in place as
+   **Switch in place.** Attended, and before the manual line below, switch
+   this session in place as
    [`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
-   says: one question, and on yes the session changes only what differs and
-   re-runs this check from step 1. Where the app has no switch tools, or the
-   switch does not take, fall through to the manual line.
+   says for a caller that skips the ask: no `Switch` question of its own,
+   one plain line saying what will switch and why (*"Stage 2 needs Sonnet /
+   low; this session is Opus / high — the app will ask to approve each
+   switch"*), then only the call for what differs, model first, then effort,
+   and re-run this check from step 1. The app's prompts are the
+   confirmation. Where the app has no switch tools, a prompt is denied, or
+   the switch does not take, fall through to the manual line.
 
    **Switch and go.** Otherwise an attended stop ends with one plain instruction the
    operator can act on in place, for example: *"This session is on Opus /

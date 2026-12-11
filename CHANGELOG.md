@@ -8,6 +8,19 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **work-issue and `/stage-run` no longer ask their own question before
+  switching a session to the required tier.** Each says in one line what
+  will switch and why, then calls only the switch for what differs (model
+  first, then effort); the desktop app's prompts are the confirmation, one
+  per setting. A denied prompt stops on the existing mismatch line, as
+  before. Plans scaffolded from now on carry the same change in their
+  `PLAN.md`; existing plans keep the question. `/plan-stages` and
+  `/plan-run-local` still ask first.
+
 ## [0.24.0] - 2026-12-11
 
 ### Added

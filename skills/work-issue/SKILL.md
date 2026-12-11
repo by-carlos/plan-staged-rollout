@@ -140,13 +140,18 @@ and no `[work]` key can switch one off.
      **.**). Nothing is claimed, branched or written. There is no continue
      option: a ticket worked on the wrong tier is the failure this check
      prevents. A heavier model alone is not a mismatch. Before that line,
-     offer to switch in place as
+     switch in place as
      `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/self-switch.md`
-     says, taking the target from the JSON's `ticket.model` and
-     `ticket.effort` and the current values from `session`; `line` is the
-     fallback when the switch is unavailable or does not take. A switch
-     that takes re-runs this check, as a **go** would. The offer comes
-     first, regardless of any other reason the ticket gives to stop or wait
+     says for a caller that skips the ask, taking the target from the
+     JSON's `ticket.model` and `ticket.effort` and the current values from
+     `session`: no `Switch` question of the skill's own, one plain line
+     saying what will switch and why (*"Ticket needs Sonnet / low; this
+     session is Haiku / medium — the app will ask to approve each
+     switch"*), then only the call for what differs, model first, then
+     effort. The app's prompts are the confirmation: a denied one leaves
+     the tier mismatched, so stop on `line`. `line` is also the fallback
+     when the switch is unavailable or does not take. A switch that takes
+     re-runs this check, as a **go** would. The switch comes first, regardless of any other reason the ticket gives to stop or wait
      (a not-before date, a hold, a blocker named in its prose): those are
      the work session's own steps once the tier matches, never a reason to
      skip the switch.
@@ -511,7 +516,7 @@ Act mode only, right after a confirmed merge and before the closing line. The me
    "Choose **Start locally**." Tell the user once, in one plain
    paragraph: click the chip and choose **Start locally**; the new
    session starts on this session's model and effort, and if the ticket
-   needs different ones it stops and offers to switch for them, or says
+   needs different ones it switches for them once they approve the app's prompts, or says
    what to switch to and they type **go**. Without `spawn_task` (a terminal, a phone) only the
    printed command appears.
 
@@ -678,7 +683,7 @@ plan is the whole answer.
 | AI prompt names no way to verify | Say it in the plan; agree how to verify before the push gate. |
 | Ticket is closed | `Closed` question before anything else. |
 | Thread digest fails `thread-check` twice | Read the thread whole from `ticket.json`, and say so in one line. |
-| Ticket's tier differs from this session | Offer the in-place switch first, regardless of any other reason the ticket gives to stop or wait; when the switch is unavailable or does not take, stop on `weight-check`'s line. Nothing is claimed or written. A **go** re-checks from section 1. |
+| Ticket's tier differs from this session | Switch in place first, with no question of the skill's own (the app's prompts confirm), regardless of any other reason the ticket gives to stop or wait; when the switch is unavailable or does not take, stop on `weight-check`'s line. Nothing is claimed or written. A **go** re-checks from section 1. |
 | Working directory is not a clone of the target repo | Ask for the clone's path. Never clone or add a worktree unasked. |
 | Dirty working tree | Stop and list it. Never stash. |
 | Open pull request already exists | `Resume?` question. Never a second branch on top. |

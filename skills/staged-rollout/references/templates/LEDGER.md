@@ -96,10 +96,10 @@ _(empty)_
               work nothing else covers, say so here too, so SF sees it.
   parked    — work spotted here that this plan will not do (a shortcut, a
               scope-creep item, a stage left out): one line each under a
-              `#### Parked` heading. The finish step writes each as a
-              self-contained entry in PARKED.md, where the final review sees
-              it (PLAN.md, "Scope discipline" and finish step 5). No stage
-              files an issue.
+              `#### Parked` heading. The finish step adds each as a
+              self-contained entry in PARKED.md with `.plan/parked.py
+              append`, where the final review sees it (PLAN.md, "Scope
+              discipline" and finish step 5). No stage files an issue.
   added     — a stage added after the scaffold opens its notes block with its
               `Added by` line and the scope referee's verdict (PLAN.md,
               "Adding a stage").

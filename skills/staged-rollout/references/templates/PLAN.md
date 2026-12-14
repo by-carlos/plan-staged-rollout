@@ -752,12 +752,20 @@ with the changes in *A stage in another repository*, below. Every other stage
       stage's row to `done` as a direct commit on the plan branch and push. The `done` edit lives on the plan branch, after the merge —
       never on the stage branch.
       **Parked work goes in the same commit.** For each line under the
-      stage's `#### Parked` heading (step 6), append one entry to
-      `.plan/PARKED.md` › `## Entries`, in the shape that file's comment
-      gives: self-contained, so a reader who never opens the ledger can act
-      on it, and carrying a wait's date, check, pass condition and action on
-      failure when it is one. Never edit another stage's entry: a suspected
-      duplicate is a new entry with a `Duplicates: <title>` line. A plan with
+      stage's `#### Parked` heading (step 6), write one entry, in the shape
+      `.plan/PARKED.md`'s comment gives: self-contained, so a reader who
+      never opens the ledger can act on it, and carrying a wait's date,
+      check, pass condition and action on failure when it is one. Put the
+      entries in a scratch file outside the repository and add them with
+      `python3 .plan/parked.py append --file <that file>` (`python` where
+      that is the name; `--file -` reads stdin), which places them at the end
+      of `## Entries`. **Never type them into `PARKED.md` yourself**: text
+      added at the end of the file lands under `## Proposed issue set`, which
+      the final review rewrites from scratch. Exit 2 means nothing was
+      written: fix what it names and run it again. Only when no Python can
+      run it, edit by hand, just above the `## Proposed issue set` heading.
+      Never edit another stage's entry: a suspected duplicate is a new entry
+      with its own title and a `- **Duplicates:** <title>` line. A plan with
       no `PARKED.md` (scaffolded before it existed) keeps the list in the
       notes block, as before. A later session finishing this bookkeeping for
       a stage it did not work writes the entries from that list. `SF` is the

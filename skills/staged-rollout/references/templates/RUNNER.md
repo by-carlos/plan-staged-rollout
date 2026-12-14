@@ -195,9 +195,9 @@ You know about one stage and nothing else.
 - Do not send a notification of any kind — no email, no message, no comment
   written to be read as one.
 - Unattended (§3), do not add a stage. Work that belongs in a new stage is
-  parked work: listed under this stage's `#### Parked` heading and written to
-  `.plan/PARKED.md` at the finish (`.plan/PLAN.md`, *Scope discipline* and
-  finish step 5), where the final review finds it; adding a stage passes the
+  parked work: listed under this stage's `#### Parked` heading and added to
+  `.plan/PARKED.md` with `.plan/parked.py` at the finish (`.plan/PLAN.md`,
+  *Scope discipline* and finish step 5), where the final review finds it; adding a stage passes the
   scope referee (`.plan/PLAN.md`, *Adding a stage*), which needs a person
   present.
 - Do not file an issue, in any mode. Work this stage will not do is parked

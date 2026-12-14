@@ -8,6 +8,18 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **A stage no longer adds parked work to `PARKED.md` by hand.** An entry
+  appended at the end of the file landed under `## Proposed issue set`, which
+  the final review rewrites. Each plan now carries `.plan/parked.py`, which
+  adds entries under `## Entries` and refuses one with no `From`, `What` or
+  `Why parked` line. The final review and `/plan-close` move back any entry
+  that still landed under the proposed set. In a plan scaffolded earlier,
+  `/stage-run` uses the plugin's copy.
+
 ## [0.25.1] - 2026-12-14
 
 ### Fixed

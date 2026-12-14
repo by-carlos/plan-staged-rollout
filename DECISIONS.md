@@ -108,6 +108,13 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   100+ unlinked issues). Plans scaffolded before this change are not
   migrated and are walked flat at closeout. Revisit: if real proposed sets
   are routinely rewritten by hand at closeout. Source: #395, #391
+- **Parked entries are written by `parked.py`, never typed into `PARKED.md`:
+  `append` puts them under `## Entries` and `repair`, run by `SF` and
+  `/plan-close`, moves back any under `## Proposed issue set`; each plan
+  carries a copy as `.plan/parked.py`.** — a stage appended at the end of the
+  file, into the section `SF` rewrites. Rejected: a firmer prose instruction
+  (the protocol already named the section). Revisit: if `PARKED.md` changes
+  shape.
 - **Stage IDs are plain numbers plus `SF`, in running order; a suffixed ID
   (`S12b`) is never created but is still read.** — a started stage keeps its
   ID, so plans in flight keep running. Revisit: once no plan in flight carries

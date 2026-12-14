@@ -152,6 +152,13 @@ Work through these steps **in order**:
    stage files an issue. This runs before the distill below, because the PR
    body shows where each entry went.
 
+   When the plan has a `PARKED.md`, first run `python3
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/parked.py" repair
+   --plan-dir .plan`. It moves any entry sitting under `## Proposed issue
+   set` back to `## Entries`. When it moves some, commit the move on the plan
+   branch and say how many; a moved entry that no proposed issue names gets
+   one of its own in the pass below.
+
    - **Attended:** present the proposed set in **one pass**: each proposed
      issue's title, kind, the entries it absorbs, its shared cause and its
      links, then the `### Not proposed` lines. The person may drop, merge or

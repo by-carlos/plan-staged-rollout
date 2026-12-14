@@ -70,7 +70,9 @@ and it never adds a stage — the one exception is a capped, user-approved
   missing from the `Coverage` list or changed since it was written. A missing
   check is resolved like any loose end; it becomes a `Fix:` stage only under
   the fix rule below.
-- [ ] Read `.plan/PARKED.md` › `## Entries`: the work earlier stages parked.
+- [ ] Run `python3 .plan/parked.py repair`: it moves back any entry that
+  landed under `## Proposed issue set`, which the analysis below overwrites.
+  Then read `.plan/PARKED.md` › `## Entries`: the work earlier stages parked.
   An entry, and the `#### Parked` line in a stage's notes block it came
   from, is already recorded, so it is not a loose end to resolve again; the
   analysis below reads it.
@@ -80,8 +82,9 @@ and it never adds a stage — the one exception is a capped, user-approved
     names it), including a **dated follow-up** for a wait measured in days,
     whose entry states the **date**, the **exact check** to make, the **pass
     condition** (with the basis for its threshold) and the **action on
-    failure**; nothing is scheduled. Append it to `.plan/PARKED.md` ›
-    `## Entries` as a self-contained entry, in that file's shape, on this
+    failure**; nothing is scheduled. Write it as a self-contained entry, in
+    `.plan/PARKED.md`'s shape, and add it with `python3 .plan/parked.py
+    append --file <entry.md>`, never by hand (finish step 5), on this
     stage's branch: `SF` runs after every other stage, so nothing else
     appends while it works, and the analysis below must see its entries. A
     redo appends only the loose ends it adds. **This stage files no issue, in

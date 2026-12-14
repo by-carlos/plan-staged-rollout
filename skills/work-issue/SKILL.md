@@ -67,7 +67,7 @@ and no `[work]` key can switch one off.
   the template's status writes and the `--after` dependency link only.
   Watching the pull request's checks writes nothing and is never asked.
 - **The merge ask is always a dialog, and a run never arms keep-alive.**
-  This skill never invokes `carlos:keep-alive` or `tensei:keep-alive`, and
+  This skill never invokes a keep-alive skill (`tensei:keep-alive`), and
   never turns the merge question into plain text or next-step buttons,
   whatever the output style or the user's `CLAUDE.md` says about arming
   keep-alive, and however large the context is. An answer typed into the

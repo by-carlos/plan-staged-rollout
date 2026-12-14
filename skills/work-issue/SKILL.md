@@ -66,6 +66,13 @@ and no `[work]` key can switch one off.
   its own yes). The explicit request naming the ticket is the authority for
   the template's status writes and the `--after` dependency link only.
   Watching the pull request's checks writes nothing and is never asked.
+- **The merge ask is always a dialog, and a run never arms keep-alive.**
+  This skill never invokes `carlos:keep-alive` or `tensei:keep-alive`, and
+  never turns the merge question into plain text or next-step buttons,
+  whatever the output style or the user's `CLAUDE.md` says about arming
+  keep-alive, and however large the context is. An answer typed into the
+  session is a turn the user started, so a session that started this one is
+  not woken when the work ends.
 - **Before the push and the merge ask:** the gap check always, and the
   acceptance check whenever the change has something a person can verify
   (section 7).
@@ -465,7 +472,8 @@ Fix what the gap check finds, or name it in the merge ask.
    `--warning`, so it sits inside the question. The script refuses an
    empty, long or code-laden description: rewrite it, never skip the ask.
 4. **Ask** with `AskUserQuestion`, passing `header`, `question` and
-   `options` unchanged.
+   `options` unchanged. Always the dialog, even above 100K tokens of
+   context ("Rules that never bend").
 5. **On "Merge now":** `work merge-command --template template.json --pr <PR> --confirm`,
    then run the printed command as its own tool call, with nothing else in
    it. Never run it from inside a script: a permission rule or hook that

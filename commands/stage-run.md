@@ -186,7 +186,7 @@ Work through these steps **in order**:
    [`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
    says for a caller that skips the ask: no `Switch` question of its own,
    one plain line saying what will switch and why (*"Stage 2 needs Sonnet /
-   low; this session is Opus / high — the app will ask to approve each
+   low; this session is Opus / high — the app may ask to approve each
    switch"*), then only the call for what differs, model first, then effort,
    and re-run this check from step 1. The app's prompts are the
    confirmation. Where the app has no switch tools, a prompt is denied, or

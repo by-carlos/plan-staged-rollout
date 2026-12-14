@@ -39,7 +39,7 @@ alternative to offer but its stop, so the app's own confirmations are the
 question: asking first would cost the person one more click for the same
 decision. It writes one plain line instead, naming what will switch and
 why, for example *"Ticket needs Sonnet / low; this session is Haiku /
-medium — the app will ask to approve each switch"*, then goes straight to
+medium — the app may ask to approve each switch"*, then goes straight to
 **The switch**. When the model and effort already match, it says so in one
 line and makes no call. A denied confirmation is a declined switch: **The
 re-check** finds the mismatch and goes to **The fallback**, the caller's
@@ -63,8 +63,8 @@ An effort-only mismatch never touches the model, and a model-only mismatch
 never touches the effort; the ask's first option names only what will
 change ("Switch effort to low (Recommended)" when a heavier model is
 allowed to stay). A caller whose target is a model (the `/plan-run-local`
-notice) names both. The app asks the person to confirm each call, so
-an unneeded call costs them an extra confirmation.
+notice) names both. The app may ask the person to confirm each call, so
+an unneeded call can cost them an extra confirmation.
 
 ## The re-check
 

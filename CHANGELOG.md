@@ -8,6 +8,14 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **The model and effort switch now says the app may ask to approve it, not
+  that it will.** Whether a prompt appears depends on the user's permission
+  settings.
+
 ## [0.25.0] - 2026-12-11
 
 ### Changed

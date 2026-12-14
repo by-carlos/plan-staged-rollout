@@ -146,7 +146,7 @@ and no `[work]` key can switch one off.
      JSON's `ticket.model` and `ticket.effort` and the current values from
      `session`: no `Switch` question of the skill's own, one plain line
      saying what will switch and why (*"Ticket needs Sonnet / low; this
-     session is Haiku / medium — the app will ask to approve each
+     session is Haiku / medium — the app may ask to approve each
      switch"*), then only the call for what differs, model first, then
      effort. The app's prompts are the confirmation: a denied one leaves
      the tier mismatched, so stop on `line`. `line` is also the fallback

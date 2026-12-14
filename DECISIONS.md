@@ -669,6 +669,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   written only in the description never reaches the agent. Revisit: if
   `work-issue` ever reads the description as instructions. Source: same
 
+- **`work-issue` always asks `Merge?` in a dialog and never arms keep-alive,
+  whatever an output style or `CLAUDE.md` says.** — an answer typed into the
+  session is a turn the user started, and the app then holds the note that
+  wakes the session that started the work. Accepted cost: one prompt-cache
+  rewrite when the dialog waits longer than the cache lives. Revisit: if the
+  app sends that note for user-started turns. Source: 2026-12-14
+
 - **GitHub features newer than `gh` 2.46.0 are reached through `gh api`, not
   a newer subcommand flag or `--json` field.** — Debian 13 ships 2.46.0,
   which rejects `stateReason` and `--add-blocked-by`, and a watch that hid

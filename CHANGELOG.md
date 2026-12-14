@@ -12,6 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **work-issue always asks to merge in a dialog and never arms keep-alive.**
+  A rule to keep a large session warm could turn the question into plain
+  text, and the typed answer then kept the session that started the work from
+  being woken. A session left waiting on the dialog for long may pay one
+  prompt-cache rewrite.
 - **The model and effort switch now says the app may ask to approve it, not
   that it will.** Whether a prompt appears depends on the user's permission
   settings.

@@ -290,6 +290,14 @@ Work through these steps **in order**:
    under `--unattended` too, where it is not a hard stop. Otherwise run it
    fresh.
 
+   **Parked work in an older plan.** A plan with a `PARKED.md` but no
+   `.plan/parked.py` (scaffolded before it existed) has a `PLAN.md` that says
+   to append entries by hand. Don't: add them with the plugin's copy, `python3
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/parked.py" append
+   --plan-dir .plan --file <entry.md>`, the entry file outside the repository.
+   On `SF`, run the same copy's `repair --plan-dir .plan` before it reads
+   `PARKED.md`, so no entry is left under the section it rewrites.
+
    **Ticket status sync (ergonomic add).** A stage whose `Issue:` line names
    a ticket moves that ticket at two moments: to the template's
    `[work].status.on_start` when the stage **starts fresh** (the row was

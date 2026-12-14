@@ -76,6 +76,10 @@ one) once filled. -->
   table, its own and its dependencies' notes blocks, and the plan-wide
   parts. A stage reads this in place of the whole ledger; writes still go to
   `LEDGER.md`.
+- `parked.py` — a copy of the plugin's script that adds a stage's parked-work
+  entries to `PARKED.md` under `## Entries` (`python3 .plan/parked.py append
+  --file <entry.md>`), and moves back any that landed under the proposed
+  issue set (`repair`). Entries are never typed in by hand.
 - `BLOCKED.md` — only present once a stage has been blocked outside the
   ledger: by an unattended driver that ran out of attempts, or by a stage
   session that blocked after its stage branch existed (`PLAN.md`, *Recording

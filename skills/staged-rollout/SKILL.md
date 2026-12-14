@@ -810,9 +810,10 @@ decision with the drift risk (`/plan-stages`, step 2).
 
 **Stages park work; no stage files an issue.** Work a stage finds and will
 not do — a follow-up, a stage left out, a shortcut that needs its own ticket
-— goes in one list, `.plan/PARKED.md`. Each stage appends self-contained
-entries in the same plan-branch commit that records it `done`, never editing
-another stage's entry (a suspected duplicate is a new entry marked
+— goes in one list, `.plan/PARKED.md`. Each stage adds self-contained
+entries with `.plan/parked.py` (never by hand, so none lands under the
+proposed issue set) in the same plan-branch commit that records it `done`,
+never editing another stage's entry (a suspected duplicate is a new entry marked
 `Duplicates:`), so stages running side by side never conflict. The final
 review proposes the issue set from the whole list, and closeout files it in
 one batch after a person's yes. The template `PLAN.md`'s *Scope discipline*

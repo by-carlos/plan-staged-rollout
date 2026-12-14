@@ -4,9 +4,12 @@
 do. Nobody files an issue from it while the plan runs: no stage session files
 one, the final review (SF) included.
 
-- Stages append entries under "## Entries", at the finish step, in the same
+- Stages add entries under "## Entries", at the finish step, in the same
   direct commit on the plan branch that records the stage `done` (PLAN.md,
   finish step 5). A rejected push is replayed, never force-pushed.
+- Add them with `python3 .plan/parked.py append --file <entry.md>`, never by
+  hand: text added at the end of this file lands under "## Proposed issue
+  set", which SF rewrites from scratch.
 - An entry is self-contained: a reader who never opens the ledger can act on
   it. A stage never edits another stage's entry. A suspected duplicate is a
   new entry with a `Duplicates:` line naming the other entry's title.
@@ -20,7 +23,8 @@ Findings are not issues: 100 entries may become 2 issues or 200. -->
 
 ## Entries
 
-<!-- Append below; never reorder or rewrite. One block per entry:
+<!-- `.plan/parked.py append` adds below; never reorder or rewrite. One block
+per entry:
 
 ### <title: the work, in plain words>
 - **From:** <stage id> · <YYYY-MM-DD>

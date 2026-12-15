@@ -8,7 +8,7 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
-## [0.25.2] - 2026-12-14
+## [Unreleased]
 
 ### Fixed
 
@@ -16,6 +16,10 @@ elsewhere. See 0.4.0 for the split.
   that said only `S3` was hard to read when coming back to a session cold, and
   setups that refuse coded dialogs made Claude ask twice. Stage runs, the
   runners' merge question and the skill now say "the login form stage (S3)".
+
+## [0.25.2] - 2026-12-14
+
+### Fixed
 
 - **A stage no longer adds parked work to `PARKED.md` by hand.** An entry
   appended at the end of the file landed under `## Proposed issue set`, which

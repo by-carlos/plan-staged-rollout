@@ -168,7 +168,7 @@ once, ahead of the notice):
    run** — most often a merge the stage could not make under `merge: manual`
    or a refusing rule. Look for the stage's open pull request into the plan
    branch (`gh pr list --base <plan branch> --state open`). If there is one,
-   show it and ask (`AskUserQuestion`, header `Merge?`); on yes, run
+   show it and ask (`AskUserQuestion`, header `Merge?`, naming the stage in words before its code); on yes, run
    `gh pr merge <N> --squash --delete-branch` as its own command, where the
    user's own rule prompts them, then **fire the stage again** per step 5:
    the merged `doing` row is on the plan branch now, and the fresh session's

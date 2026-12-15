@@ -43,6 +43,12 @@ at the chip's **Start locally** or the command below. Earlier conversation
 that did neither is fine, and so is a weight-check stop of this same stage
 followed by **go** (step 3).
 
+**Name a stage in words when you talk to the user.** In every question,
+dialog, report and end announcement, give the stage's name from its
+stage-index cell first and its code after it: "the login form stage (S3)",
+never a bare `S3`. A user switching between sessions reads it cold, and some
+setups refuse a dialog that carries a bare code.
+
 Work through these steps **in order**:
 
 1. **Locate `.plan/`.** Find the `.plan/` directory at the repo root. If it

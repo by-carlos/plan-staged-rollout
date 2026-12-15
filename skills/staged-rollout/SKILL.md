@@ -87,6 +87,10 @@ context a long session would carry).
 4. **Verify before done.** A stage is done when its acceptance check *ran* and
    the real output is pasted into the ledger — not when the model claims success.
    Evidence, not assertion.
+5. **Stages are named in words to the user.** Every question, dialog and
+   report gives the stage's name from its stage-index cell first and the code
+   after it — "the login form stage (S3)", never a bare `S3`. Ledger rows,
+   branch names and file names keep the bare code.
 
 ## Requirements and decisions, before decomposing
 

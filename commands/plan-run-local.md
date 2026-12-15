@@ -260,7 +260,7 @@ only. Work through these steps **in order**:
    request into the plan branch (`gh pr list --base <plan branch> --state open`;
    for a stage in another repository, add `--repo <owner>/<repo>` from that
    repository's row, since its PR lives there).
-   If there is one, show it and ask (`AskUserQuestion`, header `Merge?`); on
+   If there is one, show it and ask (`AskUserQuestion`, header `Merge?`, naming the stage in words before its code); on
    yes, run `gh pr merge <N> --squash --delete-branch` as its own command,
    where the user's own rule prompts them, then go back to step 5 with
    `--resume S<N>`: the stage's preflight sees the merged PR and records the

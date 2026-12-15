@@ -12,6 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **Questions and reports name a stage in words before its code.** A dialog
+  that said only `S3` was hard to read when coming back to a session cold, and
+  setups that refuse coded dialogs made Claude ask twice. Stage runs, the
+  runners' merge question and the skill now say "the login form stage (S3)".
+
 - **A stage no longer adds parked work to `PARKED.md` by hand.** An entry
   appended at the end of the file landed under `## Proposed issue set`, which
   the final review rewrites. Each plan now carries `.plan/parked.py`, which

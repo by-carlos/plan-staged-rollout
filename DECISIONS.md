@@ -281,6 +281,12 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`
 
+- **To the user, a stage is named in words first and its code after it**
+  ("the login form stage (S3)"); ledger rows, branches and files keep the bare
+  code. — a bare code does not read cold, and setups that refuse coded
+  dialogs (Tensei's dialog guard) cost a retry turn at full context. Rejected:
+  a per-dialog wording template (the questions are not scripted). Revisit:
+  never.
 - **A runner fires a stage only when its `gate` is `auto` or absent, and the
   local runner (`/plan-run-local`) also `local`; `human`, `live` and any
   unknown value are refused and named by every runner.** — an allow-list

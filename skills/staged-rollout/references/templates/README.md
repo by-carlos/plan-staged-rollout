@@ -82,6 +82,16 @@ one) once filled. -->
   `OK`, `REPORT` or `STOP`, then the ledger slice. It imports
   `ledger_slice.py` from beside it, and writes nothing but the fetch and the
   plan branch's fast-forward.
+- `finish.py` — a copy of the plugin's script that runs a stage's finish
+  bookkeeping (`PLAN.md` protocol step 7) as two calls around the merge
+  question: `pre-merge` (the `Actuals:` and `Artifacts check:` lines, the
+  row, the commit, the stage branch's push, the PR and the re-sync check)
+  and `after-merge` (the fast-forward, the estimates check, the parked
+  entries, the `done` flip, commit and push). Each prints one verdict, `OK`,
+  `REPORT` or `STOP`. It imports `preflight.py` and `ledger_slice.py` and
+  runs `parked.py` from beside it; `effortlog.py`, `artifacts_check.py`,
+  `estimates.py` and the GitHub adapter come from the plugin
+  (`--plugin-root`).
 - `parked.py` — a copy of the plugin's script that adds a stage's parked-work
   entries to `PARKED.md` under `## Entries` (`python3 .plan/parked.py append
   --file <entry.md>`), and moves back any that landed under the proposed

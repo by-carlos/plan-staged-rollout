@@ -692,6 +692,60 @@ with the changes in *A stage in another repository*, below. Every other stage
    review (`SF`) included**: the final review proposes the issue set, and
    `/plan-close` files it after a person's yes.
 7. **Finish protocol (required):**
+
+   **Run the bookkeeping as two calls, one on each side of the merge
+   question, and act on each verdict.** The sub-steps below are the rules;
+   `.plan/finish.py` runs their mechanical part. First, this session runs
+   the stage's Acceptance checks and pastes the output into the notes block
+   (sub-step 1), makes any frozen-decision amendment (sub-step 3), commits
+   the stage's own work, and writes the PR body to a file outside the
+   repository. Then, from the stage worktree, run `python3 .plan/finish.py
+   pre-merge --slug <slug> --stage <id> --verified <yes|no> --result "<the
+   row's one-line result>" --title "<PR title>" --body-file <file>
+   --plugin-root <plugin>` (`python` where that is the interpreter's name).
+   It writes the `Actuals:` and `Artifacts check:` lines and the row's date,
+   verified mark and result (sub-steps 1–2), commits the plan folder, pushes
+   the stage branch, opens the PR — the adapter's dry run, then `pr-create`,
+   reusing a PR already open — and runs the sibling re-sync check (sub-step
+   4); its `PR:` line is the PR's URL. The merge question stays this
+   session's: the offer, or the merge itself under `merge: auto` (sub-step
+   4). Once the PR has merged, run `python3 .plan/finish.py after-merge
+   --slug <slug> --stage <id> [--parked-file <file>] --plugin-root <plugin>`
+   from the clone or the stage worktree. It fast-forwards the clone, runs
+   the estimates check, appends the parked entries this session wrote to
+   `--parked-file` through `parked.py append`, flips the row to `done`, and
+   commits and pushes, replaying its commit (up to twice) past a sibling that pushed
+   first (sub-step 5). Its `Teardown:` lines say which stage worktree looks
+   safe to remove; the removal is this session's. A later session recording
+   `done` for a merged stage it did not work (a preflight `self-healing`
+   line) runs `after-merge` the same way.
+
+   Each call prints one verdict first:
+   - **`OK`** — every step ran; the `Done:` line says what was written.
+   - **`REPORT: <n> item(s) …`** — the steps ran. Each line under it goes in
+     the stage's report and is acted on by its class: `re-sync` (merge the
+     plan branch in, re-run Acceptance, replace the evidence, and run
+     `pre-merge` again before the merge question), `actuals waived`,
+     `artifacts check not run`, `PR not opened` (open it as sub-step 4 says;
+     a cloud session uses the GitHub MCP server), `parked file ignored`,
+     `no PARKED.md`.
+   - **`STOP: <reason>`** — a step failed or a gate held. The lines under it
+     say what was found and the fix, and `Done before the stop:` what had
+     been written. Fix it and run the same call again: a re-run replaces its
+     own lines rather than adding them. After a `STOP` from `after-merge` the
+     row still reads `doing`.
+
+   Both exit `0` on `OK` and `REPORT`, `1` on `STOP`, and `2` on a usage
+   error. `<plugin>` is the plugin's root, where `effortlog.py`,
+   `artifacts_check.py`, `estimates.py` and the GitHub adapter live; where
+   none is found, a step whose script is missing is reported and the rest
+   still run. The script never merges, removes a worktree, force-pushes, or
+   rebases a stage branch. If `.plan/finish.py` is missing (a plan scaffolded
+   before it existed), run the `staged-rollout` skill's `scripts/finish.py`
+   with `--plan-dir .plan` added. Where no copy will run, follow the
+   sub-steps by hand. A stage in another repository finishes by hand, as *A
+   stage in another repository* below says: the script refuses it.
+
    1. Run the stage's **Acceptance** checks; paste the real output into the
       stage's notes block in `LEDGER.md`. When S0's notes block holds a
       *Starting state*, compare every failing check against it: one that
@@ -699,7 +753,9 @@ with the changes in *A stage in another repository*, below. Every other stage
       does not count against this stage, and any other failure does. Then
       add this session's
       **`Actuals:` line** to the same block: run the skill's
-      `scripts/effortlog.py usage` and paste its `line` as is. Every session
+      `scripts/effortlog.py usage` and paste its `line` as is (`pre-merge`
+      writes it, and the Artifacts line below; by hand, run each script and
+      paste its line). Every session
       that worked on the stage adds one, including one that stops `doing` or
       `blocked` (with its handoff note or runbook). Then add the
       **`Artifacts check:` line**, from the stage worktree: run the skill's
@@ -709,7 +765,8 @@ with the changes in *A stage in another repository*, below. Every other stage
       record, never a gate: nothing stops on it, and the final review judges
       each `outside` line.
    2. Update the stage's table row: absolute date, verified yes/no, one-line
-      result — but the status stays `doing` here. `done` is recorded only
+      result (`pre-merge` writes them, the result from its `--result`) —
+      but the status stays `doing` here. `done` is recorded only
       after the PR merges (step 5 below), so a `done` row is always visible
       from a synced plan branch. Detail goes in the notes block, never the
       table. A stage stopping `blocked` instead of finishing never reaches
@@ -743,7 +800,9 @@ with the changes in *A stage in another repository*, below. Every other stage
       --body-file` corrupts non-ASCII text on native Windows and the guard
       denies it — and reads the title, base, head and body back: `VERIFIED`
       means the PR is open as written, `FAILED` names what differs. Run it
-      without `--confirm` first to see the payload; nothing is posted. Then
+      without `--confirm` first to see the payload; nothing is posted.
+      (`pre-merge` commits the plan folder, pushes, and runs both adapter
+      calls.) Then
       **offer** to merge it once reviewed — never merge on
       your own. Stage PRs are **squash-merged** (one commit per stage on the
       plan branch), and the merged stage branch is deleted. The stage cannot
@@ -763,7 +822,8 @@ with the changes in *A stage in another repository*, below. Every other stage
       at a time, first come first served — the plan branch is the
       serialization point, so there is no queue to coordinate. Before
       offering the merge, `git fetch origin` and check whether
-      `origin/plan-<slug>` has moved past this stage branch's merge base. If
+      `origin/plan-<slug>` has moved past this stage branch's merge base
+      (`pre-merge` runs this check: its `re-sync` line is the answer). If
       it has, a sibling merged while this stage was in flight: merge the plan
       branch *into* the stage branch (`git merge origin/plan-<slug>`),
       resolve any conflict there, push, and **re-run the Acceptance checks**,
@@ -775,8 +835,10 @@ with the changes in *A stage in another repository*, below. Every other stage
       because the squash merge discards it. If yet another sibling lands in
       the window between the re-sync and the merge, repeat the check — it is
       cheap, and a stale re-verify is worth less than none.
-   5. **After the merge:** return to the main clone — it is already on
-      `plan-<slug>`, so there is no checkout to do — and fast-forward it
+   5. **After the merge** (`after-merge` runs this sub-step up to the
+      teardown, which it only reports): return to the main clone — it is
+      already on `plan-<slug>`, so there is no checkout to do — and
+      fast-forward it
       (`git fetch origin` + `git merge --ff-only origin/plan-<slug>`). Then
       run the skill's `scripts/estimates.py check --plan-dir .plan --stage
       <ID>`. If it exits non-zero, **stop: do not record the row `done`** — the

@@ -32,6 +32,19 @@ elsewhere. See 0.4.0 for the split.
   no upstream now stops with the push to run; the session pushes it and runs
   the preflight again.
 
+- **A stage's finish bookkeeping is two script calls.** After a stage's work,
+  the finish protocol ran about ten bookkeeping steps one tool call at a time,
+  around the merge question. `finish.py pre-merge` now writes the `Actuals:`
+  and `Artifacts check:` lines and the stage's row, commits, pushes the stage
+  branch, opens the stage PR and checks whether a sibling merged first;
+  `finish.py after-merge` fast-forwards the clone, runs the estimates check,
+  adds the parked entries, records the row `done`, commits and pushes. Each
+  prints one verdict, `OK`, `REPORT` or `STOP`, in the preflight's format. The
+  Acceptance evidence, the row's one-line result, the merge question and the
+  worktree teardown stay with the session. New plans carry it as
+  `.plan/finish.py`; in a plan scaffolded earlier, `/stage-run` uses the
+  plugin's copy.
+
 ### Added
 
 - **CI rejects a pull request that edits a released changelog section.** An

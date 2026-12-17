@@ -178,8 +178,10 @@ allows: wherever `.plan/PLAN.md` writes the adapter's `pr-create --base
 plan-<plan-slug>` (or `gh pr create`) or `gh pr merge --squash --delete-branch`,
 run the MCP equivalent instead —
 the base is still pinned to the plan branch, the merge is still a **squash**
-merge, and the merged stage branch is still deleted. In a local session `gh`
-works as written. A stage whose PR could not be opened is a block, recorded
+merge, and the merged stage branch is still deleted. `.plan/finish.py
+pre-merge` knows this: in a cloud session it commits and pushes the stage
+branch, then reports `PR not opened` and leaves the PR to that call. In a
+local session `gh` works as written. A stage whose PR could not be opened is a block, recorded
 per "Recording a block" — never an acceptable outcome quietly passed over.
 
 ## 9. Do only this stage

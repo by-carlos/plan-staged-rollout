@@ -626,6 +626,11 @@ Seven frozen semantics:
    checkout — and record the stage `done` in the ledger there: the `done`
    edit is committed on the plan branch after the merge, never on the stage
    branch, so a `done` row is always visible from a synced plan branch.
+   A stage session runs this bookkeeping as two calls of
+   `scripts/finish.py` (copied into each plan as `.plan/finish.py`):
+   `pre-merge` before the merge question, `after-merge` once the PR has
+   merged. Each prints one verdict — `OK`, `REPORT` or `STOP` — and the
+   merge question, the merge and the teardown stay with the session.
 6. **Merge type is fixed by position:** each stage PR is **squash-merged** into
    the plan branch (one clean commit per stage, no intra-stage churn on the plan
    branch); the final PR from the plan branch into `main` is a **normal

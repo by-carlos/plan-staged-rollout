@@ -154,6 +154,12 @@ never rendered or posted.
 - **Title:** follows `[title]`; a verb first by default; no dates or
   urgency words (urgency goes to priority).
 - **Labels:** only ones that already exist; never create one.
+- **Orderings are links.** Every ordering the text states against another
+  ticket ("after", "once it lands", "blocked by") gets a `blocks` link in
+  `links`: `@batch:<subfolder>` for a sibling in the batch, the key or
+  number for an existing ticket. A links table handed to the drafter is a
+  floor, not the full set: add every ordering the text states that it lacks.
+  The gap review raises a missing one as a blocker (`missing-blocks-link`).
 - **Guarded fields** (a `[fields]` entry with `confirm_values`): leave them
   out. Only step 4 can record an answer for one.
 - **What was read:** list in `draft_notes.read` every file, path or system
@@ -421,6 +427,9 @@ that each costly step runs once for the batch instead of once per draft.
 1. **One drafter.** Draft in this session, or send one foreground drafter
    (`model: "sonnet"`, `effort: "medium"`) that writes every draft's
    `draft.json`, with the brief step 3 gives. Never one drafter per draft.
+   The brief says every ordering a draft's text states against a sibling gets
+   a `blocks` link (`@batch:<subfolder>`), and that a links table it is handed
+   is a floor, not the full set.
 2. **Children of a reviewed design.** A child ticket whose parent design
    passed the gap review, in this batch or in an earlier run, records it as
    `draft_notes.light_review` (the parent's title, or its key once posted).

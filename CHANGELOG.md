@@ -10,6 +10,18 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Changed
+
+- **A missing `blocks` link between batch drafts is now a review blocker.**
+  When `create-issue` drafts several tickets at once and a draft's text says it
+  must wait for, or come before, another ticket without a matching `blocks`
+  link, the gap review now reports it as a `blocker` (new check
+  `missing-blocks-link`) on the draft that is blocked, so the approval gate
+  waits until it is linked or waived. The batch reviewer compares every draft's
+  stated orderings with every draft's links, and the skill tells the drafter
+  that a links table it is handed is a floor, not the full set. Orderings
+  against a team, system or approval stay a `dependencies` gap.
+
 ### Added
 
 - **CI rejects a pull request that edits a released changelog section.** An

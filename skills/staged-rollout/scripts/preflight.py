@@ -67,6 +67,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# No `__pycache__/` beside the copy in `.plan/`: it would be an untracked
+# file that fails the clean-tree check this script runs.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ledger_slice  # noqa: E402  (the copy beside this file)
 

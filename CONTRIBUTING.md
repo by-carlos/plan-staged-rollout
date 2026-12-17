@@ -51,6 +51,18 @@ pull request; to run them locally when you touch `skills/staged-rollout/`:
 python3 -m unittest discover -s skills/staged-rollout/tests
 ```
 
+On pull requests CI also runs `scripts/check_changelog.py`, which fails a pull
+request that edits a released `CHANGELOG.md` section (an entry that landed under a
+version heading after a release renamed `## [Unreleased]`), or that changes a path
+that ships (`skills/`, `commands/`, `hooks/`, `tickets/`) with no new entry under
+`## [Unreleased]`. A release pull request, which changes `version` in
+`plugin.json`, is exempt. To break a rule on purpose, put a line
+`Changelog-override: <reason>` in the pull request description. Its tests:
+
+```
+python3 -m unittest discover -s scripts/tests
+```
+
 ## Diagrams
 
 This repository draws diagrams two ways: **Mermaid blocks inside the pages**, for

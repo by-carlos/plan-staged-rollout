@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "fixture-search": {
+      "command": "y"
+    }
+  },
+  "projects": {
+    "/home/dev/work/alpha": {
+      "mcpServers": {}
+    }
+  }
+}

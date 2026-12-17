@@ -1,0 +1,22 @@
+{
+  "cleanupPeriodDays": 30,
+  "effortLevel": "medium",
+  "enabledPlugins": {
+    "plan-staged-rollout@fixture-market": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "/home/dev/bin/guard",
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ]
+  },
+  "model": "sonnet",
+  "outputStyle": "Fixture"
+}

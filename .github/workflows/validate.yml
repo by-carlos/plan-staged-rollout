@@ -2,6 +2,7 @@ name: Validate plugin
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -10,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
@@ -18,3 +21,9 @@ jobs:
       - run: python3 -m unittest discover -s tickets/tests
       - run: python3 -m unittest discover -s tickets/scripts/tests
       - run: python3 -m unittest discover -s skills/staged-rollout/tests
+      - run: python3 -m unittest discover -s scripts/tests
+      - name: Check the changelog against the base
+        if: github.event_name == 'pull_request'
+        env:
+          CHANGELOG_OVERRIDE_TEXT: ${{ github.event.pull_request.body }}
+        run: python3 scripts/check_changelog.py

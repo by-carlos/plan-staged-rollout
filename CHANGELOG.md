@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **CI rejects a pull request that edits a released changelog section.** An
+  entry once landed under an already released version after a release renamed
+  `## [Unreleased]`, and nothing caught it. `scripts/check_changelog.py` now
+  fails such a pull request, and one that changes a shipped path without a new
+  `## [Unreleased]` entry. Release pull requests are exempt, and a
+  `Changelog-override: <reason>` line in the description overrides it.
+
 ## [0.25.3] - 2026-12-15
 
 ### Fixed

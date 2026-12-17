@@ -422,7 +422,8 @@ Fix what the gap check finds, or name it in the merge ask.
    - Jira: the key and the ticket link, never `Closes`.
    - `work.attribution.pr_footer` last, when it is set.
 
-   **A user layout.** Before drafting the body, run `tmpl pr-template
+   **A user layout.** When the body is first drafted (the push gate shows it
+   before this step runs), run `tmpl pr-template
    --project-dir .`. With a `content`, fill that file's headings in place of
    the built-in shape: every heading gets its text, and a heading with
    nothing to say reads "none" rather than being dropped. The ticket

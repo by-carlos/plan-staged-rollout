@@ -22,6 +22,16 @@ elsewhere. See 0.4.0 for the split.
   that a links table it is handed is a floor, not the full set. Orderings
   against a team, system or approval stay a `dependencies` gap.
 
+- **A stage's preflight is one script call.** Before any stage work, a stage
+  session ran about eight checks one tool call at a time, each re-reading the
+  whole session. `preflight.py` now runs them all — git and upstream, fetch,
+  fast-forward, clean trees, the two-tree rule, the ledger reconcile and the
+  brief stamp — and prints one verdict, `OK`, `REPORT` or `STOP`, followed by
+  the ledger slice. New plans carry it as `.plan/preflight.py`; in a plan
+  scaffolded earlier, `/stage-run` uses the plugin's copy. A plan branch with
+  no upstream now stops with the push to run; the session pushes it and runs
+  the preflight again.
+
 ### Added
 
 - **CI rejects a pull request that edits a released changelog section.** An

@@ -76,6 +76,12 @@ one) once filled. -->
   table, its own and its dependencies' notes blocks, and the plan-wide
   parts. A stage reads this in place of the whole ledger; writes still go to
   `LEDGER.md`.
+- `preflight.py` — a copy of the plugin's script that runs a stage's
+  preflight (`PLAN.md` protocol step 0) in one call (`python3
+  .plan/preflight.py --slug <slug> --stage S3`) and prints one verdict,
+  `OK`, `REPORT` or `STOP`, then the ledger slice. It imports
+  `ledger_slice.py` from beside it, and writes nothing but the fetch and the
+  plan branch's fast-forward.
 - `parked.py` — a copy of the plugin's script that adds a stage's parked-work
   entries to `PARKED.md` under `## Entries` (`python3 .plan/parked.py append
   --file <entry.md>`), and moves back any that landed under the proposed

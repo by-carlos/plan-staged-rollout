@@ -279,7 +279,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -581,6 +581,20 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Splitting the Frozen decisions out of `PLAN.md` was rejected: every stage
   needs them. Revisit: if a stage needs a ledger entry the slice leaves out.
   Source: #341
+- **A stage runs its preflight as one script call, `preflight.py`, copied
+  into each plan as `.plan/preflight.py` beside the `ledger_slice.py` it
+  imports. It prints one verdict (`OK`, `REPORT: <lines>` or
+  `STOP: <reason>`), then the ledger slice, and writes nothing but the fetch
+  and the plan branch's fast-forward.** — run as separate tool calls, the
+  checks re-read the whole session about eight times before any stage work
+  (bookkeeping was 38% of a stage's tool calls on 0.25.2). What each class
+  means, and every write a verdict line names, stays in `PLAN.md` and with
+  the session: a missing upstream is a `STOP` that names the push, not a
+  push from inside the script where no permission rule can see it. Rejected:
+  a subagent running the checks (it paraphrases and costs a session);
+  folding the finish steps in (a separate issue). Revisit: if a verdict line
+  is routinely misread, or a check needs a judgement the script cannot make.
+  Source: #429
 
 ## Multi-repository plans
 

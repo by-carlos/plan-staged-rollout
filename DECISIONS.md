@@ -735,6 +735,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   approval stay a `dependencies` gap. Revisit: if blockers on this check are
   mostly waived as false positives. Source: #417
 
+- **A pull request body layout is the `pr_template` config key, not a field in
+  the ticket template.** — it shapes only the body, so putting it in the
+  `[work]` section would change the ticket schema for a body-only concern;
+  the layout never loosens "a body claims only what ran", the ticket
+  reference or the footer. Revisit: if layouts need to differ per tracker.
+  Source: #438
+
 - **`work-issue` always asks `Merge?` in a dialog and never arms keep-alive,
   whatever an output style or `CLAUDE.md` says.** — an answer typed into the
   session is a turn the user started, and the app then holds the note that

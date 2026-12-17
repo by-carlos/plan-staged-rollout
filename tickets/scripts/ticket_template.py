@@ -6,6 +6,7 @@ Standard library only; Python 3.11 or later (tomllib).
     ticket_template.py validate <path|default> [--tracker github|jira]
     ticket_template.py resolve [--tracker github|jira] [--project-dir DIR]
                                [--config-dir DIR] [--template PATH]
+    ticket_template.py pr-template [--project-dir DIR] [--config-dir DIR]
 
 `validate` reports every error at once and exits 1 when there are any.
 `resolve` finds the configured template, layers it, applies the active
@@ -18,6 +19,17 @@ A configured template that is missing, unreadable or invalid never stops
 `resolve`: it falls back to the built-in default and sets `notice` to one
 line naming the path and the first error. Exit 2 only when the built-in
 default itself is broken.
+
+`pr-template` finds the optional `pr_template` key (a pull request body
+layout file, found the same way as `ticket_template`) and prints JSON:
+
+    {"source": "<path or null>", "content": "<layout text or null>",
+     "notice": null}
+
+Key unset: `source` and `content` are null, `notice` is null. Key set to a
+readable file: its text is in `content`. Key set but the file is missing,
+unreadable, empty or not UTF-8 text: `content` is null and `notice` is one
+line naming the path, so the caller falls back to its built-in body.
 """
 
 from __future__ import annotations
@@ -577,6 +589,52 @@ def resolve(tracker: str | None, project_dir: Path, config_dir: Path | None,
             "chain": chain, "notice": notice}
 
 
+def find_pr_template(project_dir: Path, config_dir: Path | None) -> tuple[Path | None, str | None]:
+    """Return (layout path, notice) for the optional `pr_template` key. It
+    is found like `ticket_template` (project config overrides user config)
+    but is one path for every tracker, never a table."""
+    user_dir = config_dir or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    candidates = [user_dir / CONFIG_NAME]
+    root = _repo_root(project_dir)
+    if root:
+        candidates.append(root / ".claude" / CONFIG_NAME)
+    ref: Path | None = None
+    for cfg in candidates:
+        if not cfg.is_file():
+            continue
+        try:
+            data = _read_toml(cfg)
+        except TemplateError as exc:
+            return None, f"{exc.errors[0]}; using the built-in pull request body"
+        value = data.get("pr_template")
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value.strip():
+            return None, f"{cfg}: pr_template must be a file path; using the built-in pull request body"
+        ref = resolve_ref(value, cfg.parent)
+    return ref, None
+
+
+def resolve_pr_template(project_dir: Path, config_dir: Path | None) -> dict:
+    """Find and read the configured pull request body layout. A layout that
+    cannot be used never stops the caller: `content` is None and `notice`
+    says why in one line."""
+    ref, notice = find_pr_template(project_dir, config_dir)
+    out = {"source": str(ref) if ref else None, "content": None, "notice": notice}
+    if ref is None:
+        return out
+    try:
+        text = ref.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        out["notice"] = f"pr_template {ref} could not be read ({exc.__class__.__name__}); using the built-in pull request body"
+        return out
+    if not text.strip():
+        out["notice"] = f"pr_template {ref} is empty; using the built-in pull request body"
+        return out
+    out["content"] = text
+    return out
+
+
 # --------------------------------------------------------------------- CLI
 
 def main(argv: list[str] | None = None) -> int:
@@ -591,7 +649,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--project-dir", default=".")
     r.add_argument("--config-dir")
     r.add_argument("--template", help="use this template file instead of the configured one")
+    pr = sub.add_parser("pr-template", help="find and read the optional pull request body layout")
+    pr.add_argument("--project-dir", default=".")
+    pr.add_argument("--config-dir")
     args = ap.parse_args(argv)
+
+    if args.op == "pr-template":
+        out = resolve_pr_template(Path(args.project_dir).resolve(),
+                                  Path(args.config_dir) if args.config_dir else None)
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
 
     if args.op == "validate":
         ref = resolve_ref(args.path, Path.cwd())

@@ -119,6 +119,38 @@ Work through these steps **in order**:
    calls for, stays with the protocol and with this session: the script
    only fetches and fast-forwards.
 
+   **The finish is two calls (ergonomic add).** Run the finish protocol's
+   bookkeeping (`PLAN.md` step 7) as two script calls, one on each side of
+   the merge question, whatever this plan's `PLAN.md` says — a plan
+   scaffolded before the script lists those steps one by one, and the
+   script runs the same ones. After the Acceptance evidence is pasted, any
+   frozen-decision amendment made, the stage's work committed and the PR
+   body written to a file outside the repository, run from the stage
+   worktree:
+
+   ```
+   python3 .plan/finish.py pre-merge --slug <slug> --stage <id> \
+     --verified <yes|no> --result "<one line>" --title "<PR title>" \
+     --body-file <file> --plugin-root "${CLAUDE_PLUGIN_ROOT}"
+   ```
+
+   and, once the stage PR has merged:
+
+   ```
+   python3 .plan/finish.py after-merge --slug <slug> --stage <id> \
+     [--parked-file <file>] --plugin-root "${CLAUDE_PLUGIN_ROOT}"
+   ```
+
+   When the plan has no `.plan/finish.py`, run
+   `"${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/finish.py"`
+   instead, with `--plan-dir .plan` added. Act on each verdict as the
+   plugin's template `PLAN.md` step 7 says: `OK` goes on; each `REPORT`
+   line is acted on by its class (a `re-sync` line means re-sync, re-verify
+   and run `pre-merge` again before the merge question); `STOP` is fixed and
+   the same call run again. The Acceptance evidence, the row's result, the
+   merge question (and the merge under `merge: auto`), a re-sync conflict
+   and the worktree teardown stay with this session.
+
    **Steps 3 to 6 of this command run before the first of the stage's own
    Steps**, the spend and usage check (step 6) last among them: start no
    stage work until it has run, and on its exit `4` end before any.
@@ -338,7 +370,8 @@ Work through these steps **in order**:
    first of the stage's Steps; a stage that ends on that check's exit `4`
    writes nothing to its ticket),
    and to `[work].status.on_pr` right after `PLAN.md`'s finish protocol
-   **opens the stage PR** (finish step 4). A resume or a redo writes nothing
+   **opens the stage PR** (finish step 4; `finish.py pre-merge` prints its
+   URL on the `PR:` line). A resume or a redo writes nothing
    at start, and a stage stopping `blocked` writes nothing at its PR, which
    holds a block, not work to review. The rules are the `staged-rollout`
    skill's *Linking a stage to its issue*; this is how to apply them. At

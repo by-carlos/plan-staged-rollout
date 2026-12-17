@@ -572,8 +572,11 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/parked.py"
    <repo>/.plan/`, then `cp
    "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/preflight.py"
+   <repo>/.plan/`, then `cp
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/finish.py"
    <repo>/.plan/` — the final review stage reads `.plan/decisions-format.md`
-   first, every stage runs its preflight through `.plan/preflight.py`, reads
+   first, every stage runs its preflight through `.plan/preflight.py` and its
+   finish bookkeeping through `.plan/finish.py`, reads
    its ledger through `.plan/ledger_slice.py` and
    records parked work through `.plan/parked.py`, and a cloud session has no plugin to fall back on. Give the subagent **only `<repo>/.plan/`** — never the
    plugin's templates path — and tell it to edit those working copies with

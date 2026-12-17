@@ -279,7 +279,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -595,6 +595,34 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   folding the finish steps in (a separate issue). Revisit: if a verdict line
   is routinely misread, or a check needs a judgement the script cannot make.
   Source: #429
+- **A stage runs its finish bookkeeping as two calls of `finish.py`, copied
+  into each plan as `.plan/finish.py`: `pre-merge` from the stage worktree
+  (the `Actuals:` and `Artifacts check:` lines, the row's date, verified
+  mark and the result the session passes in, a commit of the plan folder,
+  the stage branch's push, the adapter's PR dry run then `pr-create`, the
+  re-sync check) and `after-merge` once the PR merged (the clone's
+  fast-forward, `estimates.py check`, `parked.py append` of the entries the
+  session wrote, the `done` flip, commit, push and up to two replays past a sibling
+  that pushed first). Each prints one verdict in the preflight format.** —
+  run one tool call at a time, the steps re-read the whole session about
+  ten times around the merge question. Unlike the preflight, this script
+  pushes, but only the stage branch and the plan branch, never with
+  `--force`: those two pushes are the protocol's own, needing no approval,
+  and splitting them out would put a turn back between each write and the
+  next. A permission rule on `git push` does not see them, as one on `gh pr
+  create` never saw the adapter. `after-merge` reads the merge from the
+  plan branch's row: pre-merge's `doing` row arrives only through the
+  squash merge, so `todo` means not merged; that needs no `gh`, which a
+  cloud run lacks. Stays with the session: the Acceptance evidence, the
+  row's result, frozen-decision amendments, the merge question and the
+  merge, a re-sync or replay conflict, the teardown (the script prints it,
+  never runs it) and the end announcement. Rejected: one call after the
+  merge (the PR and the re-sync check must come before the question); the
+  script writing the parked entries from the notes block's one-liners (an
+  entry must stand on its own: the session writes it); confirming the merge
+  through `gh` (absent in the cloud). Revisit: if a permission rule must
+  gate these pushes, or a stage's evidence ever reaches the plan branch
+  without its PR. Source: #430
 
 ## Multi-repository plans
 

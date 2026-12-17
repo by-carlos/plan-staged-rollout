@@ -41,7 +41,7 @@ after-merge (from the clone or the stage worktree, once the stage PR merged):
      append`. Lines under the notes block's `#### Parked` heading and no
      file is a stop.
   5. Flip the row to `done`, commit, push; a push rejected because a sibling
-     won the race is replayed once with `git pull --rebase` and pushed again.
+     won the race is replayed with `git pull --rebase` and pushed again, up to twice.
   6. Teardown lines: each stage worktree, and whether it looks safe to remove.
      Removing it stays with the session.
 

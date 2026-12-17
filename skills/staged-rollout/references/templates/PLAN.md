@@ -366,6 +366,33 @@ with the changes in *A stage in another repository*, below. Every other stage
    touching any branch. The ledger is canonical but may only be trusted
    *after* it passes — git state inherited from a previous session, a remote
    merge, or a crash is verified here, never assumed.
+
+   **Run it as one call, and act on its verdict.** From the tree the session
+   starts in (the clone, or a resumed stage's worktree), run `python3
+   .plan/preflight.py --slug <slug> --stage <id>` (`python` where that is
+   the interpreter's name). It runs checks 0.0 to 0.6 below, in order, and
+   prints one verdict first:
+   - **`OK`** — every check passed. The ledger slice (step 1) follows.
+   - **`REPORT: <n> item(s) …`** — nothing stops the stage. Each line under
+     it opens with its class — `self-healing`, `live sibling`, `orphan
+     worktree`, `block`, `resume`, `stale brief`, `other repository` — and
+     goes in the preflight report; act on it as its check below says. The
+     ledger slice follows.
+   - **`STOP: <reason>`** — a hard gate failed or the ledger has drifted.
+     The lines under it say what was found and what would fix it, then any
+     report lines. Report it as it stands and stop (check 0.7).
+
+   It exits `0` on `OK` and `REPORT`, `1` on `STOP`, and `2` when the stage
+   is not in the stage index. The script writes only what the checks' own
+   commands write, the fetch and the fast-forward: every action a verdict
+   line names (recording a self-healed `done`, entering a worktree,
+   regenerating the brief, pushing the plan branch) is this session's, and
+   the rules below decide it. If `.plan/preflight.py` is missing (a plan
+   scaffolded before it existed), run the `staged-rollout` skill's
+   `scripts/preflight.py` with `--plan-dir .plan` added. Where no copy will
+   run, run the checks below by hand, in order: they are what the script
+   checks.
+
    0. **Verify the plan is real git, not a loose directory.** Two checks,
       both hard gates — the whole protocol rests on them:
       - **`.plan/` is tracked:** `git ls-files --error-unmatch .plan/PLAN.md`.
@@ -380,12 +407,13 @@ with the changes in *A stage in another repository*, below. Every other stage
         `git rev-parse --abbrev-ref plan-<slug>@{upstream}`. If it fails, the
         branch is local-only — the fetch and fast-forward below would succeed
         while doing nothing, forever. Push it (`git push -u origin
-        plan-<slug>`) and continue; pushing a feature branch needs no
-        approval.
+        plan-<slug>`) and run the preflight again; pushing a feature branch
+        needs no approval.
    1. **Fetch:** `git fetch origin`.
    2. **Sync the plan branch:** fast-forward local `plan-<slug>` to
-      `origin/plan-<slug>` — `git merge --ff-only origin/plan-<slug>` when it
-      is checked out, `git fetch origin plan-<slug>:plan-<slug>` otherwise.
+      `origin/plan-<slug>` — `git merge --ff-only origin/plan-<slug>` in the
+      tree that has it checked out (normally the clone), `git fetch origin
+      plan-<slug>:plan-<slug>` when no tree has.
       This holds under both remote squash-merge and merge-commit: either way
       the remote plan branch only moves forward. If it won't fast-forward, the
       branch has diverged — stop and report. Then **check the branch is not
@@ -436,7 +464,9 @@ with the changes in *A stage in another repository*, below. Every other stage
         `plan-<slug>`; and **this session's own stage** showing a `todo` row
         while its stage branch already exists with commits (a crashed
         earlier attempt at the very stage you are starting — resume it or
-        discard it, don't run over it).
+        discard it, don't run over it). A session already inside that
+        stage's own worktree is the resume (step 0.4), not drift: the script
+        reports it as `resume`.
       - **Report and continue:** *another* stage's `todo` row with an
         existing stage branch that has commits. Under concurrent execution
         that is the ordinary signature of a **live sibling** — a session
@@ -462,8 +492,14 @@ with the changes in *A stage in another repository*, below. Every other stage
       teardown — report its path and offer removal; never remove it unasked,
       and never assume it is empty.
 
+      The rows reconciled are the plan branch's, as the sync left them. A
+      stage whose `repo` cell names a row of `## Repositories` is
+      reconciled as *A stage in another repository* (below) says; the
+      script's `other repository` line names each one.
+
       Finally, print the **ledger slice** (step 1) — after this sync, so it
-      shows the plan branch as it now stands — and read its block section
+      shows the plan branch as it now stands; the script prints it after its
+      verdict — and read its block section
       first. That section names every block on this stage or a stage it
       `depends` on, from either place a block is recorded: a `blocked` row,
       or a `### S<N>` section of `.plan/BLOCKED.md`; the slice's plan-wide
@@ -496,7 +532,9 @@ with the changes in *A stage in another repository*, below. Every other stage
    7. **Report, don't repair:** on anything preflight can't fast-forward or
       reconcile, stop with an accurate report of the state and what would fix
       it — no auto-stash, no reset, no branch deletion, no `git worktree
-      remove --force`, and no automatic `git worktree prune`.
+      remove --force`, and no automatic `git worktree prune`. A lookup that
+      fails (the fetch, or `gh` not signed in) is a stop too: state that
+      cannot be read is never taken as clean.
 1. **Read only:** this file + the target stage file + the **ledger slice**
    (below), in place of `LEDGER.md` + any docs the stage file names + the
    **decisions in force** covering this stage's files (below). Do NOT scan the

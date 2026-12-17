@@ -95,6 +95,30 @@ Work through these steps **in order**:
    **Operating protocol** verbatim for this stage — starting with its
    **Preflight & sync** block (protocol step 0) before reading any status or
    touching any branch; the ledger may only be trusted after it passes.
+
+   **Preflight is one call (ergonomic add).** Run it as a single script,
+   whatever this plan's `PLAN.md` says — a plan scaffolded before the script
+   lists its checks as separate commands, and the script runs those same
+   checks:
+
+   ```
+   python3 .plan/preflight.py --slug <slug> --stage <id>
+   ```
+
+   When the plan has no `.plan/preflight.py`, run the plugin's copy
+   instead: `python3
+   "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/preflight.py"
+   --plan-dir .plan --slug <slug> --stage <id>`. Act on its verdict as the
+   plugin's template `PLAN.md` step 0 says: `OK` goes on; each `REPORT`
+   line goes in the preflight report and is acted on by its class (a
+   `self-healing` line is this session's `done` write; a `resume` line names
+   the worktree to enter); `STOP` is reported as it stands and stops the
+   stage. The script prints the ledger slice after an
+   `OK` or `REPORT` verdict, so step 5 below reads that output rather than
+   running the slice again. What each class means, and every write it
+   calls for, stays with the protocol and with this session: the script
+   only fetches and fast-forwards.
+
    **Steps 3 to 6 of this command run before the first of the stage's own
    Steps**, the spend and usage check (step 6) last among them: start no
    stage work until it has run, and on its exit `4` end before any.
@@ -115,7 +139,8 @@ Work through these steps **in order**:
    without the plugin:
 
    - **Brief stamp** — after the preflight sync, in the clone on the plan
-     branch: if `.plan/BRIEF.md` exists, compare its line-1 stamp
+     branch (the preflight script makes this comparison and reports a
+     `stale brief` line): if `.plan/BRIEF.md` exists, compare its line-1 stamp
      (`Generated from PLAN.md @ <hash> — do not edit`) with the first 12 hex
      characters of `git hash-object .plan/PLAN.md`. On a mismatch, regenerate
      the brief — each section rebuilt from the `PLAN.md` section its italic
@@ -268,7 +293,9 @@ Work through these steps **in order**:
    `.plan/LEDGER.md`. It prints any block on the stage or a stage it
    `depends` on first: a `blocked` row, or, because a mid-stage block never
    changes that row on the plan branch, a `### S<N>` section of
-   `.plan/BLOCKED.md` (preflight step 0.5 prints the slice). When the plan
+   `.plan/BLOCKED.md` (preflight step 0.5 prints the slice; the preflight
+   script prints it after its verdict). When no preflight script printed it
+   and the plan
    has no `.plan/ledger_slice.py` (scaffolded before it existed), run the
    plugin's copy instead — `python3
    "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/ledger_slice.py"

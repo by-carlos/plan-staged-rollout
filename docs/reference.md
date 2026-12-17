@@ -31,6 +31,7 @@ Everything lives in `.plan/` at the repo root, committed on the plan branch.
 | `RUNNER.md` | What a cloud session follows to run one stage, since plugins don't load in the cloud | `plan-stages`; backfilled for older plans before their first cloud run |
 | `decisions-format.md` | A copy of the decisions-document spec, so the final review stage can read it in a cloud session with no plugin | `plan-stages` |
 | `ledger_slice.py` | A copy of the script that prints the part of `LEDGER.md` one stage reads — any block on the stage or its dependencies first, then the status table, its own and its dependencies' notes blocks, and the plan-wide parts — so a cloud session with no plugin reads the same slice | `plan-stages` |
+| `preflight.py` | A copy of the script that runs a stage's preflight in one call — the git, tree, position, ledger-reconcile and brief checks — and prints one verdict (`OK`, `REPORT` or `STOP`) followed by the ledger slice. It fetches and fast-forwards the plan branch and writes nothing else | `plan-stages` |
 | `parked.py` | A copy of the script a stage uses to add its parked work to `PARKED.md` under `## Entries`, and the review stage uses to move back an entry that landed under the proposed issue set. It refuses an entry without its `From`, `What` and `Why parked` lines | `plan-stages` |
 | `BLOCKED.md` | A `### S<N>` section per stage that blocked mid-run, so the block shows on the plan branch before the stage PR merges | a stage that blocks mid-run; nothing clears it automatically |
 

@@ -750,7 +750,10 @@ self-healing (a `doing` row whose PR merged remotely gets its `done`
 recorded); one is expected under concurrency (another
 stage's in-flight branch — reported, not fatal, see *Parallel stages*);
 everything else is drift, and the preflight **reports and stops** — it never
-auto-stashes, resets, or deletes branches.
+auto-stashes, resets, or deletes branches. A stage session runs it as one
+call, `scripts/preflight.py` (copied into each plan as `.plan/preflight.py`),
+which prints one verdict — `OK`, `REPORT` or `STOP` — and then the ledger
+slice; acting on the verdict stays with the session.
 
 **Decisions in force.** At the start of each stage the session is shown the
 decisions-document entries whose `Paths:` overlap the stage file's

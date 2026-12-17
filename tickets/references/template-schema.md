@@ -33,6 +33,10 @@ ticket_template = { github = "~/.claude/templates/mine.toml", jira = "~/.claude/
   of the config file that set it.
 - In a table each tracker is its own key: the project file can override one
   tracker's template and inherit the other's.
+- A second optional key, `pr_template`, names a pull request body layout file
+  (not a template). It is one path for every tracker, found and layered like
+  `ticket_template`. `ticket_template.py pr-template` prints its `content` or
+  a one-line `notice`; the layout never changes the template schema.
 - **Key missing** (or a table without an entry for the active tracker): use
   the built-in default and say nothing.
 - **A table, but no tracker was given:** one notice, then the built-in default.

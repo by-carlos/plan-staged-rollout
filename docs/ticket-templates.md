@@ -66,6 +66,31 @@ ticket_template = { github = "templates/mine.toml", jira = "templates/team.toml"
 The repo file overrides the user file key by key, so a repo can change one
 tracker's template and inherit the other.
 
+### A pull request body layout
+
+The same two files, with the same precedence, take a `pr_template` key. It
+is not a ticket-template setting: it names a plain text or Markdown file whose
+headings `work-issue` fills when it opens a pull request, for someone who keeps
+their own description layout (for example Why, What changed, Evidence, Least
+sure about, Not exercised, Follow-ups).
+
+```toml
+pr_template = "templates/pr-body.md"
+```
+
+A relative path resolves against the config file's own directory, and it is
+one path for both trackers, not a table. `work-issue` keeps its own required
+lines whatever the layout says: the ticket reference (`Closes #N`, a plain
+`#N`, or the Jira key, by base branch) and the attribution footer last. A
+layout never loosens the rule that a body claims only what ran. With the key
+unset, the body is the built-in one and nothing is said; with the key set but
+the file missing, unreadable or empty, `work-issue` says so in one line and
+uses the built-in body. To see what a run will use:
+
+```
+python3 <plugin>/tickets/scripts/ticket_template.py pr-template
+```
+
 ### The designs folder
 
 The same two files, with the same precedence, take a `designs_folder` key. It

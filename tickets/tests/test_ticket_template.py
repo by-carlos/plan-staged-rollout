@@ -8,6 +8,7 @@ points `resolve` at it. Run from anywhere:
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -89,6 +90,78 @@ class ConfigLookup(unittest.TestCase):
     def test_empty_string_is_a_notice(self):
         self.config('ticket_template = ""\n')
         self.assertIn("must be a file path", self.resolve("github")["notice"])
+
+
+class PrTemplateLookup(unittest.TestCase):
+    """`pr_template`: the optional pull request body layout."""
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name).resolve()
+        self.cfg = self.tmp / "cfg"
+        self.cfg.mkdir()
+        self.project = self.tmp / "project"
+        self.project.mkdir()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def config(self, body: str) -> None:
+        (self.cfg / ticket_template.CONFIG_NAME).write_text(body, encoding="utf-8")
+
+    def resolve(self) -> dict:
+        return ticket_template.resolve_pr_template(self.project, self.cfg)
+
+    def test_key_unset_means_the_built_in_body_and_no_notice(self):
+        self.config('ticket_template = "gh.toml"\n')
+        self.assertEqual(self.resolve(), {"source": None, "content": None, "notice": None})
+
+    def test_no_config_file_is_the_same_as_unset(self):
+        self.assertEqual(self.resolve(), {"source": None, "content": None, "notice": None})
+
+    def test_readable_file_is_returned_with_its_headings(self):
+        layout = (ROOT / "fixtures" / "pr-layout.md").read_text(encoding="utf-8")
+        (self.cfg / "layout.md").write_text(layout, encoding="utf-8")
+        self.config('pr_template = "layout.md"\n')
+        out = self.resolve()
+        self.assertEqual(out["source"], str(self.cfg / "layout.md"))
+        self.assertEqual(out["content"], layout)
+        self.assertIsNone(out["notice"])
+        for heading in ("## Why", "## Evidence", "## Not exercised"):
+            self.assertIn(heading, out["content"])
+
+    def test_missing_file_gives_one_line_notice_and_no_content(self):
+        self.config('pr_template = "nope.md"\n')
+        out = self.resolve()
+        self.assertEqual(out["source"], str(self.cfg / "nope.md"))
+        self.assertIsNone(out["content"])
+        self.assertIn("could not be read", out["notice"])
+        self.assertNotIn("\n", out["notice"])
+
+    def test_empty_file_gives_a_notice(self):
+        (self.cfg / "layout.md").write_text("  \n", encoding="utf-8")
+        self.config('pr_template = "layout.md"\n')
+        out = self.resolve()
+        self.assertIsNone(out["content"])
+        self.assertIn("is empty", out["notice"])
+
+    def test_non_text_value_gives_a_notice(self):
+        self.config('pr_template = { github = "layout.md" }\n')
+        out = self.resolve()
+        self.assertIsNone(out["content"])
+        self.assertIn("must be a file path", out["notice"])
+
+    def test_project_config_overrides_user_config(self):
+        (self.cfg / "user.md").write_text("## User\n", encoding="utf-8")
+        self.config('pr_template = "user.md"\n')
+        repo = self.tmp / "repo"
+        (repo / ".claude").mkdir(parents=True)
+        (repo / ".claude" / ticket_template.CONFIG_NAME).write_text(
+            'pr_template = "team.md"\n', encoding="utf-8")
+        (repo / ".claude" / "team.md").write_text("## Team\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+        out = ticket_template.resolve_pr_template(repo, self.cfg)
+        self.assertEqual(out["content"], "## Team\n")
 
 
 if __name__ == "__main__":

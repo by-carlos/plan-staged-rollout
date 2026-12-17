@@ -421,6 +421,20 @@ Fix what the gap check finds, or name it in the merge ask.
      default branch, and the later pull request into it carries it.
    - Jira: the key and the ticket link, never `Closes`.
    - `work.attribution.pr_footer` last, when it is set.
+
+   **A user layout.** When the body is first drafted (the push gate shows it
+   before this step runs), run `tmpl pr-template
+   --project-dir .`. With a `content`, fill that file's headings in place of
+   the built-in shape: every heading gets its text, and a heading with
+   nothing to say reads "none" rather than being dropped. The ticket
+   reference above and the footer stay, the reference near the top and the
+   footer last, even when the layout has no heading for them. With a `notice`
+   and no `content` (the file is missing, unreadable or empty), say the
+   notice in one line and use the built-in body. With neither, the key is
+   unset: the built-in body, and nothing said. The layout shapes the body and
+   nothing else: "a pull request body claims only what ran" holds under every
+   heading, and an Evidence heading carries only commands run in this
+   session, with their real output.
 4. **Link back.** Post one comment on the ticket naming this session and the
    pull request, through the adapter as in section 4 (this is the comment
    the push gate showed). One per session; a resumed session says it is

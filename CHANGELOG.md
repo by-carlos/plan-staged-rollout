@@ -10,6 +10,15 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **`work-issue` can fill its pull request body from your own layout file.**
+  Name the file once with `pr_template` in the plugin's config, and the
+  workflow fills that file's headings, keeping the ticket reference and the
+  attribution footer and never claiming more than ran. Unset, the body is
+  unchanged; set to a missing file, it says so in one line and uses the
+  built-in body.
+
 ### Changed
 
 - **A missing `blocks` link between batch drafts is now a review blocker.**

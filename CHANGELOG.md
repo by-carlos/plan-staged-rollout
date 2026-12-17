@@ -12,6 +12,17 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **New `/plan-usage-report` command: a report you can share of where the
+  plugin's time and tokens go.** It reads this machine's Claude Code session
+  logs and configuration, never the network, and writes one Markdown report
+  with a JSON copy beside it: tokens, requests, context and time per session
+  kind and per plugin version; which stages a runner launched; the questions
+  asked and the skill or plugin that asked them; permission and hook denials
+  with the retries they caused; bookkeeping in calls and tokens; the first
+  turn's context by source; and the plugins, hooks, MCP servers and settings
+  by name. A script does every count, so two reports compare; it holds no
+  code, prompts, paths or project names, and refuses to write one that would.
+  Read it before you share it.
 - **`work-issue` can fill its pull request body from your own layout file.**
   Name the file once with `pr_template` in the plugin's config, and the
   workflow fills that file's headings, keeping the ticket reference and the

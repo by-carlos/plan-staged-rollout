@@ -13,7 +13,7 @@ installable standalone with
 
 - `skills/staged-rollout/` — the core skill; `commands/` — the slash commands
   (`plan-stages`, `stage-run`, `plan-run-local`,
-  `plan-run-cloud`, `plan-close`).
+  `plan-run-cloud`, `plan-close`, `plan-usage-report`).
 - `hooks/` — the session-start hook; `scripts/` — validation and release scripts.
 - `examples/` — sample `.plan/` folders; `docs/` — user documentation.
 - `.github/workflows/` — CI and the release pipeline; its

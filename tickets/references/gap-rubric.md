@@ -14,7 +14,8 @@ pointed questions, not a rewrite.
 - **Input:** the draft Ticket (see `adapter-contract.md`), the resolved
   template, this rubric and, when there was one, the **source material** the
   ask was drafted from (the thread, document or existing ticket, as text).
-  Every check except `source-fidelity` judges the draft alone, so the review
+  Every check except `source-fidelity` and, in a batch, `missing-blocks-link`
+  judges the draft alone, so the review
   still sees what a later reader will see; the source exists so that what
   the drafter dropped, smoothed over or invented can be caught. When the
   source was split, the other tickets' titles come with it: what one of
@@ -23,7 +24,11 @@ pointed questions, not a rewrite.
   one reviewer, with this rubric and the template given once
   (`ticket_core.py batch-review-prompt`). Each draft is still judged on its
   own material, and its findings go to its own file, so the filter and every
-  later step run per draft as for a single ticket.
+  later step run per draft as for a single ticket. The one exception is
+  `missing-blocks-link`, which compares every draft's stated orderings with
+  every draft's `links` across the whole batch, because a sibling's order is
+  stated in one draft and recorded, or missed, in another. A miss is reported
+  on the draft that is blocked.
 - **Output:** one JSON list, worst first:
 
   ```json
@@ -65,7 +70,7 @@ common gaps come first.
 | 7 | `action` | gap | The ticket does not say what is different when it is closed. A ticket that only produces a finding must name who will use it. |
 | 8 | `scope` | gap | Out of scope is missing and the ask has an obvious neighbour that someone could assume is included. |
 | 9 | `size` | gap | The estimate is above the template's `split_above` value, or there are many unrelated acceptance criteria. Propose a split, or a time-boxed spike when sizing is impossible. |
-| 10 | `dependencies` | gap | Work that clearly depends on another team, system, approval or ticket does not name it, or names an open blocker without saying so. |
+| 10 | `dependencies` | gap | Work that clearly depends on another team, system or approval does not name it, or names an open blocker without saying so. An ordering against another **ticket** is row 22 (`missing-blocks-link`). |
 | 11 | `estimate-sanity` | nit | The proposed estimate disagrees with the template's matrix for the answers given, or the value is the scale's minimum on a ticket with no acceptance criteria (a defaulted look). |
 | 12 | `duplicates` | gap | The adapter's `duplicates` search returned a likely match. The user decides; the reviewer only raises it. |
 | 13 | `guarded-field` | blocker | The draft mentions data a guarded field covers (its `ask_when`), and the field has no recorded answer. The reviewer **asks**. It never infers a guarded value, and it never suggests one. |
@@ -77,6 +82,7 @@ common gaps come first.
 | 19 | `plausibility` | gap | A claim with no evidence or stated confidence; a term that does not belong to the technology it is attached to (an event, table or setting name the product does not have); or an ask that does not fit the system (a production database backed up to a phone). Ask what it is and where it comes from, never declare it wrong: the reviewer's knowledge can be stale, and internal names exist that it cannot know. **Always asked**, never cut by `max_questions`. |
 | 20 | `earns-its-place` | nit | A bullet or sentence outside the AI prompt repeats what another section already says, or removing it would cause neither a wrong outcome nor a question for whoever does the work. Name what to remove or which two to merge; never rewrite it. Never raised on the AI prompt (it repeats guardrails on purpose, because an agent follows nothing outside it), on a constraint, safeguard, rollback or "stop when" condition, or on anything the source material states. |
 | 21 | `how-in-criteria` | nit | An acceptance criterion says how the work is done (a step, a command, a tool) instead of the result someone can check. Name it: the drafter moves the how to the template's section for the approach, or to the AI prompt when the template has no such section, or to Context when the ticket has neither, and keeps the result as the criterion. |
+| 22 | `missing-blocks-link` | blocker | The text says this work must wait for, or come before, another ticket (a sibling in the batch or an existing ticket: "after stage 2", "once the docs land", "blocked by the schema ticket"), and `links` has no `blocks` link for that pair in the stated direction. Read the whole text, not only the Context section. Orderings against a team, a system or an approval are not this check: they stay `dependencies`. The question names the pair and the direction wanted: link it, or say why it is not one. |
 
 Template rules from `[review].extra_checks` run after these with severity
 `gap`. Tickets matching `[review].skip_when` (for example, machine-created

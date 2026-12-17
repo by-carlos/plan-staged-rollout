@@ -353,6 +353,42 @@ class BatchAndLightReview(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("no draft.json", errors[0])
 
+    def test_a_missing_blocks_link_is_a_blocker_and_other_dependencies_stay_gaps(self):
+        severities = ticket_core.rubric_severities()
+        self.assertEqual(severities["missing-blocks-link"], "blocker")
+        self.assertEqual(severities["dependencies"], "gap")
+
+    def test_batch_prompt_asks_for_a_cross_draft_ordering_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            works = []
+            for name in ("a", "b", "c"):
+                w = Path(tmp, name)
+                w.mkdir()
+                Path(w, "draft.json").write_text(json.dumps(self.single()), encoding="utf-8")
+                works.append(w)
+            prompt, errors = ticket_core.batch_review_prompt(TEMPLATE, works)
+        self.assertEqual(errors, [])
+        self.assertIn("`missing-blocks-link` runs across the whole batch", prompt)
+        self.assertIn("compare", prompt)
+        self.assertIn("every draft's `links`", prompt)
+        self.assertIn("the draft that is blocked", prompt)
+
+    def test_filter_keeps_a_missing_blocks_link_on_the_blocked_draft_and_never_cuts_it(self):
+        # Draft B's text says it waits for draft A and B has no link: the reviewer
+        # writes this finding in B's file, even if it called it a gap.
+        missing = {"check": "missing-blocks-link", "severity": "gap", "where": "Context, bullet 1",
+                   "finding": "says it waits for the first draft, no blocks link",
+                   "question": "Link this draft as blocked by the first one, or say why not?"}
+        noise = [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
+                 for c in ("why", "scope", "size", "dependencies", "action", "title")]
+        out = ticket_core.review_filter(TEMPLATE, json.dumps(noise + [missing]))
+        self.assertEqual(out["blockers"], 1)
+        self.assertEqual(out["questions"][0]["check"], "missing-blocks-link")
+        self.assertEqual(out["questions"][0]["severity"], "blocker")
+        self.assertEqual(out["questions"][0]["reviewer_severity"], "gap")
+        # With the link in place the reviewer has nothing to report on B.
+        self.assertEqual(ticket_core.review_filter(TEMPLATE, "[]")["blockers"], 0)
+
     def test_filter_cli_reads_light_review_from_the_draft_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "draft.json").write_text(json.dumps(self.child()), encoding="utf-8")

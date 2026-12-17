@@ -776,7 +776,17 @@ Rules that override anything else:
 - Never mention tracker ids.
 - An empty array is a valid answer.
 - Per draft, use at most {max_q} blocker or gap items; put nits after them.
-- Never carry a finding from one draft into another draft's file.
+- Never carry a finding from one draft into another draft's file, with one exception: the
+  `missing-blocks-link` check below.
+
+`missing-blocks-link` runs across the whole batch, not per draft. First list every ordering
+any draft's text states against another ticket ("after", "once ... lands", "blocked by",
+"before", "must wait for"), with the draft it is stated in and the direction. Then compare
+that list with every draft's `links` (`outward`: this draft blocks the target; `inward`: the
+target blocks this draft; `@batch:<subfolder>` names a sibling). A stated ordering with no
+`blocks` link for that pair in the stated direction is a `blocker`. Write it in the file of
+the draft that is blocked, even when the text that states the ordering is in another draft.
+Orderings against a team, a system or an approval are not this check.
 {extra}"""
 
 

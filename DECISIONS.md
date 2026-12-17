@@ -682,6 +682,17 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   written only in the description never reaches the agent. Revisit: if
   `work-issue` ever reads the description as instructions. Source: same
 
+- **A stated ordering against another ticket with no `blocks` link is a
+  `blocker` (`missing-blocks-link`), found by the reviewer comparing the
+  drafts' text with their links across the whole batch.** — the order tickets
+  are worked in broke when orderings written only in the text were left
+  unlinked, and a `gap` can be left on its default so posting went ahead.
+  Rejected: a deterministic text parser in `check` (orderings come in too many
+  phrasings, so it misses most or warns on noise); relying on the drafter
+  brief alone (briefs are per run). Orderings against a team, system or
+  approval stay a `dependencies` gap. Revisit: if blockers on this check are
+  mostly waived as false positives. Source: #417
+
 - **`work-issue` always asks `Merge?` in a dialog and never arms keep-alive,
   whatever an output style or `CLAUDE.md` says.** — an answer typed into the
   session is a turn the user started, and the app then holds the note that

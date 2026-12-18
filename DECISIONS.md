@@ -973,6 +973,37 @@ Paths: `skills/handoff/SKILL.md`, `skills/handoff/docs/rationale.md`
   card would not yet be started). Revisit: if the app stops waking a parent.
   Source: by-carlos/tensei#26
 
+## Usage report
+
+Paths: `commands/plan-usage-report.md`, `skills/staged-rollout/scripts/usage_report.py`, `skills/staged-rollout/tests/test_usage_report.py`, `skills/staged-rollout/tests/fixtures/usage-home/`
+
+- **`usage_report.py` does every read and count; the command's model only
+  runs it, summarizes its JSON in five lines and shows the report, never
+  reading a log itself.** — ad-hoc scripts written per run made two reports
+  incomparable; a fixed script stamped with `REPORT_VERSION` makes reports
+  from several machines mergeable. Bump `REPORT_VERSION` when a figure's
+  meaning or the JSON shape changes. Rejected: a skill prompt that reads the
+  logs (not reproducible, and it would carry raw prompts into the
+  conversation). Revisit: never. Source: #432
+- **The report carries counts and names only, and the script refuses to write
+  one that holds a path shape, a project folder, a working directory or a
+  session id (exit 3).** Projects are P1, P2… (worktrees of one repository
+  are one project); a hook's message becomes a six-character tag; question
+  text is only keyword-categorized. Plugin, skill, hook-event, MCP server,
+  output style and model names are kept: they are the inventory. — the user
+  shares the report, so its privacy cannot rest on the model's care. Revisit:
+  if a name class turns out to identify a person or a project. Source: #432
+- **A field a log lacks is unmeasured, never guessed, and the report says
+  over how many sessions each one was measured.** Two documented fallbacks
+  are not guesses: a question's source in a log without `attributionSkill` is
+  the last skill or command invoked before it (Claude Code's own slash
+  commands excluded), and operator messages in a log without `origin` follow
+  `effortlog.py`'s text-shape rule. A stage is linked to its runner only
+  through the log's `derived-from` `subprocess` entry naming a runner
+  session; a `--runner` flag without that link reads "runner not in the
+  logs". Revisit: when older Claude Code logs age out and the fallbacks have
+  nothing left to cover. Source: #432
+
 ## Designs
 
 Paths: `skills/staged-rollout/references/designs.md`, `docs/ticket-templates.md`

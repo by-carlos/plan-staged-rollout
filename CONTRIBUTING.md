@@ -99,7 +99,7 @@ hand.
 
 ## Status and layout
 
-**Shipped.** The skill, the five commands, the two ticket skills, the handoff
+**Shipped.** The skill, the six commands, the two ticket skills, the handoff
 skill and the templates are implemented; the user documentation is the README
 plus the pages in `docs/`. The staged-rollout pieces were built with the
 method itself — decomposed into a `.plan/` and executed stage by stage in this repo
@@ -137,6 +137,7 @@ Layout:
     plan-run-local.md            # plan-run-local      — run every remaining stage on this machine
     plan-run-cloud.md            # plan-run-cloud      — run every remaining stage in the cloud
     plan-close.md                # plan-close          — final PR + cleanup
+    plan-usage-report.md         # plan-usage-report   — usage report from local session logs
   skills/create-issue/SKILL.md   # draft, review, post and verify one ticket
   skills/work-issue/SKILL.md     # work one named ticket to a confirmed merge
   skills/handoff/

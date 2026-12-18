@@ -129,8 +129,8 @@ through the Atlassian tools you have connected yourself.
 
 ## Commands and skills
 
-All commands start with `/plan-staged-rollout:`. Four of them (`plan-stages`,
-`plan-run-local`, `plan-run-cloud` and `plan-close`) start only when you type
+All commands start with `/plan-staged-rollout:`. Five of them (`plan-stages`,
+`plan-run-local`, `plan-run-cloud`, `plan-close` and `plan-usage-report`) start only when you type
 the command, so they do not add to the skill list every session loads.
 `handoff` starts only when you type it or accept a dialog that offers it; the
 others also start from plain language once the plugin is installed.
@@ -142,6 +142,7 @@ others also start from plain language once the plugin is installed.
 | Run every remaining stage as fresh sessions on this machine, instead of one by one | `plan-run-local` | Type the command only |
 | Run every remaining stage in the cloud instead (the plan needs `merge: auto`) | `plan-run-cloud` | Type the command only |
 | Finish the plan and propose the final PR | `plan-close` | Type the command only |
+| See where the plugin's time and tokens go, in a report you can share | `plan-usage-report` | Type the command only |
 | Write one ticket | `create-issue` | "create an issue for …" |
 | Have Claude work one ticket | `work-issue <ticket>` | "work issue 124" |
 | Hand the next step to a fresh session | `handoff [step]` | Type the command only |

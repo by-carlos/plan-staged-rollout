@@ -45,6 +45,24 @@ per entry:
 - **Why parked:** Outside S1's Artifacts, and no stage of this plan has either file in its Artifacts.
 - **Went to:**
 
+### Diff-check and merge stages in another repository under run: to-end
+- **From:** S2 · 2026-12-19
+- **What:** Under `run: to-end`, the local driver (`skills/staged-rollout/scripts/plan_run_local.py`, `Driver.land()`) checks a stage's pushed diff against the frozen critical list and merges its stage PR only for stages in the home repository. A stage whose `repo` cell names another repository is not checked or merged; it ends `stage-stopped` and is set aside as a blocker. Extending `land()` to the sibling clone needs that repository's default-branch anchor, its own `Critical:` lines and its PR lookup through `multi_repo.py`.
+- **Why parked:** out of S2's scope (home-repository driver merge only); a multi-repository run-to-end merge is its own change.
+- **Went to:**
+
+### Let the driver merge a redo branch under run: to-end
+- **From:** S2 · 2026-12-19
+- **What:** `Driver.land()` in `plan_run_local.py` looks up the stage PR by the branch `plan-<slug>-s<N>` only. A redo pushes `plan-<slug>-s<N>-redo-<K>`, so under `run: to-end` a redo is never diff-checked or merged by the driver and ends set aside as a blocker. The lookup should take the newest redo branch for the stage.
+- **Why parked:** redo under an unattended run is a hard stop today, so the case is rare; S2 did not cover it.
+- **Went to:**
+
+### Show the start notice's unclear stages before the run's start yes
+- **From:** S2 · 2026-12-19
+- **What:** Under `run: to-end`, `plan_run_local.py next` now returns a `critical` key listing every unclear stage (left for a person and never started), and the driver writes the same list as the start notice in its events file. `commands/plan-run-local.md` does not yet read that key, so the operator does not see the unclear stages before saying yes to the start. Add a step that prints `next`'s `critical.unclear` entries, each stage named in words with its reason, in the start question.
+- **Why parked:** `commands/plan-run-local.md` is outside S2's Artifacts.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

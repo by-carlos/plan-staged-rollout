@@ -16,7 +16,7 @@ protocol, finish protocol).
 |---|---|---|---|---|
 | S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
-| S2 Critical class, frozen list and diff check | doing | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
+| S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
 | S5 Partial close | todo | — | — | — |

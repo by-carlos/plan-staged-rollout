@@ -119,16 +119,13 @@ class PlanBranchTest(unittest.TestCase):
         self.assertIn("ready for closeout", context)
         self.assertNotIn("Several plan branches", context)
 
-    def test_several_plan_branches_name_them_and_announce_no_stage(self):
+    def test_several_plan_branches_say_nothing(self):
+        # The hook cannot tell which plan the session belongs to; a "which
+        # plan?" note would land in unrelated sessions. /stage-run asks instead.
         self.add_plan_branch("plan-one")
         self.add_plan_branch("plan-two")
         context = run_hook(self.repo)
-        self.assertIn("Several plan branches", context)
-        self.assertIn("`plan-one`", context)
-        self.assertIn("`plan-two`", context)
-        self.assertNotIn("Build the API", context)
-        self.assertNotIn("stage-run", context)
-        self.assertNotIn("closeout", context)
+        self.assertEqual("", context)
 
     def test_branch_without_a_plan_folder_is_not_a_plan_branch(self):
         git(self.repo, "branch", "plan-notes", "main")

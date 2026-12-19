@@ -32,6 +32,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **The session-start notice stays quiet when a repo has several plan
+  branches.** It used to tell Claude to ask which plan you meant, and that
+  question came up in sessions that had nothing to do with any plan. Now the
+  hook says nothing in that case; `/stage-run` still asks which plan branch to
+  check out when you run a stage, and `/plan-run-local` still refuses and names
+  the branches.
+
 - **Kept plans now go to `docs/plans/<slug>/` instead of `.plans/<slug>/`.**
   `.plans/` was one letter from the live `.plan/` folder, and hidden. Nothing
   reads either folder, so plans already kept in `.plans/` keep working where

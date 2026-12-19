@@ -358,7 +358,7 @@ Commit: ab226db89427d49f70cc0ff1ec050c0f56b12679 (after the re-sync with S1; rep
 - **S6 / S11:** `critical_paths.classify(gate, paths, frozen)` and `check_diff()` are the entry points; build `frozen` with `rebuild(repo, load_anchor(<state dir>/critical.json))`.
 - The start notice is not yet shown by `/plan-run-local`'s orchestrator wording (`commands/plan-run-local.md` is outside this stage): it is in `next`'s output and the events file.
 
-Actuals: 2026-12-19T10:32:05.321Z → 2026-12-19T10:45:25.615Z · 13 min · tokens in=118 out=72604 cache_read=8938398 cache_write=205771 · subagents=0
+Actuals: 2026-12-19T10:32:05.321Z → 2026-12-19T10:49:42.307Z · 18 min · tokens in=152 out=85236 cache_read=13060259 cache_write=233657 · subagents=0
 Artifacts check: match
 
 #### Parked

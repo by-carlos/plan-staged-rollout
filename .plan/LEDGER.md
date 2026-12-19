@@ -18,7 +18,7 @@ protocol, finish protocol).
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
-| S4 Run-to-end default and whole-run handoff | todo | — | — | — |
+| S4 Run-to-end default and whole-run handoff | doing | — | — | — |
 | S5 Partial close | todo | — | — | — |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |

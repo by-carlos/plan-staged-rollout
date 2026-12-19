@@ -14,7 +14,7 @@ protocol, finish protocol).
 
 | Stage | Status | Verified | Date | Result |
 |---|---|---|---|---|
-| S0 Opt-in flag contract and starting state | blocked | no | 2026-12-19 | preflight: clone has untracked files — see notes |
+| S0 Opt-in flag contract and starting state | todo | — | — | — |
 | S1 Driver continues past blockers | todo | — | — | — |
 | S2 Critical class, frozen list and diff check | todo | — | — | — |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
@@ -60,17 +60,6 @@ As-built notes, acceptance evidence, gotchas, handoff notes, parked work. One
 block per stage; sessions read only the blocks of their `depends` stages.
 
 ### S0 Opt-in flag contract and starting state
-
-**Blocked (2026-12-19, unattended local run, preflight step 0.3).** The main
-clone is not clean: seven untracked items sit at the repo root
-(`docs/superpowers/` and six loose `*.md` notes — issue reviews, usage
-analyses, prompts, `run-to-the-end-options.md`). Preflight never stashes, and
-a dirty clone would block the `done` write.
-
-Runbook: move those files out of the clone, commit the ones that belong in
-the repo on their own branch, or add them to `.git/info/exclude`; then set
-this row back to `todo` (or delete this note) and relaunch S0. Nothing else
-was touched; no stage branch or worktree exists.
 
 #### Starting state
 _(recorded by S0 before its first change)_

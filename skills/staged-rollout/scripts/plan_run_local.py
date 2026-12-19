@@ -17,6 +17,9 @@ Subcommands:
   status  Print the status file: the stages run so far and those in flight.
   login   Check the launcher, its version and the stage sessions' login, the
           way `run` does before its first stage; starts nothing.
+  close-gate  `/plan-close`'s completion gate over the status table: close,
+          partial (under `run: to-end`) or refused. `--apply` carries a
+          partial close's unfinished rows over. Starts nothing.
 
 Stages side by side. Every stage whose `depends` are all `done` or `skipped`
 is runnable, and the driver keeps several in flight, in index order. Each
@@ -69,6 +72,19 @@ branch holds commits (an open PR has one too) and that it does not name: an
 earlier driver died with it in flight. Such a run writes one notice to the
 events file and to `next` (`notice`): keep the machine awake until the run
 ends. Without the flag every stop above works as it always has.
+
+Partial close (D-6). A stopped run never closes itself: `final` records
+`close` -- an explicit `/plan-close` only -- and the driver never starts
+closeout. `close-gate` is that command's completion gate. Every row `done`
+or `skipped` closes as today. Under `run: to-end`, a plan stopped on
+blocked or critical rows (a `blocked` row or a BLOCKED.md section; a
+`human`, `live` or unknown gate) closes partially: those rows and every
+stage waiting on them are carried over, listed first, each as a parked
+entry added through `parked.py append`, and each row is recorded `skipped`
+with a Result that starts `carried over` -- so the final review stage runs
+over the done subset, and the gate reads the plan as partial from then on.
+A stage still runnable or in flight, or any unfinished row without the
+flag, is refused as today.
 
 The machine's room. Beside stages in flight, one more also starts only while
 fewer than CLAUDE_STAGE_MAX_PARALLEL are running and, when free memory can be
@@ -546,7 +562,8 @@ def final_state(stages: list[dict], ledger: dict, blocked: dict, blockers: list[
             entry["gate"] = s["gate"]
         not_run.append(entry)
     return {"done": [s["id"] for s in stages if status[s["id"]] in CLOSED],
-            "blocked": out_blocked, "not_run": not_run, "plan_open": True}
+            "blocked": out_blocked, "not_run": not_run, "plan_open": True,
+            "close": CLOSE_EXPLICIT if (out_blocked or not_run) else "ready"}
 
 
 def final_text(final: dict) -> str:
@@ -562,6 +579,141 @@ def final_text(final: dict) -> str:
              "blocked: " + (", ".join(f"{b['id']} ({b['outcome']})" for b in final["blocked"]) or "none"),
              "not run: " + (", ".join(waits(e) for e in final["not_run"]) or "none")]
     return "; ".join(parts) + "; the plan stays open"
+
+
+# Partial close (D-6): what a stopped run records about closing, and the
+# Result-cell prefix a partial close writes on each row it carries over.
+CLOSE_EXPLICIT = ("explicit: nothing closes this plan but a person's /plan-staged-rollout:plan-close, "
+                  "which closes the finished stages partially and carries the rest over")
+CARRIED = "carried over"
+REVIEW_ID = "SF"
+
+
+def close_gate(plan_text: str, ledger_text: str, blocked_text: str = "") -> dict:
+    """`/plan-close`'s completion gate over the status table (D-6).
+
+    Returns {"verdict": "close" | "partial" | "refused", "run_to_end",
+    "partial": bool, "carried": [...], "pending": [...], "reason"}.
+
+    - `close`: every row is `done` or `skipped`. `partial` is true when a
+      partial close already carried rows over (their Result starts `carried
+      over`), and `carried` lists them.
+    - `partial` (only under `run: to-end`): the run stopped on blocked or
+      critical rows. `carried` lists them first -- a `blocked` row or
+      BLOCKED.md section, then a `human`, `live` or unknown gate -- and then
+      every stage that waits on one, directly or through another, each with
+      `why`. The final review stage is never carried: it runs over the done
+      subset once the rest is carried over (`apply_partial`).
+    - `refused`: an unfinished row without the flag, as today; under the flag,
+      a stage still runnable or in flight (`doing` with no block), which the
+      run or the stage itself finishes first. `pending` names each one.
+
+    Raises PlanError on a bad `run` flag, as `run_to_end()` does.
+    """
+    stages = parse_index(plan_text)
+    to_end = run_to_end(plan_text)
+    ledger, blocked = parse_ledger(ledger_text), parse_blocked(blocked_text)
+    status = {s["id"]: ledger.get(s["id"], {}).get("status", "todo") for s in stages}
+    for sid in blocked:
+        if sid in status and status[sid] not in CLOSED:
+            status[sid] = "blocked"
+    result = {sid: ledger.get(sid, {}).get("result", "") for sid in status}
+    by_id = {s["id"]: s for s in stages}
+    before = [{"id": sid, "name": by_id[sid]["name"], "why": result[sid]} for sid in status
+              if status[sid] == "skipped" and result[sid].lower().startswith(CARRIED)]
+    out = {"run_to_end": to_end, "partial": bool(before), "carried": before, "pending": [], "reason": ""}
+    unfinished = [s for s in stages if status[s["id"]] not in CLOSED]
+    if not unfinished:
+        out["verdict"] = "close"
+        out["reason"] = ("every row is done or skipped; " +
+                         ("the plan closes partially: " + ", ".join(c["id"] for c in before) +
+                          " were carried over" if before else "the plan closes in full"))
+        return out
+
+    def pending(ids) -> list[dict]:
+        return [{"id": s["id"], "name": s["name"], "status": status[s["id"]]} for s in stages if s["id"] in ids]
+
+    if not to_end:
+        out.update(verdict="refused", pending=pending({s["id"] for s in unfinished}),
+                   reason="a row is not done or skipped and the plan does not run to the end: "
+                          "finish or resolve each pending stage first")
+        return out
+    roots_blocked = [s["id"] for s in unfinished if status[s["id"]] == "blocked" and s["id"] != REVIEW_ID]
+    roots_critical = [s["id"] for s in unfinished if status[s["id"]] == "todo" and s["id"] != REVIEW_ID
+                      and s["gate"] not in FIRED_GATES]
+    roots = set(roots_blocked) | set(roots_critical)
+    behind = dependents(stages, roots) - {REVIEW_ID} if roots else set()
+    carried_ids = roots | behind
+    rest = [s["id"] for s in unfinished if s["id"] not in carried_ids and s["id"] != REVIEW_ID]
+    if rest:
+        out.update(verdict="refused", pending=pending(set(rest)),
+                   reason="a stage is still runnable or in flight: a partial close takes only a stopped "
+                          "run, so finish it, or run /plan-run-local again, first")
+        return out
+    if not roots:  # only the final review is left: the ordinary refusal
+        out.update(verdict="refused", pending=pending({REVIEW_ID}),
+                   reason="only the final review stage is left: run it first")
+        return out
+    status_of = {s["id"]: s for s in stages}
+    carried = []
+    for sid in [s["id"] for s in stages if s["id"] in roots_blocked] + \
+               [s["id"] for s in stages if s["id"] in roots_critical]:
+        s = status_of[sid]
+        if sid in roots_blocked:
+            why = "blocked: " + (blocked.get(sid) or result[sid] or "no reason recorded")
+        else:
+            why = f"critical: gate `{s['gate']}`, never run unattended"
+        carried.append({"id": sid, "name": s["name"], "status": status[sid], "why": why})
+    for s in stages:
+        if s["id"] in behind:
+            waits = [d for d in s["depends"] if d in carried_ids]
+            carried.append({"id": s["id"], "name": s["name"], "status": status[s["id"]],
+                            "why": f"not run: waits on {', '.join(waits)}"})
+    out.update(verdict="partial", partial=True, carried=before + carried,
+               reason="the run stopped on blocked or critical stages: an explicit /plan-close carries "
+                      "them over, then the final review runs over the done subset")
+    out["to_carry"] = [c["id"] for c in carried]
+    return out
+
+
+def parked_entries(gate: dict, files: dict[str, str], day: str) -> str:
+    """One `PARKED.md` entry per row the partial close carries over, in the
+    shape `parked.py append` takes."""
+    blocks = []
+    for c in gate["carried"]:
+        if c["id"] not in gate.get("to_carry", []):
+            continue
+        where = f" (stage file `{files[c['id']]}`)" if files.get(c["id"]) else ""
+        blocks.append("\n".join([
+            f"### Carried over by a partial close: {c['name']}",
+            f"- **From:** {c['id']} · {day}",
+            (f"- **What:** the stage {c['name']}{where} was not finished when the plan closed: "
+             f"{c['why']}. Its Goal and unticked Steps are the work left, and its stage branch or "
+             "PR, if one exists, holds what was done."),
+            ("- **Why parked:** the run stopped short of it and a person closed the plan partially with "
+             "an explicit /plan-close; it carries over to a later plan or a ticket."),
+        ]))
+    return "\n\n".join(blocks) + ("\n" if blocks else "")
+
+
+def carry_rows(ledger_text: str, gate: dict, day: str) -> str:
+    """The ledger with each row the partial close carries over recorded
+    `skipped`, unverified, with a Result that starts `carried over`."""
+    why = {c["id"]: c["why"] for c in gate["carried"] if c["id"] in gate.get("to_carry", [])}
+    out, section = [], None
+    for line in ledger_text.splitlines(keepends=True):
+        if line.startswith("## "):
+            section = line[3:].strip()
+        if section == "Status" and line.startswith("|"):
+            cells = split_row(line)
+            m = STAGE_RE.match(cells[0]) if len(cells) > 1 else None
+            if m and m.group(1) in why:
+                text = f"{CARRIED} ({why[m.group(1)]})".replace("|", "/")
+                cells = [cells[0], "skipped", "no", day, text] + cells[5:]
+                end = "\r\n" if line.endswith("\r\n") else "\n"
+                line = "| " + " | ".join(cells) + " |" + end
+        out.append(line)
+    return "".join(out)
 
 
 def next_to_start(candidates: list[dict], running: list[dict]) -> dict | None:
@@ -2570,7 +2722,8 @@ class Driver:
             if final["blocked"]:  # the run stops with the plan open; nothing is closed (D-6)
                 return self.finish("run-blocked", f"{done}nothing more is runnable; {final_text(final)}. "
                                    "Clear each blocked stage, then run /plan-run-local again "
-                                   "(`driver run --resume`) to carry on")
+                                   "(`driver run --resume`) to carry on, or close what is done "
+                                   "with an explicit /plan-staged-rollout:plan-close (a partial close)")
         if pick["gated"]:
             named = ", ".join(f"{g['id']} (gate {g['gate']})" for g in pick["gated"])
             return self.finish("gated", f"{done}left for a person: {named}")
@@ -2717,6 +2870,41 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_close_gate(args: argparse.Namespace) -> int:
+    """Print `close_gate()`'s verdict as JSON; with `--apply`, carry a
+    partial close's rows over: the parked entries through `parked.py
+    append` first (nothing else is written when it refuses), then the
+    ledger rows. Exit 0 close or partial, 1 refused, 2 a failure."""
+    plan_dir = Path(args.repo) / PLAN_DIR
+    read = lambda name: (plan_dir / name).read_text(encoding="utf-8") if (plan_dir / name).is_file() else ""
+    plan_text, ledger_text = read("PLAN.md"), read("LEDGER.md")
+    if not plan_text or not ledger_text:
+        raise PlanError(f"{plan_dir} has no PLAN.md or LEDGER.md")
+    gate = close_gate(plan_text, ledger_text, read("BLOCKED.md"))
+    if args.apply:
+        if gate["verdict"] != "partial":
+            print(json.dumps(gate, indent=2))
+            print(f"plan_run_local.py: nothing to carry over: the verdict is {gate['verdict']}", file=sys.stderr)
+            return 1 if gate["verdict"] == "refused" else 2
+        day = args.date or datetime.now().strftime("%Y-%m-%d")
+        entries = parked_entries(gate, index_files(plan_text), day)
+        parked = plan_dir / "parked.py"
+        if not parked.is_file():
+            parked = Path(__file__).resolve().parent / "parked.py"
+        done = subprocess.run([sys.executable, str(parked), "append", "--plan-dir", str(plan_dir),
+                               "--file", "-"], check=False, input=entries, capture_output=True, text=True,
+                              encoding="utf-8")
+        if done.returncode != 0:
+            print(json.dumps(gate, indent=2))
+            print(f"plan_run_local.py: parked.py append refused, nothing written: "
+                  f"{(done.stderr or done.stdout).strip()}", file=sys.stderr)
+            return 2
+        (plan_dir / "LEDGER.md").write_bytes(carry_rows(ledger_text, gate, day).encode("utf-8"))
+        gate["applied"] = {"parked": gate["to_carry"], "skipped": gate["to_carry"], "date": day}
+    print(json.dumps(gate, indent=2))
+    return 1 if gate["verdict"] == "refused" else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="plan_run_local.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -2747,6 +2935,12 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--ignore-usage-gate", action="store_true",
                             help="start stages the usage gate would hold; the final STATUS line "
                                  "names them. The machine's room still applies")
+    gate = sub.add_parser("close-gate", help="/plan-close's completion gate: close, partial or refused")
+    gate.add_argument("--repo", default=".", help="the clone, on the plan branch")
+    gate.add_argument("--apply", action="store_true",
+                      help="carry a partial close's rows over: a parked entry each, then the row skipped")
+    gate.add_argument("--date", metavar="YYYY-MM-DD", help="the date written on the rows and entries")
+    gate.set_defaults(fn=cmd_close_gate)
     return p
 
 

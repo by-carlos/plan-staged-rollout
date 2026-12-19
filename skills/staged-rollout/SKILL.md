@@ -616,6 +616,17 @@ branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
 repository is not merged this way.
 
+**A new plan runs to the end unless its author chooses to watch.**
+`/plan-stages` asks once, in its one batch of questions: *"Watch each stage,
+or run to the end (default)?"*, and writes `run: to-end` (with
+`merge: auto`) or `run: watch` on the plan flags line. In a `run: to-end`
+plan, bootstrap's end announcement and every stage's end announcement offer
+the **whole run** — `/plan-staged-rollout:plan-run-local`, as the printed
+command and, in the desktop app, as a card next to the next-stage cards —
+not only the next stage; bootstrap's whole-run card comes first and starts
+the run right away when wave 0 holds no `human` or `live` stage. A plan with
+no `run` entry, or `run: watch`, keeps today's announcement word for word.
+
 **Outward actions under `run: to-end`: allowed by list, queued, never
 posted by a session.** The local driver launches each stage session in
 `dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in

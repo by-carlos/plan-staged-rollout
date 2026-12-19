@@ -18,7 +18,7 @@ protocol, finish protocol).
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | done | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
-| S4 Run-to-end default and whole-run handoff | todo | — | — | — |
+| S4 Run-to-end default and whole-run handoff | doing | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |
@@ -448,7 +448,68 @@ adapter calls, so the `on_start` pair is sent under the run marker and the
   adapters' queue is what holds for ticket writes.
 
 ### S4 Run-to-end default and whole-run handoff
-_(empty)_
+
+#### Acceptance evidence
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_whole_run_handoff*.py' -v` — pass
+
+  ```
+  test_creation_question_is_asked_once_in_the_batch (test_whole_run_handoff.BootstrapTest.test_creation_question_is_asked_once_in_the_batch) ... ok
+  test_example_flags_line_runs_to_the_end (test_whole_run_handoff.BootstrapTest.test_example_flags_line_runs_to_the_end) ... ok
+  test_no_run_entry_keeps_todays_wording (test_whole_run_handoff.BootstrapTest.test_no_run_entry_keeps_todays_wording) ... ok
+  test_to_end_announcement_offers_the_whole_run (test_whole_run_handoff.BootstrapTest.test_to_end_announcement_offers_the_whole_run) ... ok
+  test_documented (test_whole_run_handoff.SkillTest.test_documented) ... ok
+  test_to_end_announcement_offers_the_whole_run (test_whole_run_handoff.StageEndTest.test_to_end_announcement_offers_the_whole_run) ... ok
+  test_without_the_flag_nothing_else_names_the_whole_run (test_whole_run_handoff.StageEndTest.test_without_the_flag_nothing_else_names_the_whole_run) ... ok
+
+  ----------------------------------------------------------------------
+  Ran 7 tests in 0.005s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
+
+  ```
+  ----------------------------------------------------------------------
+  Ran 550 tests in 65.727s
+
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+#### As built
+
+- `commands/plan-stages.md`: step 3 asks *"Watch each stage, or run to the end (default)?"* in the one batch (unanswered = `to-end`); step 5 writes `run: to-end` (always with `merge: auto`) or `run: watch` first on the flags line; the example line now reads `` `run: to-end` · `merge: auto` · … ``; step 6's scaffold list names `run`.
+- `commands/plan-stages.md` step 11: two bullets. `run: to-end` — `/plan-staged-rollout:plan-run-local` printed and as one more card (title "Run plan-<slug> to the end", model/effort from `plan-run-local.md`'s *Launch hint*), first and starting the run right away when wave 0 has no `human`/`live` stage, else after that stage's card; the cloud runner is not offered. No `run` entry or `run: watch` — the old sentence, word for word.
+- `commands/stage-run.md` step 7: a new bullet, *The whole run, in a `run: to-end` plan*, adds the printed command and a card next to the next-stage chips; nothing under `--unattended` (the runner goes on by itself); no offer without the flag.
+- `SKILL.md` › Unattended mode: paragraph *A new plan runs to the end unless its author chooses to watch.* `CHANGELOG.md`: one `[Unreleased]` › Added line.
+- `tests/test_whole_run_handoff.py`: checks the wording per section (step bodies located by heading), feeds the example flags line to `run_to_end()`, and pins today's bootstrap sentence verbatim.
+- Not changed: the PLAN.md template's example flags line (`references/templates/PLAN.md`, outside this stage's Artifacts) still lacks `run`; bootstrap writes the line from step 5, so new plans get it regardless.
+
+#### Resumed 2026-12-20
+
+- The first run (local driver, `--unattended --runner local`) opened PR #451 with green checks and left the merge to the driver, as S2's docs describe for `run: to-end`. The driver that ran was the installed plugin 0.26.0, which has no `land()` merge step, so it recorded `stage-stopped` and exited the run. S3 and S5 merged meanwhile and the PR went `CONFLICTING`.
+- Resumed attended: merged `origin/plan-run-to-end` into the stage branch; conflicts in `CHANGELOG.md`, `SKILL.md` and this ledger were additive and kept both sides. Re-ran all four acceptance commands on the merged tree: all pass (full suite: 579 tests, OK).
+
+Actuals: 2026-12-19T14:42:03.054Z → 2026-12-19T14:46:46.878Z · 5 min · tokens in=102 out=22307 cache_read=5311251 cache_write=111935 · subagents=0
+Artifacts check: match
+Actuals: 2026-12-19T21:41:35.051Z → 2026-12-19T21:45:18.149Z · 4 min · tokens in=54 out=13555 cache_read=2646768 cache_write=124244 · subagents=0
+
+#### Parked
+
+- Whole-run handoff for VS Code (D-17): the desktop-app card has no VS Code counterpart; a route (for example a mod that offers `/plan-staged-rollout:plan-run-local` at a stage's end) is unverified and was not built. Parked by S4 as follow-up work, not a stage of this plan.
 
 ### S5 Partial close
 

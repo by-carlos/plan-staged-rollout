@@ -559,6 +559,22 @@ Work through these steps **in order**:
      The printed command stays exactly as it is: the chip is an addition,
      never a replacement, because nothing outside the desktop app sees it.
 
+   - **The whole run, in a `run: to-end` plan.** When the plan flags line
+     carries `run: to-end` and the runnable set is not empty, also offer the
+     whole run, not only the next stage: print
+     **`/plan-staged-rollout:plan-run-local`** next to the stage commands,
+     saying in one line that it runs every remaining stage on this machine,
+     each as its own fresh session and past blockers, to one review and one
+     merge ask per repository. Where the chip step above makes a card, make
+     one more with the same tool, conditions and fields except `title` "Run
+     plan-\<slug> to the end", `prompt` `/plan-staged-rollout:plan-run-local`,
+     and the `model`/`effort` from `commands/plan-run-local.md`'s *Launch
+     hint* in place of a stage's; it sits next to the next-stage chips. Under
+     `--unattended` there is nothing to add: the session was launched by a
+     runner, which goes on by itself. A plan with no `run` entry, or
+     `run: watch`, gets no whole-run offer here: its announcement stays
+     exactly as above.
+
    - If no stages remain runnable (all `done`/`skipped`), point the user at
      closeout — the typed command **`/plan-staged-rollout:plan-close`**
      — instead, with the launch hint `plan-close.md` defines (*Launch hint*:

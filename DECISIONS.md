@@ -666,6 +666,28 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Revisit: if real runs park stages for paths that were never risky, or a
   stage in another repository needs the same merge. Source: plan
   `run-to-end`, D-4
+- **Under `run: to-end`, a stage session is launched on an allow list and
+  posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
+  file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,
+  empty MCP configuration. Under the run marker the ticket adapters queue
+  every write but `pr-create` and the `on_start` status write; the driver
+  moves them into a queue file outside `.plan/`, tagged with their unit, and
+  refuses any target but the plan's own issues and PRs, and any token
+  format.** — an instruction not to post is a request, a refused tool call
+  is not, and an allow list fails safe when a new way to post appears where
+  a deny list does not. `--allowedTools` adds to the settings files' allow
+  rules: in the denied-post check a user-level `gh issue comment` rule let
+  the comment run until no settings file was loaded. The queue lives beside
+  the driver's status file so it survives closeout, and the driver writes it
+  from the session's spool so a session cannot tag another unit's items.
+  Rejected: a deny list over an auto-mode session (a blocklist misses what
+  it does not name); hooks (nothing a run session loads may change them);
+  the session writing the queue itself. Not closed: a listed interpreter
+  (`python3`) can still start any program, which is why the adapters queue
+  under the marker rather than relying on the list alone. Revisit: if
+  Claude Code gains a mode where `--allowedTools` replaces every other allow
+  rule, or a stage needs a command the list lacks. Source: plan
+  `run-to-end`, D-5
 
 ## Multi-repository plans
 

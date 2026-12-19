@@ -615,6 +615,32 @@ branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
 repository is not merged this way.
 
+**Outward actions under `run: to-end`: allowed by list, queued, never
+posted by a session.** The local driver launches each stage session in
+`dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in
+`scripts/plan_run_local.py`: the file tools, `Skill`, `Agent`, and `git`,
+`python3` and read-only `gh` and shell commands), `--strict-mcp-config` with
+no servers, and `--setting-sources ""` with the plugin loaded by
+`--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
+rather than replacing them, so a user-level rule would otherwise let an
+issue comment through. Anything not listed is refused: no issue or PR
+comment, no `gh api`, and the PR-landing command is the driver's (above). A
+stage that needs another command is not runnable to the end as it stands.
+The session gets a run marker (`PSR_RUN_MARKER`) and a spool file
+(`PSR_QUEUE_SPOOL`); under the marker the GitHub ticket adapter queues every
+write except `pr-create` and a `--moment on_start` status write, appending
+the item to the spool and printing `QUEUED`. When the session ends, the
+driver moves each item into the run's queue file, `queue.jsonl` beside the
+status file in the clone's git directory (outside `.plan/`, so it survives
+closeout), tagged with the unit that queued it, its target and its full
+text. An item whose target is not one of the plan's own issues (stage
+`Issue:` lines) or PRs (from or into the plan branch), or that carries a
+token format, is refused and named in the events file.
+`plan_run_local.py scan <files>` runs the same token-format scan over any
+text and prints one pass/fail line. Jira writes need an MCP relay, which a
+to-end session does not load. Running the queue belongs to the run review
+and closeout, after the final yes.
+
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
 by a person, always. A `gate: human` stage is never launched unattended, and
 neither is a `gate: live` one, nor a `gate: local` one by any runner but

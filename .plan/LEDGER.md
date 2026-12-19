@@ -21,7 +21,7 @@ protocol, finish protocol).
 | S4 Run-to-end default and whole-run handoff | done | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | todo | — | — | — |
-| S7 Tensei run-mode wording | todo | — | — | — |
+| S7 Tensei run-mode wording | doing | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
 | S8 Run review file and single final ask | todo | — | — | — |
 | S10 Defaults files and side-by-side decision cards | todo | — | — | — |
@@ -37,7 +37,7 @@ stage is in flight. A stage in this repository has no row.
 
 | Stage | Repo | Branch | PR |
 |---|---|---|---|
-| S7 | tensei | plan-run-to-end-s7 | — |
+| S7 | tensei | plan-run-to-end-s7 | https://github.com/by-carlos/tensei/pull/41 |
 
 <!-- Keep this section only when PLAN.md has a `## Repositories` table;
 delete it from a single-repository plan. Its own `##` section, never under
@@ -578,7 +578,21 @@ Artifacts check: match
 _(empty)_
 
 ### S7 Tensei run-mode wording
-_(empty)_
+
+#### Acceptance evidence
+
+Commit (tensei): a6e60b85e3d83915f8e0d4f0a49c5758baefc467 · PR https://github.com/by-carlos/tensei/pull/41
+
+- `python tests/check-plugin.py` — pass: `check-plugin: all invariants hold`
+- `python tests/check-changelog.py` — pass: `check-changelog: changelog matches the change`
+- `python tests/check-vendored.py` — pass: `check-vendored: 2 pinned file(s) match (local copies).`
+- `claude plugin validate .` — pass: `✔ Validation passed with warnings` (CLAUDE.md at root, no icon; not from this change)
+- `claude plugin test .` — pass: `62 pass · 0 fail · Ran 62 tests across 5 files`
+- `git diff origin/plan-run-to-end -- output-styles/tensei.md` — pass: 7 added lines (the run-mode bullet), nothing else changed
+- `grep -n "run" DECISIONS.md` — pass: new "Runs" entry at line 134
+
+Actuals: 2026-12-19T21:56:59.310Z → 2026-12-19T21:58:37.746Z · 2 min · tokens in=46 out=11775 cache_read=2441885 cache_write=98232 · subagents=0
+Artifacts check: match
 
 ### S9 WOW critical patterns and final-ask wording
 _(empty)_

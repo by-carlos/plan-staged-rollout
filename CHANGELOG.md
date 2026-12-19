@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **A stopped local stage now tells you what it said last.** When a stage run
+  by `/plan-run-local` stops short of done, or dies, the driver's status line
+  now carries the stage session's final message (up to 500 characters), and
+  the run quotes it instead of saying the outcome is unknown. Next to merging
+  the stage's PR or waiting, the run now offers a card that resumes the stage
+  in a new session where you can watch it.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added

@@ -306,14 +306,14 @@ Artifacts check: match
 
 #### Acceptance
 
-Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
+Commit: ab226db89427d49f70cc0ff1ec050c0f56b12679 (after the re-sync with S1; replaces the first run's evidence)
 
 - `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_critical_class*.py'` — pass
 
   ```
   ..........................
   ----------------------------------------------------------------------
-  Ran 26 tests in 0.888s
+  Ran 26 tests in 0.936s
 
   OK
   ```
@@ -323,12 +323,12 @@ Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
 - `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
 
   ```
-  Ran 529 tests in 59.610s
+  Ran 543 tests in 64.541s
 
   OK
   ```
 
-  503 at S0's finish + 26 new.
+  503 at S0's finish + S1's 14 + 26 new.
 
 - `python3 scripts/validate_plugin.py` — pass
 
@@ -347,7 +347,8 @@ Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
 - `critical_paths.py` (new, standard library): `parse_risk_paths()` reads the backticked patterns of `risk-paths.md`'s *The areas* (risk), *Agent control* (agent) and the *Never a risk path* bullet (exclusions, applied to risk areas only); `critical_lines()` / `line_patterns()` read `Critical:` lines; `anchor()` records the default branch's commit plus the plugin's, the plan's and the owner's sources as text; `rebuild()` builds the list from that record, reading the repository's root `CLAUDE.md` at the anchored commit; `classify(gate, paths, frozen)` → `standard` / `critical` / `unclear`; `check_diff()` runs `git diff --no-renames --name-status -z <merge-base> <head>`.
 - `Critical:` line sources: the plan's `PLAN.md`, the repository's root `CLAUDE.md` on the default branch, the owner's user-level `CLAUDE.md` (`$CLAUDE_CONFIG_DIR/CLAUDE.md`, else `~/.claude/CLAUDE.md`). Format in `risk-paths.md` › *The critical list of a run*. **S9:** the owner's patterns reach a run only from a `Critical:` line in the user-level `CLAUDE.md`; a line only in `approval-policy.md` is documentation, not read.
 - `plan_run_local.py` under `run: to-end` only: `freeze()` at start (anchor `critical.json` beside the status file; reused on `--resume`, new on a fresh run) writes the start notice as an events line and `state["critical"]`; `screen()` drops non-standard candidates each loop (start-notice ones join `gated` as `human`, ones unclear mid-run are parked); `land()` after a `stage-stopped` + pushed outcome finds the open stage PR (`gh pr list --head`), checks the head equals the pushed tip, rebuilds the list from the anchor, runs the diff check, waits for required checks (`gh pr view` `mergeStateStatus`, up to 30 min) and runs `gh pr merge <N> --squash --match-head-commit <sha>`. Merged stages read `done` to the scheduler in memory; the row itself is recorded by the next preflight's self-healing (no driver ledger write). `next` gains a `critical` key and drops unclear stages from `runnable`. New stop statuses: `bad-plan-flag`, `critical-list`.
-- Without the flag, the loop is untouched (no `gh` call, no anchor); the 156 existing driver tests pass unchanged.
+- Without the flag, the loop is untouched (no `gh` call, no anchor); the existing driver tests pass unchanged.
+- After the re-sync with S1, a stage file that cannot be read declares no paths, so its gate alone classes it (S1's fixture plans have no stage files; D-4 classes by gate, and the diff check still guards the merge).
 
 #### Handoff notes for later stages
 

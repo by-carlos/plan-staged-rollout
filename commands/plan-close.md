@@ -286,14 +286,14 @@ Work through these steps **in order**:
 
    - **delete:** conventional message, e.g. `chore(plan): remove .plan/ at
      closeout`.
-   - **keep:** move the folder to `.plans/<slug>/` (`<slug>` from the plan
+   - **keep:** move the folder to `docs/plans/<slug>/` (`<slug>` from the plan
      branch `plan-<slug>`), so the next plan branched from the default branch
-     does not inherit it: `mkdir -p .plans`, then
-     `git mv .plan .plans/<slug>`, committed as e.g. `chore(plan): keep this
-     plan at .plans/<slug>/`. The final PR shows the move. If
-     `.plans/<slug>` already exists, do not run the move (`git mv` would nest
+     does not inherit it: `mkdir -p docs/plans`, then
+     `git mv .plan docs/plans/<slug>`, committed as e.g. `chore(plan): keep this
+     plan at docs/plans/<slug>/`. The final PR shows the move. If
+     `docs/plans/<slug>` already exists, do not run the move (`git mv` would nest
      the folder inside it): attended, ask for another name; unattended, stop
-     and report it. Nothing reads `.plans/`. Read anything a later step still
+     and report it. Nothing reads `docs/plans/`. Read anything a later step still
      needs from `PLAN.md` at its new path.
 
    **Unattended:** apply the flag without asking, and commit without waiting
@@ -405,7 +405,7 @@ Work through these steps **in order**:
    PR has been proposed (or opened, if the user acted on it during this
    session, or always under `--unattended`) with its URL, which worktrees
    were removed, which `.plan/` decision was applied (deleted, or kept and
-   moved to `.plans/<slug>/`), the usage report's
+   moved to `docs/plans/<slug>/`), the usage report's
    three totals (estimate, actual, tokens) from step 3, the parked work from
    step 3 (how many issues were filed, or that the set is proposed, not
    applied), the linked issues from

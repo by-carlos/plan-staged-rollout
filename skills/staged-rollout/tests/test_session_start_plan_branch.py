@@ -158,12 +158,12 @@ class PlanBranchTest(unittest.TestCase):
         git(self.repo, "commit", "-q", "-m", "no plan")
         self.assertEqual(run_hook(self.repo), "")
 
-    def test_kept_plan_under_plans_is_ignored(self):
-        (self.repo / ".plans").mkdir()
-        git(self.repo, "mv", ".plan", ".plans/demo")
+    def test_kept_plan_under_docs_plans_is_ignored(self):
+        (self.repo / "docs" / "plans").mkdir(parents=True)
+        git(self.repo, "mv", ".plan", "docs/plans/demo")
         git(self.repo, "commit", "-q", "-m", "keep this plan")
         git(self.repo, "branch", "plan-next")
-        self.assertTrue((self.repo / ".plans" / "demo" / "LEDGER.md").exists())
+        self.assertTrue((self.repo / "docs" / "plans" / "demo" / "LEDGER.md").exists())
         self.assertEqual(run_hook(self.repo), "")
 
 

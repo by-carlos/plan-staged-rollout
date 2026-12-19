@@ -79,8 +79,8 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    tell the user it is a plan kept by an earlier closeout, which left the
    folder in place, and that it moves to its own folder first, in its own
    commit that reaches the default branch before this command is run again:
-   create `.plans/` if it is missing, then
-   `git mv .plan .plans/<old-slug>` (`<old-slug>` is that plan's slug, from
+   create `docs/plans/` if it is missing, then
+   `git mv .plan docs/plans/<old-slug>` (`<old-slug>` is that plan's slug, from
    the `plan-<slug>` branch its `PLAN.md` names). Never move it yourself as
    part of the bootstrap.
 

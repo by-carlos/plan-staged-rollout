@@ -32,6 +32,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **Kept plans now go to `docs/plans/<slug>/` instead of `.plans/<slug>/`.**
+  `.plans/` was one letter from the live `.plan/` folder, and hidden. Nothing
+  reads either folder, so plans already kept in `.plans/` keep working where
+  they are. To move them, run `mkdir -p docs/plans`, then
+  `git mv .plans/<slug> docs/plans/<slug>` for each. If your repository
+  publishes `docs/` as a website, kept plans are now inside it.
+
 - **A missing `blocks` link between batch drafts is now a review blocker.**
   When `create-issue` drafts several tickets at once and a draft's text says it
   must wait for, or come before, another ticket without a matching `blocks`

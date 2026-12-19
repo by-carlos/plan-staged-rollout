@@ -18,6 +18,13 @@ elsewhere. See 0.4.0 for the split.
   refused and named. A plan with no `run` entry, which is every plan made
   before this, behaves exactly as before. The behaviours `to-end` switches on
   arrive in later changes.
+- **A `run: to-end` run keeps critical work out.** The local driver freezes a
+  critical list at the start (the plugin's risk paths, the files that steer
+  the agent, and `Critical:` lines from the plan, the repository and the
+  owner), never starts a stage that is critical or unclear, and checks each
+  stage's diff before it merges the stage PR into the plan branch itself; a
+  diff touching the list leaves the PR open and the stage parked. Plans
+  without `run: to-end` are unchanged.
 
 ## [0.26.0] - 2026-12-19
 

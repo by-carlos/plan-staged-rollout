@@ -1,0 +1,445 @@
+"""Scripted check for the critical class of a `run: to-end` run (plan
+`run-to-end`, D-4): `scripts/critical_paths.py` and the local driver's use
+of it.
+
+Covers: the list's sources and patterns, the agent-control class, the unit
+classifier, the diff check (a rename out of, a delete of and a symlink
+replacing a critical file, and a mode change), the anchor that keeps the
+list fixed when the default branch moves, and the driver end to end against
+a fake launcher: a critical stage is never started, an unclear one is named
+in the start notice, a stage whose diff touches a frozen path is not merged
+and its PR stays open, a clean one is merged by the driver, and `--resume`
+rebuilds the list from the run's anchor.
+
+Run from the repo root:
+    python -m unittest discover -s skills/staged-rollout/tests -p 'test_critical_class*.py' -v
+"""
+
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+prl = load("plan_run_local")
+cp = prl.cp  # the very module the driver uses
+
+RISK_TEXT = cp.RISK_PATHS.read_text(encoding="utf-8")
+GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+
+
+def run_git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *GIT_ID, *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def frozen(plan_lines=(), owner_lines=()):
+    record = {"commit": "", "default_branch": "", "plugin": cp.parse_risk_paths(RISK_TEXT),
+              "plan": list(plan_lines), "owner": list(owner_lines)}
+    return cp.rebuild(Path("."), record)
+
+
+class Patterns(unittest.TestCase):
+    def test_the_plugin_file_yields_both_lists(self):
+        parsed = cp.parse_risk_paths(RISK_TEXT)
+        self.assertIn(".github/workflows/", parsed["risk"])
+        self.assertEqual(parsed["agent"], [".claude/", ".mcp.json", "hooks/", ".githooks/", ".husky/",
+                                           "CLAUDE.md"])
+        self.assertIn("*.md", parsed["never"])
+
+    def test_a_file_without_agent_control_is_refused(self):
+        with self.assertRaises(cp.CriticalError):
+            cp.parse_risk_paths("## The areas\n\n- `auth/`\n")
+
+    def test_agent_control_paths_match(self):
+        f = frozen()
+        for path in (".claude/settings.json", "sub/.claude/agents/x.md", ".mcp.json",
+                     "hooks/session-start", "pkg/CLAUDE.md", "CLAUDE.md", ".husky/pre-commit"):
+            entry = cp.match(path, f)
+            self.assertIsNotNone(entry, path)
+            self.assertEqual(entry["source"], "agent", path)
+
+    def test_skill_files_docs_and_tests_do_not_match(self):
+        f = frozen()
+        for path in ("skills/staged-rollout/SKILL.md", "docs/auth/setup.md", "tests/auth/test_x.py",
+                     "skills/staged-rollout/scripts/plan_run_local.py"):
+            self.assertIsNone(cp.match(path, f), path)
+
+    def test_risk_paths_match(self):
+        f = frozen()
+        self.assertEqual(cp.match(".github/workflows/ci.yml", f)["pattern"], ".github/workflows/")
+        self.assertEqual(cp.match("db/migrations/0001.py", f)["pattern"], "migrations/")
+        self.assertEqual(cp.match("src/report.sql", f)["pattern"], "*.sql")
+
+    def test_critical_lines_add_patterns(self):
+        lines = cp.critical_lines("intro\nCritical: `billing/`, `/infra/prod/` — money and prod\n"
+                                  "- Critical: `*.pem` — keys\nnot Critical: `x/`\n")
+        self.assertEqual(cp.line_patterns(lines), ["billing/", "/infra/prod/", "*.pem"])
+        f = frozen(plan_lines=lines[:1], owner_lines=lines[1:])
+        self.assertEqual(cp.match("src/billing/charge.py", f)["source"], "plan")
+        self.assertEqual(cp.match("infra/prod/main.tf", f)["source"], "plan")
+        self.assertIsNone(cp.match("x/infra/prod/a.txt", f))  # `/` anchors at the root
+        self.assertEqual(cp.match("certs/site.pem", f)["source"], "owner")
+        self.assertEqual(cp.match("docs/billing/notes.md", f)["source"], "plan")  # no docs exclusion
+
+
+class Classifier(unittest.TestCase):
+    def test_live_and_human_are_critical(self):
+        self.assertEqual(cp.classify("live", [], frozen())["class"], "critical")
+        self.assertEqual(cp.classify("human", [], frozen())["class"], "critical")
+
+    def test_no_gate_or_an_unknown_gate_is_unclear(self):
+        self.assertEqual(cp.classify("", [], frozen())["class"], "unclear")
+        self.assertEqual(cp.classify("later", [], frozen())["class"], "unclear")
+
+    def test_a_standard_gate_on_a_critical_path_is_unclear(self):
+        c = cp.classify("auto", ["src/app.py", ".github/workflows/ci.yml"], frozen())
+        self.assertEqual(c["class"], "unclear")
+        self.assertIn(".github/workflows/ci.yml", c["why"])
+
+    def test_a_standard_gate_on_plain_paths_is_standard(self):
+        self.assertEqual(cp.classify("local", ["src/app.py", "README.md"], frozen())["class"], "standard")
+
+
+class RepoBase(unittest.TestCase):
+    """A throwaway repository on `main` with a critical file, a CI workflow
+    and a plain file, and a CLAUDE.md carrying a `Critical:` line."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        run_git(self.repo, "init", "-q", "-b", "main")
+        self.write("CLAUDE.md", "Critical: `billing/` — money moves\n")
+        self.write("billing/charge.py", "print('charge')\n")
+        self.write("app.py", "print('app')\n")
+        self.commit("base")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, text):
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", message)
+        return run_git(self.repo, "rev-parse", "HEAD")
+
+    def frozen_now(self):
+        return cp.rebuild(self.repo, cp.anchor(self.repo, None, {"CLAUDE_CONFIG_DIR": self.tmp.name + "/none"}))
+
+    def branch_check(self, change):
+        run_git(self.repo, "checkout", "-q", "-b", "work")
+        change()
+        self.commit("work")
+        run_git(self.repo, "checkout", "-q", "main")
+        return cp.check_diff(self.repo, "main", "work", self.frozen_now())
+
+
+class DiffCheck(RepoBase):
+    def test_a_rename_out_of_a_critical_file_matches(self):
+        result = self.branch_check(lambda: run_git(self.repo, "mv", "billing/charge.py", "charge.py"))
+        self.assertIn(("D", "billing/charge.py"), result["paths"])
+        self.assertEqual(result["matches"][0]["path"], "billing/charge.py")
+        self.assertIn("`billing/charge.py` matches `billing/`", result["line"])
+
+    def test_a_delete_of_a_critical_file_matches(self):
+        result = self.branch_check(lambda: (self.repo / "billing" / "charge.py").unlink())
+        self.assertEqual([(m["status"], m["path"]) for m in result["matches"]], [("D", "billing/charge.py")])
+
+    @unittest.skipIf(sys.platform == "win32", "symlinks need privileges on Windows")
+    def test_a_symlink_replacing_a_critical_file_matches(self):
+        def swap():
+            target = self.repo / "billing" / "charge.py"
+            target.unlink()
+            os.symlink("../app.py", target)
+        result = self.branch_check(swap)
+        self.assertEqual([(m["status"], m["path"]) for m in result["matches"]], [("T", "billing/charge.py")])
+
+    @unittest.skipIf(sys.platform == "win32", "file modes are not tracked on Windows")
+    def test_a_mode_change_matches(self):
+        result = self.branch_check(lambda: os.chmod(self.repo / "billing" / "charge.py", 0o755))
+        self.assertEqual([(m["status"], m["path"]) for m in result["matches"]], [("M", "billing/charge.py")])
+
+    def test_an_agent_control_file_matches(self):
+        result = self.branch_check(lambda: self.write(".claude/settings.json", "{}\n"))
+        self.assertEqual(result["matches"][0]["source"], "agent")
+
+    def test_a_plain_change_does_not_match(self):
+        result = self.branch_check(lambda: self.write("app.py", "print('app 2')\n"))
+        self.assertEqual(result["matches"], [])
+        self.assertIn("no frozen critical path", result["line"])
+
+
+class Anchor(RepoBase):
+    def test_the_list_does_not_follow_a_moved_default_branch(self):
+        env = {"CLAUDE_CONFIG_DIR": self.tmp.name + "/none"}
+        record = cp.anchor(self.repo, "Critical: `vault/` — plan line\n", env)
+        anchored = record["commit"]
+        self.write("CLAUDE.md", "Critical: `payments/` — a later edit\n")
+        moved = self.commit("move main")
+        self.assertNotEqual(anchored, moved)
+        again = cp.rebuild(self.repo, record)
+        self.assertEqual(again["commit"], anchored)
+        self.assertIsNotNone(cp.match("billing/x.py", again))
+        self.assertIsNone(cp.match("payments/x.py", again))
+        self.assertEqual(cp.match("vault/k", again)["source"], "plan")
+        fresh = cp.rebuild(self.repo, cp.anchor(self.repo, None, env))
+        self.assertIsNotNone(cp.match("payments/x.py", fresh))
+
+    def test_an_anchor_whose_commit_is_gone_is_refused(self):
+        record = cp.anchor(self.repo, None, {})
+        record["commit"] = "0" * 40
+        with self.assertRaises(cp.CriticalError):
+            cp.rebuild(self.repo, record)
+
+
+# --- the driver, end to end ---------------------------------------------------
+
+PLAN = """\
+# Crit — plan
+
+## Stage index & dependencies
+
+| Stage | File | Depends | mode | exec | model | effort | gate |
+|---|---|---|---|---|---|---|---|
+| S0 Core | `stage-0-core.md` | — | direct | inline | opus | high | auto |
+| S1 Deploy | `stage-1-deploy.md` | — | direct | inline | opus | high | live |
+| S2 CI | `stage-2-ci.md` | — | direct | inline | sonnet | low | auto |
+| SF Plan review | `stage-f-review.md` | S0, S1, S2 | direct | inline | opus | high | auto |
+
+Plan flags: `run: to-end` · `merge: auto` · `plan-dir: delete`
+"""
+
+STAGES = {
+    "stage-0-core.md": "# S0\n\n## Artifacts\n\n- `app.py`\n",
+    "stage-1-deploy.md": "# S1\n\n## Artifacts\n\n- `deploy/run.sh`\n",
+    "stage-2-ci.md": "# S2\n\n## Artifacts\n\n- `.github/workflows/ci.yml`\n",
+    "stage-f-review.md": "# SF\n\n## Artifacts\n\n- `.plan/PARKED.md`\n",
+}
+
+LEDGER = """\
+# Crit — build ledger
+
+## Status
+
+| Stage | Status | Verified | Date | Result |
+|---|---|---|---|---|
+| S0 Core | todo | — | — | — |
+| S1 Deploy | todo | — | — | — |
+| S2 CI | todo | — | — | — |
+| SF Plan review | todo | — | — | — |
+
+## Notes
+"""
+
+# Stands in for `claude -p` under run to-end: it commits the files FAKE_FILES
+# names on its stage branch (a worktree beside the clone), leaves the row as
+# it is -- the `doing` flip rides the stage branch -- and ends, as a session
+# whose merge is not its own does.
+FAKE = textwrap.dedent('''\
+    import json, os, subprocess, sys, tempfile
+    args = sys.argv[1:]
+    prompt = args[args.index("-p") + 1]
+    stage = "SF" if prompt.split()[1] == "f" else "S" + prompt.split()[1]
+    model = args[args.index("--model") + 1] if "--model" in args else "default"
+    with open(os.environ["FAKE_STARTED"], "a") as fh:
+        fh.write(stage + "\\n")
+    print(json.dumps({"type": "system", "subtype": "init", "session_id": "fake-" + stage,
+                      "permissionMode": args[args.index("--permission-mode") + 1],
+                      "model": "claude-" + model + "-5-5"}), flush=True)
+    files = json.loads(os.environ.get("FAKE_FILES", "{}")).get(stage, {"notes/" + stage + ".txt": "x"})
+    branch = "plan-crit-s" + stage[1:].lower()
+    tree = tempfile.mkdtemp()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run(git + ["worktree", "add", "-q", "-b", branch, tree, "plan-crit"], check=True)
+    for rel, text in files.items():
+        path = os.path.join(tree, rel)
+        if text is None:
+            os.remove(path)
+            continue
+        os.makedirs(os.path.dirname(path) or tree, exist_ok=True)
+        open(path, "w").write(text)
+    subprocess.run(git + ["-C", tree, "add", "-A"], check=True)
+    subprocess.run(git + ["-C", tree, "commit", "-q", "-m", stage], check=True)
+    subprocess.run(["git", "worktree", "remove", "--force", tree], check=True)
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
+                      "result": "stage " + stage + " opened its PR", "session_id": "fake-" + stage}), flush=True)
+''')
+
+
+class FakeGh:
+    """Answers the driver's `gh` calls: one open PR per stage branch, its
+    head the branch tip; `merged` lists the PR numbers merged."""
+
+    def __init__(self, repo, state="CLEAN"):
+        self.repo, self.state, self.merged, self.calls = repo, state, [], []
+
+    def __call__(self, cmd, **kw):
+        self.calls.append(cmd)
+        def ok(out):
+            return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+        if cmd[:3] == ["gh", "pr", "list"]:
+            branch = cmd[cmd.index("--head") + 1]
+            tip = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", branch],
+                                 check=False, capture_output=True, text=True).stdout.strip()
+            number = int(branch.rsplit("-s", 1)[1]) + 100 if branch[-1].isdigit() else 199
+            return ok(json.dumps([{"number": number, "url": f"https://example.invalid/pull/{number}",
+                                   "headRefOid": tip}] if tip else []))
+        if cmd[:3] == ["gh", "pr", "view"]:
+            return ok(json.dumps({"mergeStateStatus": self.state, "statusCheckRollup": []}))
+        if cmd[:3] == ["gh", "pr", "merge"]:
+            self.merged.append(int(cmd[3]))
+            return ok("")
+        return types.SimpleNamespace(returncode=1, stdout="", stderr="unexpected gh call")
+
+
+class DriverBase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name) / "clone"
+        self.repo.mkdir()
+        run_git(self.repo, "init", "-q", "-b", "main")
+        (self.repo / "CLAUDE.md").write_text("Critical: `billing/` — money moves\n", encoding="utf-8")
+        (self.repo / "app.py").write_text("print('app')\n", encoding="utf-8")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "base")
+        run_git(self.repo, "checkout", "-q", "-b", "plan-crit")
+        plan = self.repo / ".plan"
+        plan.mkdir()
+        (plan / "PLAN.md").write_text(PLAN, encoding="utf-8")
+        (plan / "LEDGER.md").write_text(LEDGER, encoding="utf-8")
+        for name, text in STAGES.items():
+            (plan / name).write_text(text, encoding="utf-8")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", "plan")
+        self.fake = Path(self.tmp.name) / "fake_claude.py"
+        self.fake.write_text(FAKE, encoding="utf-8")
+        self.config = Path(self.tmp.name) / "config"
+        self.config.mkdir()
+        self.started = Path(self.tmp.name) / "started"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def drive(self, files=None, resume=None, gh_state="CLEAN"):
+        env = {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "", "CLAUDE_CONFIG_DIR": str(self.config),
+               "CLAUDE_STAGE_MAX_PARALLEL": "1", "FAKE_STARTED": str(self.started),
+               "FAKE_FILES": json.dumps(files or {})}
+        with mock.patch.dict(os.environ, env):
+            driver = prl.Driver(self.repo, dict(os.environ), launcher_argv=[sys.executable, str(self.fake)],
+                                grace_seconds=0)
+            driver.stagger = 0
+            driver.free_memory = lambda: 64_000.0
+            driver.run_cmd = self.gh = FakeGh(self.repo, gh_state)
+            line = driver.run(resume=resume)
+        self.driver = driver
+        return line, prl.read_json(driver.status_path)
+
+    def started_ids(self):
+        return self.started.read_text().split() if self.started.exists() else []
+
+    def events(self):
+        return (self.driver.dir / prl.EVENTS_FILE).read_text(encoding="utf-8").splitlines()
+
+
+class DriverCritical(DriverBase):
+    def test_a_critical_stage_is_never_started(self):
+        line, _ = self.drive()
+        self.assertNotIn("S1", self.started_ids())
+        self.assertIn("S1 (gate live)", line)
+
+    def test_an_unclear_stage_is_named_in_the_start_notice_and_not_started(self):
+        line, state = self.drive()
+        self.assertNotIn("S2", self.started_ids())
+        notice = state["critical"]["notice"]
+        self.assertIn("S2 (gate `auto`, but `.github/workflows/ci.yml` matches `.github/workflows/`", notice)
+        self.assertEqual([u["id"] for u in state["critical"]["unclear"]], ["S2"])
+        self.assertTrue(any(e.startswith("start notice:") and "S2" in e for e in self.events()))
+        self.assertIn("S2 (gate human)", line)
+
+    def test_next_lists_the_unclear_stage(self):
+        out = __import__("io").StringIO()
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(self.config)}), \
+                mock.patch("sys.stdout", out):
+            prl.cmd_next(types.SimpleNamespace(repo=str(self.repo), usage_percent=None, usage_resets_at=None,
+                                               usage_weekly_percent=None, usage_weekly_resets_at=None))
+        data = json.loads(out.getvalue())
+        self.assertEqual([u["id"] for u in data["critical"]["unclear"]], ["S2"])
+        self.assertEqual([s["id"] for s in data["runnable"]], ["S0"])
+
+    def test_a_diff_touching_a_frozen_path_is_not_merged_and_its_pr_stays_open(self):
+        _, state = self.drive(files={"S0": {"app.py": "x\n", "billing/charge.py": "y\n"}})
+        self.assertEqual(self.gh.merged, [])
+        parked = state["parked"]
+        self.assertEqual([p["id"] for p in parked], ["S0"])
+        self.assertEqual(parked[0]["path"], "billing/charge.py")
+        self.assertIn("its PR stays open: https://example.invalid/pull/100", parked[0]["why"])
+        s0 = next(s for s in state["stages"] if s["id"] == "S0")
+        self.assertEqual(s0["outcome"], "parked")
+        self.assertIn("`billing/charge.py` matches `billing/`", s0["diff_check"])
+        self.assertNotIn(["gh", "pr", "merge"], [c[:3] for c in self.gh.calls])
+
+    def test_a_clean_diff_is_merged_by_the_driver(self):
+        line, state = self.drive()
+        self.assertEqual(self.gh.merged, [100])
+        merge = next(c for c in self.gh.calls if c[:3] == ["gh", "pr", "merge"])
+        self.assertIn("--squash", merge)
+        self.assertIn("--match-head-commit", merge)
+        s0 = next(s for s in state["stages"] if s["id"] == "S0")
+        self.assertEqual(s0["outcome"], "merged")
+        self.assertIn("merged S0 into plan-crit", line)
+
+    def test_red_checks_leave_the_pr_unmerged(self):
+        line, _ = self.drive(gh_state="DIRTY")
+        self.assertEqual(self.gh.merged, [])
+        self.assertTrue(line.startswith("STATUS: stage-stopped"), line)
+        self.assertIn("did not merge it", line)
+
+    def test_resume_rebuilds_the_list_from_the_anchor(self):
+        self.drive()
+        anchored = self.driver.state["critical"]["commit"]
+        run_git(self.repo, "checkout", "-q", "main")
+        (self.repo / "CLAUDE.md").write_text("Critical: `app.py` — now critical\n", encoding="utf-8")
+        run_git(self.repo, "commit", "-q", "-am", "move main")
+        run_git(self.repo, "checkout", "-q", "plan-crit")
+        self.started.unlink()
+        _, state = self.drive(resume="S0")
+        self.assertTrue(state["critical"]["reused"])
+        self.assertEqual(state["critical"]["commit"], anchored)
+        self.assertEqual([u["id"] for u in state["critical"]["unclear"]], ["S2"])  # S0 still standard
+        _, state = self.drive()
+        self.assertFalse(state["critical"]["reused"])
+        self.assertNotEqual(state["critical"]["commit"], anchored)
+        self.assertIn("S0", [u["id"] for u in state["critical"]["unclear"]])  # a fresh start re-anchors
+
+    def test_a_plan_without_the_flag_is_untouched(self):
+        plan = self.repo / ".plan" / "PLAN.md"
+        plan.write_text(PLAN.replace("`run: to-end` · ", ""), encoding="utf-8")
+        run_git(self.repo, "commit", "-q", "-am", "watch")
+        line, state = self.drive()
+        self.assertNotIn("critical", state)
+        self.assertEqual(self.gh.calls, [])
+        self.assertTrue(line.startswith("STATUS: stage-stopped"), line)
+
+
+if __name__ == "__main__":
+    unittest.main()

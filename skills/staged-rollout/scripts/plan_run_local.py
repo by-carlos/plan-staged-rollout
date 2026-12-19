@@ -1168,6 +1168,30 @@ class PlanSource:
         return parse_index(plan), parse_ledger(ledger), parse_blocked(blocked)
 
 
+def unit_class(stage: dict, files: dict, source: PlanSource, frozen: dict) -> dict:
+    """A stage's class (`critical_paths.classify`) from its gate and the paths
+    its `## Artifacts` names; a stage file that cannot be read is unclear."""
+    name = files.get(stage["id"], "")
+    text = source.read(name) if name else None
+    if text is None:
+        return {"class": "unclear", "why": f"its stage file {name or '(none in the index)'} could not be read"}
+    return cp.classify(stage["gate"], ac.declared_paths(text), frozen)
+
+
+def unclear_units(stages: list[dict], ledger: dict, source: PlanSource, frozen: dict) -> dict[str, str]:
+    """Every stage not yet closed, and not already gated critical, whose class
+    is not standard: id -> why. The run's start notice lists these."""
+    files = index_files(source.read("PLAN.md") or "")
+    out = {}
+    for s in stages:
+        if ledger.get(s["id"], {}).get("status", "todo") in CLOSED or s["gate"] in cp.CRITICAL_GATES:
+            continue
+        c = unit_class(s, files, source, frozen)
+        if c["class"] != "standard":
+            out[s["id"]] = c["why"]
+    return out
+
+
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -2262,7 +2286,7 @@ class Driver:
             stages, ledger, _ = source.load()
         except (cp.CriticalError, PlanError, OSError, subprocess.SubprocessError) as e:
             return f"the critical list could not be frozen, so nothing was started: {e}"
-        unclear = self.unclear_units(stages, ledger, source)
+        unclear = unclear_units(stages, ledger, source, self.frozen)
         self.start_unclear = dict(unclear)
         commit = (self.frozen["commit"] or "")[:12] or "(no default branch found)"
         notice = (f"start notice: critical list frozen at {self.frozen['default_branch'] or 'the default branch'} "
@@ -2280,27 +2304,6 @@ class Driver:
         self.save()
         return None
 
-    def unit_class(self, stage: dict, files: dict, source: PlanSource) -> dict:
-        """A stage's class from its gate and the paths its `## Artifacts` names."""
-        name = files.get(stage["id"], "")
-        text = source.read(name) if name else None
-        if text is None:
-            return {"class": "unclear", "why": f"its stage file {name or '(none in the index)'} could not be read"}
-        return cp.classify(stage["gate"], ac.declared_paths(text), self.frozen)
-
-    def unclear_units(self, stages: list[dict], ledger: dict, source: PlanSource) -> dict[str, str]:
-        """Every stage not yet closed, and not already gated critical, whose
-        class is not standard: id -> why."""
-        files = index_files(source.read("PLAN.md") or "")
-        out = {}
-        for s in stages:
-            if ledger.get(s["id"], {}).get("status", "todo") in CLOSED or s["gate"] in cp.CRITICAL_GATES:
-                continue
-            c = self.unit_class(s, files, source)
-            if c["class"] != "standard":
-                out[s["id"]] = c["why"]
-        return out
-
     def screen(self, candidates: list[dict], source: PlanSource, pick: dict) -> list[dict]:
         """Keep only standard candidates. One the start notice named unclear is
         left for a person (gate human); one found unclear mid-run is parked."""
@@ -2308,7 +2311,7 @@ class Driver:
         kept = []
         for s in candidates:
             sid = s["id"]
-            c = self.unit_class(s, files, source)
+            c = unit_class(s, files, source, self.frozen)
             if c["class"] == "standard":
                 kept.append(s)
             elif sid in self.start_unclear:
@@ -2447,17 +2450,16 @@ def cmd_next(args: argparse.Namespace) -> int:
     pick = select(stages, ledger, blocked)
     critical = None
     if run_to_end(source.read("PLAN.md") or ""):  # the start notice's list, as it would be frozen now
-        preview = Driver.__new__(Driver)
         try:
-            preview.frozen = cp.rebuild(repo, cp.anchor(repo, source.read("PLAN.md"), dict(os.environ)))
+            frozen = cp.rebuild(repo, cp.anchor(repo, source.read("PLAN.md"), dict(os.environ)))
         except cp.CriticalError as e:
             raise PlanError(f"the critical list could not be built: {e}") from e
-        unclear = preview.unclear_units(stages, ledger, source)
+        unclear = unclear_units(stages, ledger, source, frozen)
         pick["runnable"] = [s for s in pick["runnable"] if s["id"] not in unclear]
         pick["stage"] = pick["runnable"][0] if pick["runnable"] else None
         pick["gated"] += [{"id": k, "gate": "human", "known": True, "unclear": v} for k, v in unclear.items()]
-        critical = {"default_branch": preview.frozen["default_branch"], "commit": preview.frozen["commit"],
-                    "patterns": len(preview.frozen["entries"]),
+        critical = {"default_branch": frozen["default_branch"], "commit": frozen["commit"],
+                    "patterns": len(frozen["entries"]),
                     "unclear": [{"id": k, "why": v} for k, v in unclear.items()]}
     conf = settings(dict(os.environ))
     at = time.time()

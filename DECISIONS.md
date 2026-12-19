@@ -645,6 +645,27 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   nothing in the plan; one flag per behaviour. Revisit: if real runs show a
   behaviour that should be switched separately. Source: plan `run-to-end`,
   D-3
+- **Under `run: to-end`, the local driver — not the stage session —
+  squash-merges a stage PR into the plan branch, and only after the pushed
+  diff passes the frozen critical-list check and the PR's required checks
+  are green. This lifts the driver's "never opens or merges a pull request"
+  line for stage PRs into the plan branch under `run: to-end` only; it still
+  opens none, and never touches the plan→main PR.** — a run to the end must
+  not merge a stage that touched a critical path, and a session cannot be
+  trusted to check its own diff; a script can, pinned to the head it checked
+  (`--match-head-commit`). The list (`critical_paths.py`) is the plugin's
+  risk paths, the agent-control class and `Critical:` lines, frozen at the
+  run's start against the default branch's commit and rebuilt from that
+  anchor on every check and on `--resume`; a match leaves the PR open and
+  parks the stage. The class reuses the `gate` field: `auto`/`local`
+  standard, `live`/`human` critical, anything else — or a standard gate whose
+  `## Artifacts` name a critical path — unclear, left for a person. Rejected:
+  a new tag for the class (the `gate` field already says it); the session
+  merging after a self-check (the session is what the check guards against);
+  a list read live from the default branch (a mid-run edit would move it).
+  Revisit: if real runs park stages for paths that were never risky, or a
+  stage in another repository needs the same merge. Source: plan
+  `run-to-end`, D-4
 
 ## Multi-repository plans
 

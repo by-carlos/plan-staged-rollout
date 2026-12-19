@@ -99,7 +99,8 @@ def matches(path: str, pattern: str) -> bool:
     if not path or not pat:
         return False
     if pat.endswith("/"):
-        return bool(_glob_re("**/" + pat.strip("/") + "/**").match(path))
+        lead = "" if pat.startswith("/") else "**/"
+        return bool(_glob_re(lead + pat.strip("/") + "/**").match(path))
     if "/" not in pat:
         return bool(_glob_re(pat).match(path.rsplit("/", 1)[-1]))
     if pat.startswith("/"):

@@ -20,25 +20,25 @@ sections, not as one block of text.
 
 ## Steps
 
-- [ ] Add a generator that writes `.plan/RUN-REVIEW.md` from the ledger, the
+- [x] Add a generator that writes `.plan/RUN-REVIEW.md` from the ledger, the
   queue, the diff-check lines and the stopped-run state, with the `UPDATED`
   line and the `RUN:` header, in the section order D-7 gives. Each section is
   its own function so later stages add sections without editing others.
-- [ ] Driver: regenerate the file after every unit, written atomically (temp
+- [x] Driver: regenerate the file after every unit, written atomically (temp
   file + rename), then committed and pushed; run the token scan (D-16) first.
-- [ ] `/plan-close`: copy the file into the final PR body.
-- [ ] Complete run: closeout runs by itself with its declared defaults, then
+- [x] `/plan-close`: copy the file into the final PR body.
+- [x] Complete run: closeout runs by itself with its declared defaults, then
   exactly one `Merge?` ask per repository with the two answers D-7 names.
   Stopped run: no merge offer, only the resume command and the blockers.
-- [ ] Name the queue executor: it runs the queue (S3's file) only after the
+- [x] Name the queue executor: it runs the queue (S3's file) only after the
   merge yes, and the ask shows each item's full text (D-5).
-- [ ] Add unit tests: the file regenerates after each unit; a process killed
+- [x] Add unit tests: the file regenerates after each unit; a process killed
   mid-write leaves the previous complete file; the blocker section comes
   first; a complete all-`auto` run asks exactly one question per repository
   (an N-repository fixture; count asks and status lines in the driver test);
   a stopped run offers no merge; queued items survive closeout and post only
   after the merge yes.
-- [ ] Document it in `SKILL.md` and `commands/plan-close.md`; add a
+- [x] Document it in `SKILL.md` and `commands/plan-close.md`; add a
   `CHANGELOG.md` line under `## [Unreleased]`.
 
 ## Acceptance

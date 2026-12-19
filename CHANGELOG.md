@@ -12,6 +12,16 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A `run: to-end` run now keeps one review page current and ends in one
+  question per repository.** After every stage the local driver rewrites
+  `.plan/RUN-REVIEW.md` on the plan branch: whether the run is still going,
+  then the blockers with where to look and how to resume, what was built,
+  what was not verified, and every queued post in full. When every stage is
+  done, the driver runs closeout itself, which copies the review into the
+  final PR, and `/plan-run-local` asks one `Merge?` per repository: `merge and
+  post as listed` or `don't merge`. Queued comments are posted only after
+  that yes, once each. A run that stops short asks nothing and shows the
+  blockers instead.
 - **A batch of GitHub issues can now become one plan.** Give `/plan-stages`
   issue references instead of an idea: each issue you authored becomes one
   stage, ordered by the issues' blocks links, with its AI prompt copied in

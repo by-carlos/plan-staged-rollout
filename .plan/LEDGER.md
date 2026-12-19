@@ -23,7 +23,7 @@ protocol, finish protocol).
 | S6 Issue batches become a plan | done | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
-| S8 Run review file and single final ask | todo | — | — | — |
+| S8 Run review file and single final ask | doing | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | todo | — | — | — |
 | S11 Review and one fix round | todo | — | — | — |
 | S12 Carry decisions out of .plan/ | todo | — | — | — |
@@ -649,7 +649,68 @@ Artifacts check: match
 _(empty)_
 
 ### S8 Run review file and single final ask
-_(empty)_
+
+#### Acceptance evidence
+
+`python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_run_review*.py' -v`
+
+```
+test_a_process_killed_mid_write_leaves_the_previous_file (AtomicWrite) ... ok
+test_a_stopped_run_starts_no_closeout (CloseoutRunsByItself) ... ok
+test_closeout_runs_once_after_the_final_review (CloseoutRunsByItself) ... ok
+test_the_hint_comes_from_plan_close (CloseoutRunsByItself) ... ok
+test_a_watch_plan_writes_no_review (DriverReview) ... ok
+test_blockers_come_first_and_a_stopped_run_offers_no_merge (DriverReview) ... ok
+test_regenerated_after_every_unit (DriverReview) ... ok
+test_exactly_one_merge_ask_per_repository (OneAskPerRepository) ... ok
+test_queued_posts_go_with_their_repository_in_full (OneAskPerRepository) ... ok
+test_a_sibling_push_in_between_is_built_on (Publish) ... ok
+test_commit_and_push_without_touching_the_clone (Publish) ... ok
+test_asks_command_reads_the_final_state (QueueExecutor) ... ok
+test_queue_survives_closeout_and_posts_only_after_the_yes (QueueExecutor) ... ok
+test_the_command_refuses_to_post_without_a_yes (QueueExecutor) ... ok
+test_a_later_section_registers_without_editing_others (Render) ... ok
+test_blockers_first_with_where_to_look_and_resume (Render) ... ok
+test_header_and_d7_order (Render) ... ok
+test_not_verified_and_queued_full_text (Render) ... ok
+Ran 18 tests in 3.465s
+OK
+```
+
+`python3 -m unittest discover -s skills/staged-rollout/tests`
+
+```
+Ran 615 tests in 69.099s
+OK
+```
+
+`python3 scripts/validate_plugin.py` / `python3 scripts/check_changelog.py`
+
+```
+validate-plugin: OK
+check-changelog: changelog matches the change
+```
+
+#### As built
+
+- `run_review.py` (new, standard library): `ORDER` holds D-7's seven section keys; `@section(key)` registers one function per section, and `render()` writes the `RUN:` / `UPDATED` header, then each registered section in `ORDER`. S8 registers `blockers` (each with a where-to-look line, then the resume command and the partial-close route), `built`, `not_verified` and `queued_posts` (full text). `write_atomic()` is temp file + fsync + rename. `publish()` commits the file onto `origin/<plan branch>` with a private index (`read-tree`, `update-index`, `write-tree`, `commit-tree`) and pushes; a rejected push is rebuilt on the new tip, 3 tries; `unchanged` when the blob is already there. `final_asks()` gives one `Merge?` per repository (`## Repositories` rows, `home` last) on a complete run, none on a stopped one; `post_queue()` / `post` is the queue executor.
+- `plan_run_local.py`: `parse_ledger` rows gain `verified`. Under `run: to-end`, `Driver.review()` runs after every unit (in `conclude`) and at `finish`: the state-folder file, the token scan (`token_hits`), then `publish` (no remote: written, not pushed). `final["asks"]` is set at every to-end finish. A complete to-end run publishes the last review, saves `PLAN.md` into the state folder, then `Driver.closeout()` launches `/plan-close --unattended` headless at `plan-close.md`'s launch hint (`closeout_stage()`), on the allow list with run marker `closeout`, drains its queue, and the STATUS line asks for one `Merge?` per repository.
+- `commands/plan-close.md`: the review copied verbatim under `## Run review` after a token scan; the `## Partially closed` section S5 left to S8; *The run's final ask* (asked by the orchestrator, never by closeout). `commands/plan-run-local.md`: the `plan-complete` row points there under `run: to-end` (outside this stage's Artifacts, see below).
+- `DECISIONS.md`: the "stops at plan completion instead of running closeout" entry amended for `run: to-end`; a new Running stages entry for the review, the driver-run closeout and the final ask.
+
+#### Handoff notes for later stages
+
+- **S10 / S11:** add a section with `@rr.section("defaults")`, `("side_by_side")` or `("findings")`; `ORDER` already places them. Each gets `facts` (`stages`, `ledger`, `final`, `records`, `parked`, `queue`, `refused`, `resume`, `run`, `updated`); add a key to `facts()` when a section needs more.
+- **S9:** the final-ask wording is in `plan-close.md` › *The run's final ask*: header `Merge?`, answers `merge and post as listed` / `don't merge`, every queued post shown in full first.
+- `/plan-close` is a typed-only command, so the orchestrator cannot invoke it; the driver runs closeout headless and the orchestrator asks. That is why `commands/plan-run-local.md` changed (Artifacts check `outside`).
+
+Actuals: 2026-12-19T22:19:00.764Z → 2026-12-19T22:34:01.391Z · 15 min · tokens in=156 out=67675 cache_read=13720526 cache_write=253533 · subagents=0
+Artifacts check: outside: commands/plan-run-local.md
+
+#### Parked
+
+- The headless closeout runs on the stage allow list; if a repository's closeout needs a command the list lacks (S3's parked item), it ends `not ok` and the person runs `/plan-close` by hand. Not tested against a real closeout session.
+- `commands/plan-run-local.md` has no `run-blocked` row in its status table; the orchestrator reaches it through "anything else". A row naming the run review and the resume command would read better.
 
 ### S10 Defaults files and side-by-side decision cards
 _(empty)_

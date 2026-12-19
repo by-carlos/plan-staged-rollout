@@ -505,6 +505,7 @@ adapter calls, so the `on_start` pair is sent under the run marker and the
 
 Actuals: 2026-12-19T14:42:03.054Z → 2026-12-19T14:46:46.878Z · 5 min · tokens in=102 out=22307 cache_read=5311251 cache_write=111935 · subagents=0
 Artifacts check: match
+Actuals: 2026-12-19T21:41:35.051Z → 2026-12-19T21:45:18.149Z · 4 min · tokens in=54 out=13555 cache_read=2646768 cache_write=124244 · subagents=0
 
 #### Parked
 

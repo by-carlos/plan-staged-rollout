@@ -237,7 +237,65 @@ Artifacts check: match
 _(empty)_
 
 ### S2 Critical class, frozen list and diff check
-_(empty)_
+
+#### Acceptance
+
+Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_critical_class*.py'` — pass
+
+  ```
+  ..........................
+  ----------------------------------------------------------------------
+  Ran 26 tests in 0.888s
+
+  OK
+  ```
+
+  Covers: a critical stage (gate `live`) is never started; an unclear stage (gate `auto`, Artifacts on `.github/workflows/ci.yml`) is named in the start notice, in `next`'s `critical` key and not started; a diff touching a frozen path (`billing/` from a repository `Critical:` line) is not merged, its PR stays open and the stage is parked with one result line naming the path; a clean diff is squash-merged by the driver with `--match-head-commit`; red checks leave the PR unmerged; the list ignores a moved default branch and `--resume` rebuilds it from the anchor (a fresh run re-anchors); a rename out of, a delete of and a symlink replacing a critical file each match (`D`, `D`, `T`), and a mode change (`M`); agent-control paths match; a plan without `run: to-end` makes no `gh` call and no anchor.
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
+
+  ```
+  Ran 529 tests in 59.610s
+
+  OK
+  ```
+
+  503 at S0's finish + 26 new.
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+#### As built
+
+- `critical_paths.py` (new, standard library): `parse_risk_paths()` reads the backticked patterns of `risk-paths.md`'s *The areas* (risk), *Agent control* (agent) and the *Never a risk path* bullet (exclusions, applied to risk areas only); `critical_lines()` / `line_patterns()` read `Critical:` lines; `anchor()` records the default branch's commit plus the plugin's, the plan's and the owner's sources as text; `rebuild()` builds the list from that record, reading the repository's root `CLAUDE.md` at the anchored commit; `classify(gate, paths, frozen)` → `standard` / `critical` / `unclear`; `check_diff()` runs `git diff --no-renames --name-status -z <merge-base> <head>`.
+- `Critical:` line sources: the plan's `PLAN.md`, the repository's root `CLAUDE.md` on the default branch, the owner's user-level `CLAUDE.md` (`$CLAUDE_CONFIG_DIR/CLAUDE.md`, else `~/.claude/CLAUDE.md`). Format in `risk-paths.md` › *The critical list of a run*. **S9:** the owner's patterns reach a run only from a `Critical:` line in the user-level `CLAUDE.md`; a line only in `approval-policy.md` is documentation, not read.
+- `plan_run_local.py` under `run: to-end` only: `freeze()` at start (anchor `critical.json` beside the status file; reused on `--resume`, new on a fresh run) writes the start notice as an events line and `state["critical"]`; `screen()` drops non-standard candidates each loop (start-notice ones join `gated` as `human`, ones unclear mid-run are parked); `land()` after a `stage-stopped` + pushed outcome finds the open stage PR (`gh pr list --head`), checks the head equals the pushed tip, rebuilds the list from the anchor, runs the diff check, waits for required checks (`gh pr view` `mergeStateStatus`, up to 30 min) and runs `gh pr merge <N> --squash --match-head-commit <sha>`. Merged stages read `done` to the scheduler in memory; the row itself is recorded by the next preflight's self-healing (no driver ledger write). `next` gains a `critical` key and drops unclear stages from `runnable`. New stop statuses: `bad-plan-flag`, `critical-list`.
+- Without the flag, the loop is untouched (no `gh` call, no anchor); the 156 existing driver tests pass unchanged.
+
+#### Handoff notes for later stages
+
+- **S3:** until S3's allow list lands, nothing stops a `run: to-end` session from merging its own stage PR as `merge: auto` tells it; such a stage ends `done` and the driver never diff-checks it. S3's denial of the merge command is what makes "the session never merges" hold.
+- **S1:** S1 changes the same loop. A diff-check match parks (no halt); a refused or failed driver merge still halts `stage-stopped` — S1's continue-past-blockers may want to turn that into a blocker and go on.
+- **S5 / S8:** the critical-row state lives in the status file: `state["critical"]` (anchor, commit, unclear list, notice), `state["parked"]` (`id`, `why`, and for a diff match `pr` and `path`), and each stage record's `diff_check` line and `outcome` (`merged`, `parked`).
+- **S6 / S11:** `critical_paths.classify(gate, paths, frozen)` and `check_diff()` are the entry points; build `frozen` with `rebuild(repo, load_anchor(<state dir>/critical.json))`.
+- The start notice is not yet shown by `/plan-run-local`'s orchestrator wording (`commands/plan-run-local.md` is outside this stage): it is in `next`'s output and the events file.
+
+#### Parked
+
+- A stage in another repository under `run: to-end` is not diff-checked or merged by the driver; it halts `stage-stopped` as today. Extending `land()` to the sibling clone and its `Critical:` sources needs its own change.
+- A redo branch (`plan-<slug>-s<N>-redo-<K>`) is not looked up by `land()`; a redo under `run: to-end` halts `stage-stopped` instead of being merged.
+- `/plan-run-local`'s orchestrator does not yet print the start notice's unclear units before the start yes; `commands/plan-run-local.md` needs a line reading `next`'s `critical` key.
 
 ### S3 Allow-list launch and queued posts
 _(empty)_

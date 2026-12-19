@@ -17,7 +17,7 @@ protocol, finish protocol).
 | S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
-| S3 Allow-list launch and queued posts | todo | — | — | — |
+| S3 Allow-list launch and queued posts | doing | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | todo | — | — | — |
@@ -368,7 +368,84 @@ Artifacts check: match
 - `/plan-run-local`'s orchestrator does not yet print the start notice's unclear units before the start yes; `commands/plan-run-local.md` needs a line reading `next`'s `critical` key.
 
 ### S3 Allow-list launch and queued posts
-_(empty)_
+
+#### Acceptance evidence
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_allow_list*.py'` — pass
+
+  ```
+  ..................
+  ----------------------------------------------------------------------
+  Ran 18 tests in 0.022s
+
+  OK
+
+  under run: to-end: --permission-mode dontAsk --setting-sources  --plugin-dir <plugin root> --allowedTools Read Edit Write Glob Grep NotebookEdit TodoWrite Skill Agent Bash(git *) Bash(python3 *) Bash(python *) Bash(gh pr view *) Bash(gh pr list *) Bash(gh pr checks *) Bash(gh pr diff *) Bash(gh issue view *) Bash(gh issue list *) Bash(gh auth status *) Bash(gh repo view *) Bash(ls *) Bash(cat *) Bash(head *) Bash(tail *) Bash(wc *) Bash(grep *) Bash(sort *) Bash(diff *) Bash(mkdir *) --strict-mcp-config --mcp-config {"mcpServers":{}}
+
+  without the flag: --permission-mode auto
+  ```
+
+  (`--setting-sources` is followed by an empty argument; the plugin root path is redacted.)
+
+- Headless denied-post check — pass: a `dontAsk` session launched with the
+  driver's to-end arguments was refused both `gh issue comment` and a
+  `gh api` POST comment (two permission denials, confirmed in the session's
+  stream). The first attempt, with the three D-5 flags only, failed: a
+  user-level allow rule let `gh issue comment` run; fixed by loading no
+  settings file (D-5 amendment). A follow-up run confirmed `git`, `python3`
+  and `gh pr list` still run under the list.
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_plan_run_local.py'` — pass
+
+  ```
+  ----------------------------------------------------------------------
+  Ran 156 tests in 49.009s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/scripts/tests` — pass
+
+  ```
+  ----------------------------------------------------------------------
+  Ran 103 tests in 0.674s
+
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass: `validate-plugin: OK`
+- `python3 scripts/check_changelog.py` — pass: `check-changelog: changelog matches the change`
+- Whole skill suite (regression, not an Acceptance line) — pass: `Ran 572 tests`, `OK`.
+- Evidence above is from the result after merging the partial close stage (S5) into this branch.
+
+Token-format scan (D-16) — `token-scan: pass · 3 files, no token format found` (this notes block, the PR body, the stage diff). This stage produced no queue to scan.
+
+Actuals: 2026-12-19T14:41:01.968Z → 2026-12-19T14:54:40.831Z · 14 min · tokens in=150 out=63092 cache_read=11969435 cache_write=219628 · subagents=0
+
+Artifacts check: outside: commands/stage-run.md
+
+`commands/stage-run.md` gained `--moment <on_start|on_pr>` on its two GitHub
+adapter calls, so the `on_start` pair is sent under the run marker and the
+`on_pr` pair queued; without it every status write would queue.
+
+#### For later stages
+
+- S8: the queue is `queue.jsonl` in the driver's state folder (the status
+  file's folder); each line has `unit`, `target`, `op`, `text`, `moment`,
+  `argv`, `files`, `queued`. Refused items are in the status file's
+  `queue_refused` and the events file. `queue_entry()` refuses any item with
+  no existing issue or PR number, so closeout's parked-issue filing (D-5)
+  needs its own route into the queue.
+- S6: sessions launched by the driver under `run: to-end` already get the
+  allow list; nothing to add for the launch itself.
+
+#### Parked
+
+- The allow list names only `git`, `python3` and read-only `gh` and shell
+  commands; a repository whose checks need another tool (npm, dotnet, make)
+  cannot run them in a to-end session, and there is no way to add one.
+- `Bash(python3 *)` and `Bash(git *)` can start any program (a script, a git
+  alias), so the list is not airtight against a session that tries; the
+  adapters' queue is what holds for ticket writes.
 
 ### S4 Run-to-end default and whole-run handoff
 _(empty)_

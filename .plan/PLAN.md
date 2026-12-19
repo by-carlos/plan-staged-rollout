@@ -148,6 +148,14 @@ same commit; feedback on the brief is applied here, never to the brief.
   joins the queue; S8 names the executor, which runs the queue only after the
   merge yes; the ask shows each item's full text. Pushes to task branches run
   as today; merges into the plan branch are the driver's (D-4).
+  (amended 2026-12-20, S3) `--allowedTools` adds to the settings files'
+  allow rules instead of replacing them: the denied-post check ran a
+  comment through a user-level `gh issue comment` rule. The launch therefore
+  also loads no settings file (`--setting-sources ""`, managed settings still
+  apply) and loads this plugin with `--plugin-dir`; with that, both the
+  comment and a `gh api` POST were refused. Adapter writes carry a
+  `--moment` so the `on_start` pair is sent and the rest queued; Jira writes
+  need MCP and so cannot happen in a run session at all.
 - **D-6 — Blockers** *(Decided; amended 2026-12-19, plan review)*. Under
   `run: to-end` the driver keeps starting every stage not depending on a
   blocked one and stops only when nothing is runnable (or limits). When

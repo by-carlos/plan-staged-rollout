@@ -271,6 +271,29 @@ EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
            "xhigh": "xhigh", "max": "max"}
 PERMISSION_MODES = {"auto", "manual", "acceptEdits", "dontAsk"}
 MODE_ALIASES = {"default": "manual"}  # the SDK reports Manual as `default`
+# Under `run: to-end` (D-5) a stage session is launched on an allow list, not a
+# deny list: `dontAsk` refuses every tool call the list does not name, and the
+# strict, empty MCP configuration loads no server. No `gh` write is listed: an
+# issue comment, an edit, `gh api` and `gh pr merge` are all refused, and the
+# driver merges stage PRs (D-4). The stage PR itself is opened through the
+# ticket adapter, which `python3` reaches. `--allowedTools` adds to the allow
+# rules of the settings files rather than replacing them -- a user-level
+# `Bash(gh issue comment:*)` rule let a comment through in the denied-post
+# check -- so no settings file is loaded (`--setting-sources ""`, managed
+# settings still apply) and this plugin is loaded by its folder instead.
+TO_END_MODE = "dontAsk"
+PLUGIN_ROOT = Path(__file__).resolve().parents[3]
+ALLOWED_TOOLS = (
+    "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "TodoWrite", "Skill", "Agent",
+    "Bash(git *)", "Bash(python3 *)", "Bash(python *)",
+    "Bash(gh pr view *)", "Bash(gh pr list *)", "Bash(gh pr checks *)", "Bash(gh pr diff *)",
+    "Bash(gh issue view *)", "Bash(gh issue list *)", "Bash(gh auth status *)", "Bash(gh repo view *)",
+    "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)",
+    "Bash(sort *)", "Bash(diff *)", "Bash(mkdir *)",
+)
+EMPTY_MCP = '{"mcpServers":{}}'
+RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes
+QUEUE_SPOOL_VAR = "PSR_QUEUE_SPOOL"  # where they append them, for the driver to read after the unit
 PROTECTED = {"main", "master", "release", "trunk", "develop"}
 MIN_VERSION = (2, 1, 268)
 IDLE_MINUTES = 15
@@ -1188,9 +1211,18 @@ def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
         cmd += ["--effort", effort]
     cmd += ["--output-format", "stream-json", "--verbose",
             "--permission-prompts", "none", "--permission-mode", conf["mode"]]
+    if conf.get("to_end"):  # the allow list (D-5); both list flags take several values, so a `--` flag follows each
+        cmd += ["--setting-sources", "", "--plugin-dir", str(PLUGIN_ROOT),
+                "--allowedTools", *ALLOWED_TOOLS, "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if conf["budget"]:
         cmd += ["--max-budget-usd", conf["budget"]]
     return cmd
+
+
+def to_end_conf(conf: dict) -> dict:
+    """The settings a `run: to-end` stage session launches with: the allow list
+    in `dontAsk`, whatever CLAUDE_STAGE_PERMISSION_MODE says (D-5)."""
+    return {**conf, "mode": TO_END_MODE, "to_end": True}
 
 
 def check_init(init: dict, stage: dict, conf: dict) -> list[str]:
@@ -1209,6 +1241,105 @@ def check_init(init: dict, stage: dict, conf: dict) -> list[str]:
     if want and effort and effort != want:
         problems.append(f"effort {effort!r}, asked {want!r}")
     return problems
+
+
+# --- queued outward writes (D-5) -----------------------------------------------
+# Token formats scanned for before anything is queued (D-16): a match refuses
+# the item, and `scan` gives a pass/fail line for text a stage records.
+TOKEN_FORMATS = (
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
+    ("Anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
+    ("AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
+    ("GitLab token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
+)
+ISSUE_VALUE_RE = re.compile(r"^(?:#|([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/issues/)(\d+)/?$")
+
+
+def token_hits(text: str) -> list[str]:
+    """The token formats found in `text`, by name; empty when it is clean."""
+    return [name for name, rx in TOKEN_FORMATS if rx.search(text or "")]
+
+
+def stage_issue_target(text: str, repo: str) -> tuple[str, int] | None:
+    """A stage file's GitHub `Issue:` line as (repo, number): the first line
+    above the first `##` heading that starts with `Issue:`. None without one,
+    and for a Jira URL (Jira is reached only through MCP, which a to-end
+    session does not load)."""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            return None
+        if line.startswith("Issue:"):
+            m = ISSUE_VALUE_RE.match(line[len("Issue:"):].strip())
+            if not m:
+                return None
+            return ((m.group(1) or m.group(2) or repo).lower(), int(m.group(3)))
+    return None
+
+
+def plan_prs(prs: list[dict], branch: str) -> set[int]:
+    """The plan's own pull requests: from the plan branch or a stage branch of
+    it, or into the plan branch."""
+    return {int(pr["number"]) for pr in prs
+            if pr.get("baseRefName") == branch or pr.get("headRefName") == branch
+            or str(pr.get("headRefName", "")).startswith(f"{branch}-s")}
+
+
+def read_spool(path: Path) -> list:
+    """The items one stage session's adapters queued, one JSON object per
+    line; a line that is not one is kept as its raw text, to be refused."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return []
+    items = []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            item = None
+        items.append(item if isinstance(item, dict) else line)
+    return items
+
+
+def queue_entry(item, unit: str, own: set[tuple[str, int]]) -> tuple[dict | None, str | None]:
+    """One queued write as the driver records it, or why it is refused. Only
+    the plan's own issues and PRs can be targeted, and an item carrying a
+    token format is never queued (D-16). The unit is the driver's, never the
+    session's own claim."""
+    if not isinstance(item, dict):
+        return None, "an unreadable queue line"
+    op = str(item.get("op") or "write")
+    repo, number = str(item.get("repo") or "").lower(), item.get("number")
+    try:
+        number = int(number) if number is not None else None
+    except (TypeError, ValueError):
+        number = None
+    if not repo or number is None:
+        return None, f"{op} names no existing issue or PR, and only the plan's own can be targeted"
+    if (repo, number) not in own:
+        return None, f"{op} on {repo}#{number}: not one of the plan's own issues or PRs"
+    hits = token_hits(json.dumps(item, ensure_ascii=False))
+    if hits:
+        return None, f"{op} on {repo}#{number}: carries a token format ({', '.join(hits)})"
+    return {"unit": unit, "target": f"{repo}#{number}", "op": op, "text": str(item.get("text") or ""),
+            "moment": item.get("moment"), "argv": item.get("argv") or [], "files": item.get("files") or {},
+            "queued": now()}, None
+
+
+def append_queue(path: Path, entries: list[dict]) -> None:
+    """Add entries to the run's queue file, one JSON object per line."""
+    if not entries:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        for entry in entries:
+            fh.write(json.dumps(entry, ensure_ascii=True) + "\n")
 
 
 # --- git and files ------------------------------------------------------------
@@ -1340,6 +1471,8 @@ def default_branch(repo: Path) -> str:
 
 USAGE_FILE = "usage.json"     # the stage sessions' latest readings, for the in-stage check
 WRAP_SUFFIX = ".wrap.json"    # <id>.wrap.json: the in-stage check told that stage to wrap up
+QUEUE_FILE = "queue.jsonl"    # the run's queued outward writes (D-5): driver-owned, outside `.plan/`
+SPOOL_SUFFIX = ".spool.jsonl"  # <id>.spool.jsonl: the writes one stage session's adapters queued
 
 
 def read_marker(path: Path) -> dict | None:
@@ -2195,6 +2328,8 @@ class Driver:
         self.source = source
         self.state["run_to_end"] = self.to_end
         if self.to_end:
+            conf = to_end_conf(conf)  # the allow-list launch (D-5)
+            self.state["settings"]["mode"] = conf["mode"]
             self.step("freezing the critical list")
             stopped = self.freeze(source, bool(first))
             if stopped:
@@ -2337,6 +2472,10 @@ class Driver:
         with self.lock:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
+        if conf.get("to_end"):  # its ticket adapters queue their writes there (D-5)
+            spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
+            spool.unlink(missing_ok=True)
+            env.update({RUN_MARKER_VAR: sid, QUEUE_SPOOL_VAR: str(spool)})
         with self.lock:  # from here, each new reading's change is shared with this stage too
             self.shares.pop(sid, None)
             self.metering.append(sid)
@@ -2445,6 +2584,8 @@ class Driver:
             self.state["in_flight"].remove(record)
             self.state["stages"].append(record)
         try:
+            if conf.get("to_end"):
+                self.drain_queue(sid, source)
             self.classify(sid, entry, ran, source, conf, limit_runs)
         finally:  # every way a stage ends, a git timeout while reading it included
             self.remember(record)
@@ -2619,6 +2760,52 @@ class Driver:
                 self.park(sid, f"found unclear mid-run: {c['why']}; not started")
         return kept
 
+    def own_targets(self, source: PlanSource) -> set[tuple[str, int]]:
+        """The plan's own issues (stage `Issue:` lines) and PRs, as (repo, number)."""
+        r = self.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+        repo = (r.stdout or "").strip().lower() if r.returncode == 0 else ""
+        own: set[tuple[str, int]] = set()
+        for name in index_files(source.read("PLAN.md") or "").values():
+            target = stage_issue_target(source.read(name) or "", repo)
+            if target:
+                own.add(target)
+        if repo:
+            r = self.gh("pr", "list", "--state", "all", "--limit", "500",
+                        "--json", "number,headRefName,baseRefName")
+            try:
+                prs = json.loads(r.stdout or "[]") if r.returncode == 0 else []
+            except ValueError:
+                prs = []
+            own |= {(repo, n) for n in plan_prs(prs, self.branch)}
+        return own
+
+    def drain_queue(self, sid: str, source: PlanSource) -> None:
+        """Move what a finished session's adapters queued into the run's queue
+        file, tagged with its unit; refuse what targets anything but the
+        plan's own issues and PRs, or carries a token format (D-5, D-16)."""
+        spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
+        items = read_spool(spool)
+        if not items:
+            spool.unlink(missing_ok=True)
+            return
+        self.step(f"queuing {sid}'s outward writes")
+        own = self.own_targets(source)
+        queued, refused = [], []
+        for item in items:
+            entry, why = queue_entry(item, sid, own)
+            if entry:
+                queued.append(entry)
+            else:
+                refused.append({"unit": sid, "why": why})
+        append_queue(self.dir / QUEUE_FILE, queued)
+        spool.unlink(missing_ok=True)
+        self.state.setdefault("queue_refused", []).extend(refused)
+        self.state["queue_file"] = str(self.dir / QUEUE_FILE)
+        if queued:
+            self.event(f"{sid} queued {len(queued)} outward write{'s' if len(queued) > 1 else ''}")
+        for r in refused:
+            self.event(f"{sid} queue refused: {r['why']}")
+
     def park(self, sid: str, why: str, **extra) -> None:
         """Set a unit aside for the run's review: never started or merged again
         this run, and a blocker (D-6), so nothing depending on it starts and
@@ -2769,6 +2956,8 @@ def cmd_next(args: argparse.Namespace) -> int:
                     "patterns": len(frozen["entries"]),
                     "unclear": [{"id": k, "why": v} for k, v in unclear.items()]}
     conf = settings(dict(os.environ))
+    if to_end:
+        conf = to_end_conf(conf)
     at = time.time()
     usage = {w: current(r, at) for w, r in seed_readings(args).items()}
     out = {"plan_branch": branch, "gated": pick["gated"], "waiting": pick["waiting"],
@@ -2807,6 +2996,24 @@ LOGIN_LINES = {
                    "saved in your Windows user environment logs them in: the driver reads it "
                    "into the stage sessions' environment only, and never prints or writes it"),
 }
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    """The token-format scan (D-16) over files: one pass/fail line, naming
+    only the file and the format on a failure, never the text."""
+    found = []
+    for name in args.files:
+        try:
+            text = Path(name).read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            print(f"token-scan: fail · {name} could not be read ({e.strerror})")
+            return 1
+        found += [f"{name}: {fmt}" for fmt in token_hits(text)]
+    if found:
+        print("token-scan: fail · " + "; ".join(found))
+        return 1
+    print(f"token-scan: pass · {len(args.files)} file{'s' if len(args.files) != 1 else ''}, no token format found")
+    return 0
 
 
 def cmd_login(args: argparse.Namespace) -> int:
@@ -2910,6 +3117,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
     login = sub.add_parser("login", help="check the launcher and the stage sessions' login; runs nothing")
     login.set_defaults(fn=cmd_login)
+    scan = sub.add_parser("scan", help="scan files for token formats (D-16): one pass/fail line; exit 1 on a find")
+    scan.add_argument("files", nargs="+", help="the files to scan: a queue file, a notes block, a PR body")
+    scan.set_defaults(fn=cmd_scan)
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
                             ("status", cmd_status, "print the status file")):

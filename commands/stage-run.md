@@ -398,8 +398,10 @@ Work through these steps **in order**:
    - `write` — make the status write, then post the comment, with
      `work-issue`'s adapter calls (`gh-adapter` and `jira-adapter` are
      `github_adapter.py` and `jira_adapter.py` next to `work_core.py`):
-     - GitHub: `gh-adapter set-fields --payload <status_file> --number <number> --confirm`,
-       then `gh-adapter comment --repo <repo> --number <number> --body-file <comment_file> --confirm`.
+     - GitHub: `gh-adapter set-fields --payload <status_file> --number <number> --moment <on_start|on_pr> --confirm`,
+       then `gh-adapter comment --repo <repo> --number <number> --body-file <comment_file> --moment <on_start|on_pr> --confirm`.
+       `--moment` names this moment: under a `run: to-end` session's run marker the
+       adapter sends the `on_start` pair and queues the `on_pr` pair.
      - Jira: `jira-adapter detect --tools <tool list file> > env.json` once
        per session, then, each in a fresh run folder,
        `jira-adapter transition --run <dir> --key <key> --site <site> --env env.json --status "<status>" --refuse-done --confirm`

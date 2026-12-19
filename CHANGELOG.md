@@ -31,6 +31,14 @@ elsewhere. See 0.4.0 for the split.
   stage's diff before it merges the stage PR into the plan branch itself; a
   diff touching the list leaves the PR open and the stage parked. Plans
   without `run: to-end` are unchanged.
+- **A `run: to-end` run cannot post anywhere by itself.** Its stage sessions
+  start with an allow list: commands that are not listed are refused, no
+  settings file adds rules of its own, and no MCP server loads. Issue comments
+  and status changes the ticket adapter would post are queued instead, in a
+  file the driver keeps outside `.plan/`, tagged with the stage that asked;
+  only the plan's own issues and pull requests can be targeted, and text that
+  looks like a token is refused. The ticket move at a stage's start still
+  goes out. Plans without `run: to-end` launch exactly as before.
 - **A `run: to-end` plan that stopped on blocked or critical stages can be
   closed partially, but only when you ask.** The run never closes itself: it
   leaves the plan open and says so. An explicit `/plan-close` then carries

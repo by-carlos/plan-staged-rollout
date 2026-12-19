@@ -14,7 +14,7 @@ protocol, finish protocol).
 
 | Stage | Status | Verified | Date | Result |
 |---|---|---|---|---|
-| S0 Opt-in flag contract and starting state | doing | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
+| S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | todo | — | — | — |
 | S2 Critical class, frozen list and diff check | todo | — | — | — |
 | S3 Allow-list launch and queued posts | todo | — | — | — |

@@ -419,7 +419,7 @@ Artifacts check: match
 
 Token-format scan (D-16) — `token-scan: pass · 3 files, no token format found` (this notes block, the PR body, the stage diff). This stage produced no queue to scan.
 
-Actuals: 2026-12-19T14:41:01.968Z → 2026-12-19T14:52:14.301Z · 11 min · tokens in=138 out=60392 cache_read=10666189 cache_write=215434 · subagents=0
+Actuals: 2026-12-19T14:41:01.968Z → 2026-12-19T14:54:40.831Z · 14 min · tokens in=150 out=63092 cache_read=11969435 cache_write=219628 · subagents=0
 
 Artifacts check: outside: commands/stage-run.md
 

@@ -376,7 +376,7 @@ Artifacts check: match
   ```
   ..................
   ----------------------------------------------------------------------
-  Ran 18 tests in 0.020s
+  Ran 18 tests in 0.022s
 
   OK
 
@@ -398,7 +398,7 @@ Artifacts check: match
 
   ```
   ----------------------------------------------------------------------
-  Ran 156 tests in 48.220s
+  Ran 156 tests in 49.009s
 
   OK
   ```
@@ -407,14 +407,15 @@ Artifacts check: match
 
   ```
   ----------------------------------------------------------------------
-  Ran 103 tests in 0.666s
+  Ran 103 tests in 0.674s
 
   OK
   ```
 
 - `python3 scripts/validate_plugin.py` — pass: `validate-plugin: OK`
 - `python3 scripts/check_changelog.py` — pass: `check-changelog: changelog matches the change`
-- Whole skill suite (regression, not an Acceptance line) — pass: `Ran 561 tests`, `OK`.
+- Whole skill suite (regression, not an Acceptance line) — pass: `Ran 572 tests`, `OK`.
+- Evidence above is from the result after merging the partial close stage (S5) into this branch.
 
 Token-format scan (D-16) — `token-scan: pass · 3 files, no token format found` (this notes block, the PR body, the stage diff). This stage produced no queue to scan.
 

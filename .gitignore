@@ -5,3 +5,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Superpowers plugin plans, specs and scratch: never committed.
+.superpowers/
+docs/superpowers/

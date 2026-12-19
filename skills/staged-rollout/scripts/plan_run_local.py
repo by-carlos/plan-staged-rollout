@@ -34,6 +34,22 @@ the stages in flight run to their end and the STATUS line names each stop.
 Each session merges its own stage PR into the plan branch, so the merges
 stay one at a time as the skill's Parallel stages section says.
 
+Running to the end (D-6). A plan whose flags line reads `run: to-end` (read
+by `run_to_end()` alone) does not stop at a stage that ends short of `done`
+-- blocked, stopped, dead, or unable to start in its repository. That stage
+is set aside as a blocker, every stage that depends on it, directly or
+through another, is left unstarted, and the driver carries on with the rest
+of the runnable set. It stops only when nothing more is runnable or a limit
+or another stop above is reached, and then the status file's `final` holds
+the stages done, the blocked ones (this run's blockers first) and those not
+run, each with what it waits on; the plan is left open, nothing is closed or
+deleted. With blockers the run ends `run-blocked`. `run --resume`, which may
+then be given bare, first sets aside every unfinished stage whose stage
+branch holds commits (an open PR has one too) and that it does not name: an
+earlier driver died with it in flight. Such a run writes one notice to the
+events file and to `next` (`notice`): keep the machine awake until the run
+ends. Without the flag every stop above works as it always has.
+
 The machine's room. Beside stages in flight, one more also starts only while
 fewer than CLAUDE_STAGE_MAX_PARALLEL are running and, when free memory can be
 read (Windows GlobalMemoryStatusEx, Linux /proc/meminfo, macOS vm_stat), at
@@ -435,6 +451,71 @@ def select(stages: list[dict], ledger: dict, blocked: dict | None = None) -> dic
     complete = all(v in CLOSED for v in status.values())
     return {"runnable": runnable, "stage": runnable[0] if runnable else None,
             "gated": gated, "waiting": waiting, "complete": complete}
+
+
+# Run to the end (D-6): what a stage that ends short of `done` becomes instead
+# of a stop, and what the driver tells the operator when such a run starts.
+BLOCKER_OUTCOMES = ("stage-blocked", "stage-stopped", "stage-dead", "stage-location", "in-flight")
+AWAKE_NOTICE = ("run to the end: a blocked stage is set aside and the run carries on with every "
+                "stage that does not depend on it, so keep this machine awake until the run ends")
+
+
+def dependents(stages: list[dict], ids: set[str]) -> set[str]:
+    """Every stage that depends on one in `ids`, directly or through another."""
+    out: set[str] = set()
+    grew = True
+    while grew:
+        grew = False
+        for s in stages:
+            if s["id"] not in out and s["id"] not in ids and set(s["depends"]) & (ids | out):
+                out.add(s["id"])
+                grew = True
+    return out
+
+
+def final_state(stages: list[dict], ledger: dict, blocked: dict, blockers: list[dict]) -> dict:
+    """Where a run to the end leaves the plan (D-6): the stages done, the
+    blocked ones -- this run's blockers first, then rows or BLOCKED.md
+    sections already there -- and the stages not run, each with the
+    unfinished stages it waits on and, when it is not one a driver fires, its
+    gate. The plan is always left open: nothing is closed or deleted."""
+    status = {s["id"]: ledger.get(s["id"], {}).get("status", "todo") for s in stages}
+    for sid in blocked:
+        if sid in status and status[sid] not in CLOSED:
+            status[sid] = "blocked"
+    out_blocked = [{"id": b["stage"], "outcome": b["status"], "message": b["message"]} for b in blockers]
+    seen = {b["id"] for b in out_blocked}
+    for s in stages:
+        if status[s["id"]] == "blocked" and s["id"] not in seen:
+            reason = blocked.get(s["id"]) or ledger.get(s["id"], {}).get("result", "")
+            out_blocked.append({"id": s["id"], "outcome": "blocked", "message": reason})
+            seen.add(s["id"])
+    not_run = []
+    for s in stages:
+        if status[s["id"]] in CLOSED or s["id"] in seen:
+            continue
+        entry = {"id": s["id"], "status": status[s["id"]],
+                 "waits_on": [d for d in s["depends"] if status.get(d) not in CLOSED]}
+        if s["gate"] not in FIRED_GATES:
+            entry["gate"] = s["gate"]
+        not_run.append(entry)
+    return {"done": [s["id"] for s in stages if status[s["id"]] in CLOSED],
+            "blocked": out_blocked, "not_run": not_run, "plan_open": True}
+
+
+def final_text(final: dict) -> str:
+    """The final state in one line, for the STATUS line."""
+    def waits(entry: dict) -> str:
+        why = [f"waits on {', '.join(entry['waits_on'])}"] if entry["waits_on"] else []
+        if entry.get("gate"):
+            why.append(f"gate {entry['gate']}")
+        if not why and entry["status"] != "todo":
+            why.append(entry["status"])
+        return f"{entry['id']} ({'; '.join(why)})" if why else entry["id"]
+    parts = [f"done: {', '.join(final['done']) or 'none'}",
+             "blocked: " + (", ".join(f"{b['id']} ({b['outcome']})" for b in final["blocked"]) or "none"),
+             "not run: " + (", ".join(waits(e) for e in final["not_run"]) or "none")]
+    return "; ".join(parts) + "; the plan stays open"
 
 
 def next_to_start(candidates: list[dict], running: list[dict]) -> dict | None:
@@ -1386,6 +1467,12 @@ class Driver:
         self.running: dict[str, dict] = {}
         self.finished: queue.Queue = queue.Queue()   # (stage id, watch result)
         self.stops: list[dict] = []     # why a person is needed, in the order found
+        # `run: to-end` (D-6): stages that ended short of `done` are set aside
+        # here instead of stopping the run; `view` is the plan as last read.
+        self.to_end = False
+        self.blockers: list[dict] = []
+        self.source: PlanSource | None = None
+        self.view: tuple[list[dict], dict, dict] | None = None
         self.retry: dict[str, float] = {}  # stage id -> when its limit reset is waited out
         self.ended: set[str] = set()    # stages that ended short of `done` this run
         self.last_start: float | None = None
@@ -1466,6 +1553,16 @@ class Driver:
             past = ", ".join(dict.fromkeys(self.past_gate))
             message += (f" · --ignore-usage-gate: started {past} past the usage gate's hold" if past
                         else " · --ignore-usage-gate: the usage gate held nothing")
+        if self.to_end:  # where the plan stands, whatever ended the run
+            if self.source is not None:
+                try:
+                    self.view = self.source.load()
+                except PlanError:  # a timeout or an unreadable plan: the last copy read stands
+                    pass
+            if self.view is not None:
+                extra["final"] = final_state(*self.view, self.blockers)
+                if status != "run-blocked" and extra["final"]["blocked"]:
+                    message += f" · {final_text(extra['final'])}"
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]
@@ -1480,6 +1577,47 @@ class Driver:
         self.stops.append({"status": status, "message": message, "stage": stage, **extra})
         self.state["stops"] = self.stops
         self.save()
+
+    def block(self, status: str, message: str, stage: str | None = None, **extra) -> None:
+        """Under `run: to-end` (D-6): set a stage that ended short of `done`
+        aside as a blocker. The run carries on; every stage depending on it
+        is left unstarted, and the final state lists it."""
+        self.blockers.append({"status": status, "message": message, "stage": stage, **extra})
+        self.state["blockers"] = self.blockers
+        self.event(f"{stage} set aside ({status}); the run carries on with the stages that do not depend on it")
+        self.save()
+
+    def stop_stage(self, status: str, message: str, stage: str) -> None:
+        """A stage ended short of `done`: a blocker under `run: to-end`, else a stop."""
+        (self.block if self.to_end else self.halt)(status, message, stage=stage)
+
+    def class_in_flight(self, source: PlanSource, named: list[str]) -> None:
+        """`--resume` under `run: to-end` (D-6): an earlier driver died mid-run.
+        Every unfinished stage with a stage branch holding commits -- an open
+        PR has one too -- was in flight then, and is set aside as a blocker
+        rather than run over. Stages named by `--resume` are the operator's
+        pick and run as asked."""
+        self.step("looking for stages an earlier run left in flight")
+        source.refresh()
+        plan_text, ledger_text = source.read("PLAN.md"), source.read("LEDGER.md")
+        stages, ledger, _ = source.load()
+        ref = f"origin/{self.branch}" if source.remote() else self.branch
+        tip = git(self.repo, "rev-parse", "--verify", "--quiet", ref).stdout.strip()
+        for s in stages:
+            sid = s["id"]
+            if sid in named or ledger.get(sid, {}).get("status", "todo") in CLOSED:
+                continue
+            try:
+                where = stage_clone(self.repo, self.branch, sid, plan_text, ledger_text)
+            except (mr.StageStop, mr.PlanFormatError):
+                continue  # where it lives cannot be told; its own session will say
+            heads = sorted(r.removeprefix("refs/heads/") for r, sha in stage_heads(where, self.branch, sid).items()
+                           if sha != tip)
+            if heads:
+                self.ended.add(sid)
+                self.block("in-flight", f"{sid} was in flight when an earlier run stopped: "
+                           f"{', '.join(heads)} holds work no run saw end; finish or discard it "
+                           "(its branch and any open PR), then resume the run", stage=sid)
 
     def finish_stops(self) -> str:
         """End on the stops found, the first one's status leading the line."""
@@ -1821,6 +1959,18 @@ class Driver:
                                              "other repositories, so no stage was started: " + "; ".join(problems))
         first = [sid for item in ([resume] if isinstance(resume, str) else resume or [])
                  for sid in item.replace(",", " ").split()]
+        try:  # the one reader of the `run` flag (D-3); a bad value stops before any stage
+            self.to_end = run_to_end(source.read("PLAN.md") or "")
+        except PlanError as e:
+            return self.finish("bad-plan-flag", str(e))
+        self.source = source
+        self.state["run_to_end"] = self.to_end
+        if self.to_end:
+            self.state["notice"] = AWAKE_NOTICE
+            self.event(AWAKE_NOTICE)
+            self.save()
+            if resume is not None:  # an earlier driver died: what it left in flight is a blocker (D-6)
+                self.class_in_flight(source, first)
         limit_runs: dict[str, int] = {}
         while True:
             self.relay_warning()
@@ -1868,8 +2018,11 @@ class Driver:
                 first = []
                 continue
             pick = select(stages, ledger, blocked)
+            self.view = (stages, ledger, blocked)
             self.state["gated"] = pick["gated"]
             skip = {s["id"] for s in named} | self.ended
+            if self.blockers:  # nothing that depends on a blocker starts, however far down (D-6)
+                skip |= dependents(stages, {b["stage"] for b in self.blockers})
             candidates = named + [s for s in pick["runnable"] if s["id"] not in skip]
             stage = next_to_start(candidates, [e["stage"] for e in self.running.values()])
             if stage is None:
@@ -1919,7 +2072,7 @@ class Driver:
                 self.repo, self.branch, sid, source.read("PLAN.md"), source.read("LEDGER.md"))
         except (mr.StageStop, mr.PlanFormatError) as e:
             self.ended.add(sid)
-            self.halt("stage-location", f"{sid}: {e}", stage=sid)
+            self.stop_stage("stage-location", f"{sid}: {e}", sid)
             return
         heads = stage_heads(where, self.branch, sid)
         if stage.get("repo"):
@@ -1927,7 +2080,7 @@ class Driver:
                 placed = self.place(stage, source)
             except (mr.StageStop, mr.PlanFormatError, OSError) as e:
                 self.ended.add(sid)
-                self.halt("stage-location", f"{sid}: {e}", stage=sid)
+                self.stop_stage("stage-location", f"{sid}: {e}", sid)
                 return
             where = Path(placed["clone"])
             cmd = [*cmd, *add_dirs(placed)]
@@ -2126,7 +2279,7 @@ class Driver:
                           + (" after going quiet for the idle threshold" if ran["killed"] == "idle" else "")
                           + "; nothing was written on its behalf",
         }[result] + self.where_halt(record, source)
-        self.halt(result, msg, stage=sid)
+        self.stop_stage(result, msg, sid)
 
     def limited(self, stage: dict, limit: dict, conf: dict, runs: dict[str, int],
                 wrapped: bool = False) -> str | None:
@@ -2165,6 +2318,12 @@ class Driver:
         if pick["complete"]:
             return self.finish("plan-complete", f"{done}every stage is done or skipped; close the plan "
                                                 "with /plan-staged-rollout:plan-close")
+        if self.to_end and self.view is not None:
+            final = final_state(*self.view, self.blockers)
+            if final["blocked"]:  # the run stops with the plan open; nothing is closed (D-6)
+                return self.finish("run-blocked", f"{done}nothing more is runnable; {final_text(final)}. "
+                                   "Clear each blocked stage, then run /plan-run-local again "
+                                   "(`driver run --resume`) to carry on")
         if pick["gated"]:
             named = ", ".join(f"{g['id']} (gate {g['gate']})" for g in pick["gated"])
             return self.finish("gated", f"{done}left for a person: {named}")
@@ -2192,7 +2351,9 @@ def cmd_next(args: argparse.Namespace) -> int:
     refused = refuse_branch(repo, branch)
     if refused and refused[0] == "several-plans":
         raise PlanError(refused[1])
-    stages, ledger, blocked = PlanSource(repo, branch).load()
+    source = PlanSource(repo, branch)
+    stages, ledger, blocked = source.load()
+    to_end = run_to_end(source.read("PLAN.md") or "")
     pick = select(stages, ledger, blocked)
     conf = settings(dict(os.environ))
     at = time.time()
@@ -2201,7 +2362,8 @@ def cmd_next(args: argparse.Namespace) -> int:
            "complete": pick["complete"], "runnable": pick["runnable"],
            "start_together": [], "stage": None, "command": None, "usage_gate": None,
            "usage_warning": ul.weekly_warning(usage.get("weekly")),
-           "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix()}
+           "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix(),
+           "run_to_end": to_end, "notice": AWAKE_NOTICE if to_end else None}
     if pick["stage"]:
         out["stage"] = pick["stage"]
         out["command"] = stage_command([conf["launcher"]], pick["stage"], conf)
@@ -2316,10 +2478,12 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--usage-weekly-resets-at", metavar="TIME",
                             help="when the weekly window resets: ISO 8601 or epoch seconds")
         if name == "run":
-            sp.add_argument("--resume", metavar="S<N>", action="append",
+            sp.add_argument("--resume", metavar="S<N>", action="append", nargs="?", const="",
                             help="run this stage first: a `doing` row whose PR was merged outside "
                                  "the run, which the stage's preflight records `done`. Repeat it, "
-                                 "or separate ids with commas, for several")
+                                 "or separate ids with commas, for several. Under `run: to-end` it "
+                                 "may be given bare, and every stage an earlier run left in flight "
+                                 "and that it does not name is set aside as a blocker")
             sp.add_argument("--ignore-usage-gate", action="store_true",
                             help="start stages the usage gate would hold; the final STATUS line "
                                  "names them. The machine's room still applies")

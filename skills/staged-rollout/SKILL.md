@@ -554,6 +554,7 @@ two kinds:
 | A stage worktree still present at closeout | offered for removal when its branch is merged and nothing is unpushed | removed on that same condition; anything else is a **hard stop** |
 | The final review stage's kept-decisions list | asked in one batch | the stage applies its own proposals, and merging the plan→main PR approves them; an ambiguous decisions target is a **hard stop** for that step only |
 | Deleting `.plan/` at closeout | asked | `plan-dir` flag |
+| A partial close of a `run: to-end` plan that stopped on blocked or critical rows | asked once, the carried-over rows listed first | **hard stop** — a stopped run never closes itself |
 | Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it in any mode**, no flag, no override |
 
 Every **`blocked` + runbook** cell above means the record *Recording a block*
@@ -967,6 +968,20 @@ final PR body so the *why* and the as-built story survive on `main`; deletes
 history remains in git; `plan-dir: keep` instead moves it to `docs/plans/<slug>/`,
 for a plan that doubles as documentation); and proposes the PR from `plan-<slug>` to
 `main` for the human to review and merge.
+
+**Partial close (`run: to-end` only).** A run to the end that stops on blocked
+or critical rows leaves the plan open: the local driver's status file records
+that only an explicit `/plan-close` closes it, and nothing starts closeout by
+itself. That explicit, attended `/plan-close` may close the plan partially.
+Its gate (`plan_run_local.py close-gate`) carries over each `blocked` row or
+`.plan/BLOCKED.md` section, each `human`, `live` or unknown gate, and every
+stage that waits on one: listed first, each becomes a `PARKED.md` entry
+through `parked.py append` and its row is recorded `skipped` with a Result
+starting `carried over`. The final review then runs over the done subset,
+and closeout goes on as above, naming the plan partially closed and the
+carried-over rows first. A stage still runnable or in flight is refused, and
+a plan without `run: to-end` keeps the refusal above (`commands/plan-close.md`,
+step 2).
 
 When the plan belongs to a programme, closeout also removes the plan's own line
 from `PROGRAMME.md` (the last plan removes the file), so the final PR carries

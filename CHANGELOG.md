@@ -31,6 +31,13 @@ elsewhere. See 0.4.0 for the split.
   stage's diff before it merges the stage PR into the plan branch itself; a
   diff touching the list leaves the PR open and the stage parked. Plans
   without `run: to-end` are unchanged.
+- **A `run: to-end` plan that stopped on blocked or critical stages can be
+  closed partially, but only when you ask.** The run never closes itself: it
+  leaves the plan open and says so. An explicit `/plan-close` then carries
+  the unfinished stages over, listed first, each as a parked-work entry, so
+  the final review runs over what was finished and the closeout goes on from
+  there. A plan without `run: to-end` is still refused until every stage is
+  done or skipped.
 
 ## [0.26.0] - 2026-12-19
 

@@ -18,6 +18,12 @@ elsewhere. See 0.4.0 for the split.
   refused and named. A plan with no `run` entry, which is every plan made
   before this, behaves exactly as before. The behaviours `to-end` switches on
   arrive in later changes.
+- **A `run: to-end` run now carries on past a blocked stage.** The local
+  driver sets the stage aside, skips every stage that depends on it, keeps
+  running the rest, and ends with the stages done, blocked and not run listed
+  and the plan left open. After a driver crash, `driver run --resume` sets
+  aside any stage left half-done instead of running over it. Plans without
+  the flag stop at the first blocker as before.
 - **A `run: to-end` run keeps critical work out.** The local driver freezes a
   critical list at the start (the plugin's risk paths, the files that steer
   the agent, and `Critical:` lines from the plan, the repository and the

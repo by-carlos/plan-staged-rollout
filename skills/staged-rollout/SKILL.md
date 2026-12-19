@@ -577,6 +577,20 @@ unknown value is refused and named. The flag is read in one place,
 changes asks that function and never re-parses the line. It selects how far a
 run goes, never what a run may do: everything below still holds.
 
+**Past a blocker, a `to-end` run carries on.** When a stage ends short of
+`done` — blocked, stopped, dead, or unable to start in its repository —
+`/plan-run-local`'s driver sets it aside as a blocker, leaves unstarted every
+stage that depends on it (directly or through another stage), and keeps
+starting the rest of the runnable set. It stops only when nothing more is
+runnable or a limit or another stop is reached, and ends `run-blocked` with a
+final state naming the stages done, blocked and not run, each with what it
+waits on. **The plan is left open**: nothing is closed or deleted. If the
+driver itself dies, `driver run --resume` (bare, or naming the stages to pick
+up) first sets aside every unfinished stage whose stage branch holds commits
+— an open PR has one — rather than running over it. The start notice tells
+the operator to keep the machine awake until the run ends. The concurrency
+rules (the ramp-up, the room check, never two `live` stages) do not change.
+
 **Critical work under `run: to-end`.** A run to the end never starts a
 critical unit and never merges a stage whose diff touches a critical path.
 The class comes from the stage's `gate`: `auto` and `local` are standard,

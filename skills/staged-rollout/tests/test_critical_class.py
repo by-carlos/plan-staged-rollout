@@ -397,6 +397,7 @@ class DriverCritical(DriverBase):
         self.assertEqual(s0["outcome"], "parked")
         self.assertIn("`billing/charge.py` matches `billing/`", s0["diff_check"])
         self.assertNotIn(["gh", "pr", "merge"], [c[:3] for c in self.gh.calls])
+        self.assertIn("S0", [b["stage"] for b in state["blockers"]])  # listed in the final state
 
     def test_a_clean_diff_is_merged_by_the_driver(self):
         line, state = self.drive()
@@ -409,10 +410,11 @@ class DriverCritical(DriverBase):
         self.assertIn("merged S0 into plan-crit", line)
 
     def test_red_checks_leave_the_pr_unmerged(self):
-        line, _ = self.drive(gh_state="DIRTY")
+        line, state = self.drive(gh_state="DIRTY")
         self.assertEqual(self.gh.merged, [])
-        self.assertTrue(line.startswith("STATUS: stage-stopped"), line)
-        self.assertIn("did not merge it", line)
+        self.assertTrue(line.startswith("STATUS: run-blocked"), line)  # set aside, as S1's blockers are
+        blocker = next(b for b in state["blockers"] if b["stage"] == "S0")
+        self.assertIn("did not merge it", blocker["message"])
 
     def test_resume_rebuilds_the_list_from_the_anchor(self):
         self.drive()

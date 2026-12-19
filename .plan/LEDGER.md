@@ -15,7 +15,7 @@ protocol, finish protocol).
 | Stage | Status | Verified | Date | Result |
 |---|---|---|---|---|
 | S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
-| S1 Driver continues past blockers | todo | — | — | — |
+| S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | doing | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
@@ -234,7 +234,73 @@ Artifacts check: match
 
 
 ### S1 Driver continues past blockers
-_(empty)_
+
+#### Acceptance evidence
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_run_continue*.py' -v` — pass (with the flag the independent stages S2, S4 run after the blocker S0 and the dependents S1, S3 are not started: `RunToEnd.test_the_independent_stages_run_and_the_dependents_do_not`; the no-flag run stops at the blocker: `WithoutTheFlag.test_the_run_stops_at_the_blocker`; the in-flight stage is classed on `--resume`: `ResumeInFlight.test_resume_sets_the_in_flight_stage_aside`)
+
+  ```
+  test_a_block_recorded_before_the_run_counts_as_blocked (test_run_continue.Helpers...) ... ok
+  test_dependents_reach_through_other_stages (test_run_continue.Helpers...) ... ok
+  test_final_state_lists_done_blocked_and_not_run (test_run_continue.Helpers...) ... ok
+  test_next_carries_the_notice (test_run_continue.NextReportsTheFlag...) ... ok
+  test_next_without_the_flag_has_none (test_run_continue.NextReportsTheFlag...) ... ok
+  test_a_branch_at_the_plan_tip_is_not_in_flight (test_run_continue.ResumeInFlight...) ... ok
+  test_a_run_without_resume_does_not_class_it (test_run_continue.ResumeInFlight...) ... ok
+  test_a_stage_named_by_resume_runs_as_asked (test_run_continue.ResumeInFlight...) ... ok
+  test_resume_sets_the_in_flight_stage_aside (test_run_continue.ResumeInFlight...) ... ok
+  test_a_bad_run_value_stops_before_any_stage (test_run_continue.RunToEnd...) ... ok
+  test_no_blocker_ends_as_before (test_run_continue.RunToEnd...) ... ok
+  test_the_independent_stages_run_and_the_dependents_do_not (test_run_continue.RunToEnd...) ... ok
+  test_the_start_notice_says_to_keep_the_machine_awake (test_run_continue.RunToEnd...) ... ok
+  test_the_run_stops_at_the_blocker (test_run_continue.WithoutTheFlag...) ... ok
+
+  ----------------------------------------------------------------------
+  Ran 14 tests in 4.003s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_plan_run_local.py'` — pass
+
+  ```
+  ----------------------------------------------------------------------
+  Ran 156 tests in 47.436s
+
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+- Wider (not required): whole skill suite 517 tests OK (503 after S0 + 14 new); `scripts/tests` OK.
+
+#### As built
+
+- `plan_run_local.py`: `BLOCKER_OUTCOMES`, `AWAKE_NOTICE`, `dependents(stages, ids)` (transitive), `final_state(stages, ledger, blocked, blockers)` → `{"done", "blocked", "not_run", "plan_open": True}` and `final_text(final)`. The driver reads `run_to_end()` once after the repo check (`PlanError` → `STATUS: bad-plan-flag`, nothing started).
+- Under the flag, `Driver.stop_stage()` routes `stage-blocked`, `stage-stopped`, `stage-dead` and `stage-location` to `Driver.block()` (status file `blockers`, events line `S<N> set aside (<outcome>)…`) instead of `halt()`; the loop skips `dependents()` of every blocker. `launch-mismatch`, limit stops, `git-timeout`, `bad-index`, `branch-changed` and the usage gate stay stops in both modes.
+- End: with blockers the run ends `STATUS: run-blocked · … done: …; blocked: …; not run: S1 (waits on S0), …; the plan stays open. … (`driver run --resume`) to carry on`. Every to-end finish writes `final` to the status file (S5 and S8 read it); a stop that ends a run with blockers appends the same summary. No blockers: `plan-complete` / `gated` / `waiting` as before, plus `final`.
+- `--resume` may now be given bare (`nargs="?"`). Under the flag, any `--resume` first runs `class_in_flight()`: every unfinished stage whose stage branch's sha differs from the plan branch tip, and that `--resume` does not name, becomes an `in-flight` blocker. No `gh` call: an open PR always has its branch.
+- `next` gains `run_to_end` and `notice` (the keep-the-machine-awake line); the run writes the notice to `events.log` and the status file.
+- Concurrency untouched (`next_to_start`, ramp-up, room check, live-sibling rule).
+- `DECISIONS.md` › Running stages still says "when a stage needs a person nothing more starts" without the to-end exception; D-6 here is the authority and the decision-carry stage (S12) carries it.
+
+Actuals: 2026-12-19T10:31:04.139Z → 2026-12-19T10:39:01.017Z · 8 min · tokens in=86 out=36356 cache_read=5648571 cache_write=174625 · subagents=0
+Artifacts check: match
+
+#### Parked
+
+- `commands/plan-run-local.md` and `docs/reference.md` do not yet name the new `run-blocked` and `bad-plan-flag` STATUS values, the status file's `final`/`blockers`, `next`'s `notice`, or bare `driver run --resume`; no stage of this plan has those files in its Artifacts.
+
 
 ### S2 Critical class, frozen list and diff check
 
@@ -286,7 +352,7 @@ Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
 #### Handoff notes for later stages
 
 - **S3:** until S3's allow list lands, nothing stops a `run: to-end` session from merging its own stage PR as `merge: auto` tells it; such a stage ends `done` and the driver never diff-checks it. S3's denial of the merge command is what makes "the session never merges" hold.
-- **S1:** S1 changes the same loop. A diff-check match parks (no halt); a refused or failed driver merge still halts `stage-stopped` — S1's continue-past-blockers may want to turn that into a blocker and go on.
+- **S1 (merged first; re-synced here):** a diff-check match, and a unit found unclear mid-run, is parked *and* set aside as an S1 blocker (status `parked`), so its dependents never start and S1's final state lists it; a refused or failed driver merge is set aside through `stop_stage()` (a blocker under `run: to-end`). The freeze runs before S1's awake notice and `--resume` in-flight classing.
 - **S5 / S8:** the critical-row state lives in the status file: `state["critical"]` (anchor, commit, unclear list, notice), `state["parked"]` (`id`, `why`, and for a diff match `pr` and `path`), and each stage record's `diff_check` line and `outcome` (`merged`, `parked`).
 - **S6 / S11:** `critical_paths.classify(gate, paths, frozen)` and `check_diff()` are the entry points; build `frozen` with `rebuild(repo, load_anchor(<state dir>/critical.json))`.
 - The start notice is not yet shown by `/plan-run-local`'s orchestrator wording (`commands/plan-run-local.md` is outside this stage): it is in `next`'s output and the events file.

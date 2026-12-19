@@ -19,26 +19,26 @@ the driver loop.
 
 ## Steps
 
-- [ ] Read the driver's scheduler in `plan_run_local.py` and note where it stops
+- [x] Read the driver's scheduler in `plan_run_local.py` and note where it stops
   on a blocked or failed stage today.
-- [ ] Under the flag only, on a blocked or failed stage: record it as blocked,
+- [x] Under the flag only, on a blocked or failed stage: record it as blocked,
   mark every stage that depends on it (directly or transitively) as not
   runnable, and continue with the remaining runnable set. Without the flag the
   loop is untouched.
-- [ ] Stop only when the runnable set is empty or an existing limit is reached;
+- [x] Stop only when the runnable set is empty or an existing limit is reached;
   end the run with a final state that lists done, blocked and not-run stages,
   and the plan left open (D-6).
-- [ ] Make `--resume` class every in-flight stage (commits or an open PR) into
+- [x] Make `--resume` class every in-flight stage (commits or an open PR) into
   the blockers, and have the start notice tell the operator to keep the
   machine awake (D-6).
-- [ ] Keep the existing concurrency rules (live-sibling refusal, wave limits)
+- [x] Keep the existing concurrency rules (live-sibling refusal, wave limits)
   exactly as they are.
-- [ ] Add a fixture plan (one stage blocked, one dependent, one independent)
+- [x] Add a fixture plan (one stage blocked, one dependent, one independent)
   and unit tests: the independent stage runs, the dependent does not, the run
   ends with the expected state; the same fixture without the flag stops at the
   blocker as today; a fixture with an in-flight stage (commits, an open PR) is
   classed as a blocker on `--resume`.
-- [ ] Document the behaviour in `SKILL.md`'s unattended section; add a
+- [x] Document the behaviour in `SKILL.md`'s unattended section; add a
   `CHANGELOG.md` line under `## [Unreleased]`.
 
 ## Acceptance

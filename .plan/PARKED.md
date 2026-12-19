@@ -39,6 +39,12 @@ per entry:
   dropped because <reason>>
 -->
 
+### Name the run-to-end driver statuses in the run-local command and reference docs
+- **From:** S1 · 2026-12-19
+- **What:** The local driver (`skills/staged-rollout/scripts/plan_run_local.py`) now ends a `run: to-end` run with `STATUS: run-blocked` and refuses a bad `run` value with `STATUS: bad-plan-flag`; its status file carries `final` (done / blocked / not run, plan open) and `blockers`; `next` reports `run_to_end` and a keep-the-machine-awake `notice`; and `driver run --resume` may be given bare. `commands/plan-run-local.md` (what the orchestrator does with each STATUS value, and the start notice it shows) and `docs/reference.md` (the status list) name none of these, so an orchestrator session meets them unexplained.
+- **Why parked:** Outside S1's Artifacts, and no stage of this plan has either file in its Artifacts.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

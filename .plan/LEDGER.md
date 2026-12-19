@@ -62,7 +62,117 @@ block per stage; sessions read only the blocks of their `depends` stages.
 ### S0 Opt-in flag contract and starting state
 
 #### Starting state
-_(recorded by S0 before its first change)_
+
+##### home (plan-staged-rollout)
+
+Commit: 124bf899ce1bf269f580022e51e9c6f0c66da421
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 -m unittest discover -s scripts/tests` — pass
+
+  ```
+  .......
+  ----------------------------------------------------------------------
+  Ran 7 tests in 0.131s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
+
+  ```
+  .....................................................................multi-repo: STOP · this plan lists other repositories in PLAN.md's `## Repositories`, and /plan-run-cloud does not run multi-repository plans: a cloud session holds one repository only. Run it on this machine with /plan-run-local, or stage by stage with /stage-run.
+  ...........................................................................................................................................................................................................................................................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 495 tests in 58.310s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/scripts/tests` — pass
+
+  ```
+  .......................................................................................................
+  ----------------------------------------------------------------------
+  Ran 103 tests in 0.648s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/tests` — pass
+
+  ```
+  .................................................................................................................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 241 tests in 1.615s
+  
+  OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+##### tensei
+
+Commit: b7e4c5688f986c0c2274df1b119315cedbdf3813
+
+- `claude plugin validate .` — pass
+
+  ```
+  ℹ Advice (does not change the verdict):
+  
+    ❯ <worktree>/README.md: This README has no line that installs "tensei" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+        /plugin install tensei --marketplace <owner>/<repo>
+  
+  ✔ Validation passed with warnings
+  ```
+
+- `claude plugin test .` — pass
+
+  ```
+  (pass) the gate's turn state > counts agent launches per turn, not workflows [0.37ms]
+  (pass) the gate's turn state > an answer after a refusal lets launches through until that turn ends [0.43ms]
+  
+   62 pass
+   0 fail
+  Ran 62 tests across 5 files. [0.08s]
+  ```
+
+- `python tests/check-plugin.py` — pass
+
+  ```
+  check-plugin: all invariants hold
+  ```
+
+- `python tests/check-changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+- `python tests/check-vendored.py` — pass
+
+  ```
+  check-vendored: 2 pinned file(s) match (local copies).
+  ```
+
+##### claude-lab
+
+Commit: 9f6f5d1fdaeeebc7175616ef65a29b9c8d59c5ba
+
+- `python3 scripts/validate_plugins.py` — pass
+
+  ```
+  validate-plugins: OK
+  ```
 
 ### S1 Driver continues past blockers
 _(empty)_

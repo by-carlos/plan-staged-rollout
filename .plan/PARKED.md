@@ -73,6 +73,12 @@ per entry:
 - **What:** The run-to-end allow list allows `Bash(python3 *)` and `Bash(git *)`, and either can start any program (a script calling `gh`, a git alias with `!`), so a session that tries can still post outside the queue; only the ticket adapters' own queueing under the run marker holds for ticket writes. Options: a sandboxed launch, a `gh` shim on the session's PATH that refuses writes under the marker, or narrower git patterns. Measure each against a headless check like the stage's denied-post check (a session that tries to post through a Python one-liner must be refused).
 - **Why parked:** a hardening beyond the stage's allow-list contract (D-5 accepts that adapter subprocess calls match no `gh` pattern); needs its own design.
 
+### Offer the whole run at a stage's end in VS Code
+- **From:** S4 · 2026-12-20
+- **What:** In a `run: to-end` plan, bootstrap's and every stage's end announcement offer `/plan-staged-rollout:plan-run-local` as a desktop-app card beside the next-stage cards (`commands/plan-stages.md` step 11, `commands/stage-run.md` step 7). VS Code has no such card, so there the whole run is offered only as the printed command. A route there (for example a mod that offers the command at a stage's end) is unverified and was not built (D-17).
+- **Why parked:** a VS Code surface is follow-up work outside this plan's stages.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

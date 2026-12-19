@@ -18,7 +18,7 @@ protocol, finish protocol).
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | done | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
-| S4 Run-to-end default and whole-run handoff | doing | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
+| S4 Run-to-end default and whole-run handoff | done | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |

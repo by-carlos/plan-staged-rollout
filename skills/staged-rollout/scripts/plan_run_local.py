@@ -73,6 +73,17 @@ earlier driver died with it in flight. Such a run writes one notice to the
 events file and to `next` (`notice`): keep the machine awake until the run
 ends. Without the flag every stop above works as it always has.
 
+The run review (D-7). Under `run: to-end` the driver regenerates
+`.plan/RUN-REVIEW.md` after every unit and once more as the run ends
+(`run_review`): written atomically in the state folder, scanned for token
+formats, then committed onto the plan branch and pushed with git plumbing,
+so the clone's tree is never touched. Its header reads `RUN: running` or
+`RUN: stopped:<status>` with an `UPDATED` line. As the run ends, `final`
+gains `asks`: a complete run asks one `Merge?` per repository (the
+`## Repositories` rows, home last), each with the full text of its queued
+posts, after closeout has run with the plan's declared defaults
+(`/plan-close --run-end`); a stopped run asks nothing.
+
 Partial close (D-6). A stopped run never closes itself: `final` records
 `close` -- an explicit `/plan-close` only -- and the driver never starts
 closeout. `close-gate` is that command's completion gate. Every row `done`
@@ -255,6 +266,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 import artifacts_check as ac  # noqa: E402
 import critical_paths as cp  # noqa: E402
 import multi_repo as mr  # noqa: E402
+import run_review as rr  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
     LABELS, MAX_WAIT_HOURS, RESET_MARGIN_SECONDS, START_AT_ONCE, WINDOWS, clock_text, current)
@@ -468,6 +480,7 @@ def parse_ledger(text: str) -> dict:
                 words = cells[1].lower().split()
                 rows[m.group(1)] = {
                     "status": words[0].strip("`") if words else "todo",
+                    "verified": cells[2] if len(cells) > 2 else "",
                     "result": cells[4] if len(cells) > 4 else "",
                 }
     return rows
@@ -606,6 +619,8 @@ def final_text(final: dict) -> str:
 
 # Partial close (D-6): what a stopped run records about closing, and the
 # Result-cell prefix a partial close writes on each row it carries over.
+RESUME_RUN = "a fresh `/plan-run-local` (`driver run --resume`)"
+CLOSE_RUN_END = "/plan-staged-rollout:plan-close --run-end"
 CLOSE_EXPLICIT = ("explicit: nothing closes this plan but a person's /plan-staged-rollout:plan-close, "
                   "which closes the finished stages partially and carries the rest over")
 CARRIED = "carried over"
@@ -1925,6 +1940,10 @@ class Driver:
                 extra["final"] = final_state(*self.view, self.blockers)
                 if status != "run-blocked" and extra["final"]["blocked"]:
                     message += f" · {final_text(extra['final'])}"
+                # One Merge? per repository on a complete run, none on a stopped one (D-7).
+                extra["final"]["asks"] = rr.final_asks(extra["final"], self.source.read("PLAN.md") or "",
+                                                       rr.load_jsonl(self.dir / QUEUE_FILE))
+                self.review(f"stopped:{status}", extra["final"])
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]
@@ -2587,6 +2606,7 @@ class Driver:
             if conf.get("to_end"):
                 self.drain_queue(sid, source)
             self.classify(sid, entry, ran, source, conf, limit_runs)
+            self.review("running")
         finally:  # every way a stage ends, a git timeout while reading it included
             self.remember(record)
             self.event(f"{sid} finished: {record['outcome']}{where_text(record)}")
@@ -2806,6 +2826,44 @@ class Driver:
         for r in refused:
             self.event(f"{sid} queue refused: {r['why']}")
 
+    def review(self, run: str, final: dict | None = None) -> None:
+        """Regenerate `.plan/RUN-REVIEW.md` under `run: to-end` (D-7): written
+        atomically in the state folder, scanned for token formats (D-16), then
+        committed onto the plan branch and pushed without touching the clone's
+        tree (`run_review.publish`). Never stops the run: a failure is noted."""
+        if not self.to_end or self.source is None:
+            return
+        self.step("regenerating the run review")
+        try:
+            if final is None or self.view is None:
+                self.view = self.source.load()
+            stages, ledger, _ = self.view
+            if final is None:
+                final = final_state(*self.view, self.blockers)
+            text = rr.render(rr.facts(
+                slug=self.slug, run=run, updated=now(), stages=stages, ledger=ledger, final=final,
+                records=self.state.get("stages", []), parked=list(self.parked.values()),
+                queue=rr.load_jsonl(self.dir / QUEUE_FILE), refused=self.state.get("queue_refused", []),
+                resume=RESUME_RUN))
+        except PlanError as e:
+            self.state["review"] = {"published": f"not written: {e}"}
+            return
+        path = self.dir / rr.REVIEW_NAME
+        rr.write_atomic(path, text)
+        hits = token_hits(text)
+        if hits:
+            result = f"not pushed: it carries a token format ({', '.join(hits)})"
+        else:
+            try:  # a git timeout here is noted, never a stop
+                result = (rr.publish(self.repo, self.branch, text) if self.source.remote()
+                          else "not pushed: the plan branch has no remote copy")
+            except (PlanError, OSError, subprocess.SubprocessError) as e:
+                result = f"not pushed: {e}"
+        self.state["review"] = {"file": str(path), "run": run, "updated": now(), "published": result}
+        if result.startswith("not "):
+            self.event(f"run review {result}")
+        self.save()
+
     def park(self, sid: str, why: str, **extra) -> None:
         """Set a unit aside for the run's review: never started or merged again
         this run, and a blocker (D-6), so nothing depending on it starts and
@@ -2901,6 +2959,11 @@ class Driver:
             done += f"merged {', '.join(sorted(self.merged))} into {self.branch}; "
         if self.parked:
             done += "parked " + "; ".join(f"{p['id']} ({p['why']})" for p in self.parked.values()) + "; "
+        if pick["complete"] and self.to_end:  # closeout runs by itself, then one Merge? per repository (D-7)
+            repos = [r["repo"] for r in rr.repositories(self.source.read("PLAN.md") or "")]
+            return self.finish("plan-complete", f"{done}every stage is done or skipped; closeout runs now "
+                               f"with the plan's declared defaults ({CLOSE_RUN_END}), then one Merge? per "
+                               f"repository ({', '.join(repos)}); queued posts wait for that yes")
         if pick["complete"]:
             return self.finish("plan-complete", f"{done}every stage is done or skipped; close the plan "
                                                 "with /plan-staged-rollout:plan-close")

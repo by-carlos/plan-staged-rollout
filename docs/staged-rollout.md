@@ -528,7 +528,7 @@ alone. Then it:
    recommending what the `plan-dir` flag says (`delete` by default), and
    commits only after your OK. Nothing is lost: the full plan history stays
    in git. Keep the folder (`plan-dir: keep`) for a project where the plan
-   doubles as documentation: it is moved to `.plans/<slug>/`, where no later
+   doubles as documentation: it is moved to `docs/plans/<slug>/`, where no later
    plan picks it up;
 4. proposes the PR from `plan-<slug>` to `main`. You review and merge it;
 5. prints **lessons**: three to six blunt one-liners, *For you, next time*

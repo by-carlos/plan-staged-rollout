@@ -419,9 +419,16 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   log or transcript.** — the driver already keeps the final message, capped
   at 500 characters, so the run can say what happened without its context
   growing. Its merge question adds resuming the stage as a `start_session`
-  card, never in the orchestrator's session (the fresh-session rule).
-  Revisit: if 500 characters of last words prove too little to decide on.
-  Source: this pull request
+  card, never in the orchestrator's session (the fresh-session rule). That
+  question recommends the merge only on evidence that the stage finished
+  and only its merge is missing: an open PR, every check passed, no
+  conflict, and last words that report the work done or a merge question;
+  otherwise it recommends resuming the stage first. The orchestrator judges
+  this from `gh` and the last words, not the driver: the checks are read at
+  the moment of the question, not at the halt, and the driver stays free of
+  `gh` calls. Revisit: if 500 characters of last words prove too little to
+  decide on, or if the orchestrator's judgement proves unreliable enough to
+  need a driver status of its own. Source: #454, this pull request
 - **A hung local driver is caught by a watchdog thread inside the driver,
   never by a second background command or a scheduled wake-up.** Every
   status-file write is the main loop's heartbeat. When it is older than

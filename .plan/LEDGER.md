@@ -498,6 +498,11 @@ adapter calls, so the `on_start` pair is sent under the run marker and the
 - `tests/test_whole_run_handoff.py`: checks the wording per section (step bodies located by heading), feeds the example flags line to `run_to_end()`, and pins today's bootstrap sentence verbatim.
 - Not changed: the PLAN.md template's example flags line (`references/templates/PLAN.md`, outside this stage's Artifacts) still lacks `run`; bootstrap writes the line from step 5, so new plans get it regardless.
 
+#### Resumed 2026-12-20
+
+- The first run (local driver, `--unattended --runner local`) opened PR #451 with green checks and left the merge to the driver, as S2's docs describe for `run: to-end`. The driver that ran was the installed plugin 0.26.0, which has no `land()` merge step, so it recorded `stage-stopped` and exited the run. S3 and S5 merged meanwhile and the PR went `CONFLICTING`.
+- Resumed attended: merged `origin/plan-run-to-end` into the stage branch; conflicts in `CHANGELOG.md`, `SKILL.md` and this ledger were additive and kept both sides. Re-ran all four acceptance commands on the merged tree: all pass (full suite: 579 tests, OK).
+
 Actuals: 2026-12-19T14:42:03.054Z → 2026-12-19T14:46:46.878Z · 5 min · tokens in=102 out=22307 cache_read=5311251 cache_write=111935 · subagents=0
 Artifacts check: match
 

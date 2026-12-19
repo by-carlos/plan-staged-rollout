@@ -257,6 +257,18 @@ partly delivers it; `/plan-close` step 3 has the rule). A Jira issue always
 gets `Refs <url>`, because only GitHub closes an issue from a pull request:
 a person moves the Jira ticket to done.
 
+**Issue batches.** `/plan-stages` given only GitHub issue references builds
+a plan with one stage per issue: `scripts/issue_batch.py build` keeps the
+issues the maintainer authored (others are listed as skipped, with the
+reason), orders the stages by the issues' blocks links, classes each one with
+the critical-class rules, and snapshots each issue's AI prompt verbatim into
+its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
+and the `final-merge` word `final_merge.py decide` returns, and lives on one
+integration branch, the plan branch. A run-to-end stage session works from
+the snapshot and fetches no issue text; `issue_batch.py check --park`, run
+before a run starts or resumes, parks a stage whose issue changed since. Jira
+references are refused: batches are GitHub only.
+
 - `mode: direct` by default (state a one-line plan, implement). Use `brainstorm`
   only where the stage has real open design choices. A full brainstorm on a
   mechanical one-liner is pure ceremony.

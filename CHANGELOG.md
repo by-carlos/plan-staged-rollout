@@ -12,6 +12,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A batch of GitHub issues can now become one plan.** Give `/plan-stages`
+  issue references instead of an idea: each issue you authored becomes one
+  stage, ordered by the issues' blocks links, with its AI prompt copied in
+  verbatim at the start; others are listed as skipped. The plan runs to the
+  end on one integration branch, its final PR closes the issues, and an issue
+  edited after the start is parked instead of worked. Jira issues are refused.
 - **A plan can now say how far a run goes: `run: to-end` or `run: watch` on
   its plan flags line.** The local driver reads it in one place; `to-end`
   needs `merge: auto` and is refused without it, and an unknown value is

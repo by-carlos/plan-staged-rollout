@@ -154,7 +154,8 @@ class ChangedIssueParked(unittest.TestCase):
                                             encoding="utf-8")
             entry = plan / "entry.md"
             entry.write_text(ib.park_entries(results), encoding="utf-8")
-            self.assertEqual(ib.parked.cmd_append(plan, str(entry)), 0)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ib.parked.cmd_append(plan, str(entry)), 0)
             text = (plan / "PARKED.md").read_text(encoding="utf-8")
             entries, proposed = text.split("## Proposed issue set")
             self.assertIn(f"### S1: issue {REPO}#20 changed after its snapshot", entries)

@@ -1251,12 +1251,11 @@ class PlanSource:
 
 def unit_class(stage: dict, files: dict, source: PlanSource, frozen: dict) -> dict:
     """A stage's class (`critical_paths.classify`) from its gate and the paths
-    its `## Artifacts` names; a stage file that cannot be read is unclear."""
+    its `## Artifacts` names. A stage file that cannot be read declares no
+    paths, so its gate alone decides (D-4); the diff check still guards its merge."""
     name = files.get(stage["id"], "")
     text = source.read(name) if name else None
-    if text is None:
-        return {"class": "unclear", "why": f"its stage file {name or '(none in the index)'} could not be read"}
-    return cp.classify(stage["gate"], ac.declared_paths(text), frozen)
+    return cp.classify(stage["gate"], ac.declared_paths(text) if text else [], frozen)
 
 
 def unclear_units(stages: list[dict], ledger: dict, source: PlanSource, frozen: dict) -> dict[str, str]:

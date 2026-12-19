@@ -554,6 +554,7 @@ two kinds:
 | A stage worktree still present at closeout | offered for removal when its branch is merged and nothing is unpushed | removed on that same condition; anything else is a **hard stop** |
 | The final review stage's kept-decisions list | asked in one batch | the stage applies its own proposals, and merging the plan→main PR approves them; an ambiguous decisions target is a **hard stop** for that step only |
 | Deleting `.plan/` at closeout | asked | `plan-dir` flag |
+| A partial close of a `run: to-end` plan that stopped on blocked or critical rows | asked once, the carried-over rows listed first | **hard stop** — a stopped run never closes itself |
 | Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it in any mode**, no flag, no override |
 
 Every **`blocked` + runbook** cell above means the record *Recording a block*
@@ -625,6 +626,32 @@ command and, in the desktop app, as a card next to the next-stage cards —
 not only the next stage; bootstrap's whole-run card comes first and starts
 the run right away when wave 0 holds no `human` or `live` stage. A plan with
 no `run` entry, or `run: watch`, keeps today's announcement word for word.
+
+**Outward actions under `run: to-end`: allowed by list, queued, never
+posted by a session.** The local driver launches each stage session in
+`dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in
+`scripts/plan_run_local.py`: the file tools, `Skill`, `Agent`, and `git`,
+`python3` and read-only `gh` and shell commands), `--strict-mcp-config` with
+no servers, and `--setting-sources ""` with the plugin loaded by
+`--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
+rather than replacing them, so a user-level rule would otherwise let an
+issue comment through. Anything not listed is refused: no issue or PR
+comment, no `gh api`, and the PR-landing command is the driver's (above). A
+stage that needs another command is not runnable to the end as it stands.
+The session gets a run marker (`PSR_RUN_MARKER`) and a spool file
+(`PSR_QUEUE_SPOOL`); under the marker the GitHub ticket adapter queues every
+write except `pr-create` and a `--moment on_start` status write, appending
+the item to the spool and printing `QUEUED`. When the session ends, the
+driver moves each item into the run's queue file, `queue.jsonl` beside the
+status file in the clone's git directory (outside `.plan/`, so it survives
+closeout), tagged with the unit that queued it, its target and its full
+text. An item whose target is not one of the plan's own issues (stage
+`Issue:` lines) or PRs (from or into the plan branch), or that carries a
+token format, is refused and named in the events file.
+`plan_run_local.py scan <files>` runs the same token-format scan over any
+text and prints one pass/fail line. Jira writes need an MCP relay, which a
+to-end session does not load. Running the queue belongs to the run review
+and closeout, after the final yes.
 
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
 by a person, always. A `gate: human` stage is never launched unattended, and
@@ -978,6 +1005,20 @@ final PR body so the *why* and the as-built story survive on `main`; deletes
 history remains in git; `plan-dir: keep` instead moves it to `docs/plans/<slug>/`,
 for a plan that doubles as documentation); and proposes the PR from `plan-<slug>` to
 `main` for the human to review and merge.
+
+**Partial close (`run: to-end` only).** A run to the end that stops on blocked
+or critical rows leaves the plan open: the local driver's status file records
+that only an explicit `/plan-close` closes it, and nothing starts closeout by
+itself. That explicit, attended `/plan-close` may close the plan partially.
+Its gate (`plan_run_local.py close-gate`) carries over each `blocked` row or
+`.plan/BLOCKED.md` section, each `human`, `live` or unknown gate, and every
+stage that waits on one: listed first, each becomes a `PARKED.md` entry
+through `parked.py append` and its row is recorded `skipped` with a Result
+starting `carried over`. The final review then runs over the done subset,
+and closeout goes on as above, naming the plan partially closed and the
+carried-over rows first. A stage still runnable or in flight is refused, and
+a plan without `run: to-end` keeps the refusal above (`commands/plan-close.md`,
+step 2).
 
 When the plan belongs to a programme, closeout also removes the plan's own line
 from `PROGRAMME.md` (the last plan removes the file), so the final PR carries

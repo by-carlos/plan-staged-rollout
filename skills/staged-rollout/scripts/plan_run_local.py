@@ -17,6 +17,9 @@ Subcommands:
   status  Print the status file: the stages run so far and those in flight.
   login   Check the launcher, its version and the stage sessions' login, the
           way `run` does before its first stage; starts nothing.
+  close-gate  `/plan-close`'s completion gate over the status table: close,
+          partial (under `run: to-end`) or refused. `--apply` carries a
+          partial close's unfinished rows over. Starts nothing.
 
 Stages side by side. Every stage whose `depends` are all `done` or `skipped`
 is runnable, and the driver keeps several in flight, in index order. Each
@@ -69,6 +72,19 @@ branch holds commits (an open PR has one too) and that it does not name: an
 earlier driver died with it in flight. Such a run writes one notice to the
 events file and to `next` (`notice`): keep the machine awake until the run
 ends. Without the flag every stop above works as it always has.
+
+Partial close (D-6). A stopped run never closes itself: `final` records
+`close` -- an explicit `/plan-close` only -- and the driver never starts
+closeout. `close-gate` is that command's completion gate. Every row `done`
+or `skipped` closes as today. Under `run: to-end`, a plan stopped on
+blocked or critical rows (a `blocked` row or a BLOCKED.md section; a
+`human`, `live` or unknown gate) closes partially: those rows and every
+stage waiting on them are carried over, listed first, each as a parked
+entry added through `parked.py append`, and each row is recorded `skipped`
+with a Result that starts `carried over` -- so the final review stage runs
+over the done subset, and the gate reads the plan as partial from then on.
+A stage still runnable or in flight, or any unfinished row without the
+flag, is refused as today.
 
 The machine's room. Beside stages in flight, one more also starts only while
 fewer than CLAUDE_STAGE_MAX_PARALLEL are running and, when free memory can be
@@ -255,6 +271,29 @@ EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
            "xhigh": "xhigh", "max": "max"}
 PERMISSION_MODES = {"auto", "manual", "acceptEdits", "dontAsk"}
 MODE_ALIASES = {"default": "manual"}  # the SDK reports Manual as `default`
+# Under `run: to-end` (D-5) a stage session is launched on an allow list, not a
+# deny list: `dontAsk` refuses every tool call the list does not name, and the
+# strict, empty MCP configuration loads no server. No `gh` write is listed: an
+# issue comment, an edit, `gh api` and `gh pr merge` are all refused, and the
+# driver merges stage PRs (D-4). The stage PR itself is opened through the
+# ticket adapter, which `python3` reaches. `--allowedTools` adds to the allow
+# rules of the settings files rather than replacing them -- a user-level
+# `Bash(gh issue comment:*)` rule let a comment through in the denied-post
+# check -- so no settings file is loaded (`--setting-sources ""`, managed
+# settings still apply) and this plugin is loaded by its folder instead.
+TO_END_MODE = "dontAsk"
+PLUGIN_ROOT = Path(__file__).resolve().parents[3]
+ALLOWED_TOOLS = (
+    "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "TodoWrite", "Skill", "Agent",
+    "Bash(git *)", "Bash(python3 *)", "Bash(python *)",
+    "Bash(gh pr view *)", "Bash(gh pr list *)", "Bash(gh pr checks *)", "Bash(gh pr diff *)",
+    "Bash(gh issue view *)", "Bash(gh issue list *)", "Bash(gh auth status *)", "Bash(gh repo view *)",
+    "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)",
+    "Bash(sort *)", "Bash(diff *)", "Bash(mkdir *)",
+)
+EMPTY_MCP = '{"mcpServers":{}}'
+RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes
+QUEUE_SPOOL_VAR = "PSR_QUEUE_SPOOL"  # where they append them, for the driver to read after the unit
 PROTECTED = {"main", "master", "release", "trunk", "develop"}
 MIN_VERSION = (2, 1, 268)
 IDLE_MINUTES = 15
@@ -546,7 +585,8 @@ def final_state(stages: list[dict], ledger: dict, blocked: dict, blockers: list[
             entry["gate"] = s["gate"]
         not_run.append(entry)
     return {"done": [s["id"] for s in stages if status[s["id"]] in CLOSED],
-            "blocked": out_blocked, "not_run": not_run, "plan_open": True}
+            "blocked": out_blocked, "not_run": not_run, "plan_open": True,
+            "close": CLOSE_EXPLICIT if (out_blocked or not_run) else "ready"}
 
 
 def final_text(final: dict) -> str:
@@ -562,6 +602,141 @@ def final_text(final: dict) -> str:
              "blocked: " + (", ".join(f"{b['id']} ({b['outcome']})" for b in final["blocked"]) or "none"),
              "not run: " + (", ".join(waits(e) for e in final["not_run"]) or "none")]
     return "; ".join(parts) + "; the plan stays open"
+
+
+# Partial close (D-6): what a stopped run records about closing, and the
+# Result-cell prefix a partial close writes on each row it carries over.
+CLOSE_EXPLICIT = ("explicit: nothing closes this plan but a person's /plan-staged-rollout:plan-close, "
+                  "which closes the finished stages partially and carries the rest over")
+CARRIED = "carried over"
+REVIEW_ID = "SF"
+
+
+def close_gate(plan_text: str, ledger_text: str, blocked_text: str = "") -> dict:
+    """`/plan-close`'s completion gate over the status table (D-6).
+
+    Returns {"verdict": "close" | "partial" | "refused", "run_to_end",
+    "partial": bool, "carried": [...], "pending": [...], "reason"}.
+
+    - `close`: every row is `done` or `skipped`. `partial` is true when a
+      partial close already carried rows over (their Result starts `carried
+      over`), and `carried` lists them.
+    - `partial` (only under `run: to-end`): the run stopped on blocked or
+      critical rows. `carried` lists them first -- a `blocked` row or
+      BLOCKED.md section, then a `human`, `live` or unknown gate -- and then
+      every stage that waits on one, directly or through another, each with
+      `why`. The final review stage is never carried: it runs over the done
+      subset once the rest is carried over (`apply_partial`).
+    - `refused`: an unfinished row without the flag, as today; under the flag,
+      a stage still runnable or in flight (`doing` with no block), which the
+      run or the stage itself finishes first. `pending` names each one.
+
+    Raises PlanError on a bad `run` flag, as `run_to_end()` does.
+    """
+    stages = parse_index(plan_text)
+    to_end = run_to_end(plan_text)
+    ledger, blocked = parse_ledger(ledger_text), parse_blocked(blocked_text)
+    status = {s["id"]: ledger.get(s["id"], {}).get("status", "todo") for s in stages}
+    for sid in blocked:
+        if sid in status and status[sid] not in CLOSED:
+            status[sid] = "blocked"
+    result = {sid: ledger.get(sid, {}).get("result", "") for sid in status}
+    by_id = {s["id"]: s for s in stages}
+    before = [{"id": sid, "name": by_id[sid]["name"], "why": result[sid]} for sid in status
+              if status[sid] == "skipped" and result[sid].lower().startswith(CARRIED)]
+    out = {"run_to_end": to_end, "partial": bool(before), "carried": before, "pending": [], "reason": ""}
+    unfinished = [s for s in stages if status[s["id"]] not in CLOSED]
+    if not unfinished:
+        out["verdict"] = "close"
+        out["reason"] = ("every row is done or skipped; " +
+                         ("the plan closes partially: " + ", ".join(c["id"] for c in before) +
+                          " were carried over" if before else "the plan closes in full"))
+        return out
+
+    def pending(ids) -> list[dict]:
+        return [{"id": s["id"], "name": s["name"], "status": status[s["id"]]} for s in stages if s["id"] in ids]
+
+    if not to_end:
+        out.update(verdict="refused", pending=pending({s["id"] for s in unfinished}),
+                   reason="a row is not done or skipped and the plan does not run to the end: "
+                          "finish or resolve each pending stage first")
+        return out
+    roots_blocked = [s["id"] for s in unfinished if status[s["id"]] == "blocked" and s["id"] != REVIEW_ID]
+    roots_critical = [s["id"] for s in unfinished if status[s["id"]] == "todo" and s["id"] != REVIEW_ID
+                      and s["gate"] not in FIRED_GATES]
+    roots = set(roots_blocked) | set(roots_critical)
+    behind = dependents(stages, roots) - {REVIEW_ID} if roots else set()
+    carried_ids = roots | behind
+    rest = [s["id"] for s in unfinished if s["id"] not in carried_ids and s["id"] != REVIEW_ID]
+    if rest:
+        out.update(verdict="refused", pending=pending(set(rest)),
+                   reason="a stage is still runnable or in flight: a partial close takes only a stopped "
+                          "run, so finish it, or run /plan-run-local again, first")
+        return out
+    if not roots:  # only the final review is left: the ordinary refusal
+        out.update(verdict="refused", pending=pending({REVIEW_ID}),
+                   reason="only the final review stage is left: run it first")
+        return out
+    status_of = {s["id"]: s for s in stages}
+    carried = []
+    for sid in [s["id"] for s in stages if s["id"] in roots_blocked] + \
+               [s["id"] for s in stages if s["id"] in roots_critical]:
+        s = status_of[sid]
+        if sid in roots_blocked:
+            why = "blocked: " + (blocked.get(sid) or result[sid] or "no reason recorded")
+        else:
+            why = f"critical: gate `{s['gate']}`, never run unattended"
+        carried.append({"id": sid, "name": s["name"], "status": status[sid], "why": why})
+    for s in stages:
+        if s["id"] in behind:
+            waits = [d for d in s["depends"] if d in carried_ids]
+            carried.append({"id": s["id"], "name": s["name"], "status": status[s["id"]],
+                            "why": f"not run: waits on {', '.join(waits)}"})
+    out.update(verdict="partial", partial=True, carried=before + carried,
+               reason="the run stopped on blocked or critical stages: an explicit /plan-close carries "
+                      "them over, then the final review runs over the done subset")
+    out["to_carry"] = [c["id"] for c in carried]
+    return out
+
+
+def parked_entries(gate: dict, files: dict[str, str], day: str) -> str:
+    """One `PARKED.md` entry per row the partial close carries over, in the
+    shape `parked.py append` takes."""
+    blocks = []
+    for c in gate["carried"]:
+        if c["id"] not in gate.get("to_carry", []):
+            continue
+        where = f" (stage file `{files[c['id']]}`)" if files.get(c["id"]) else ""
+        blocks.append("\n".join([
+            f"### Carried over by a partial close: {c['name']}",
+            f"- **From:** {c['id']} · {day}",
+            (f"- **What:** the stage {c['name']}{where} was not finished when the plan closed: "
+             f"{c['why']}. Its Goal and unticked Steps are the work left, and its stage branch or "
+             "PR, if one exists, holds what was done."),
+            ("- **Why parked:** the run stopped short of it and a person closed the plan partially with "
+             "an explicit /plan-close; it carries over to a later plan or a ticket."),
+        ]))
+    return "\n\n".join(blocks) + ("\n" if blocks else "")
+
+
+def carry_rows(ledger_text: str, gate: dict, day: str) -> str:
+    """The ledger with each row the partial close carries over recorded
+    `skipped`, unverified, with a Result that starts `carried over`."""
+    why = {c["id"]: c["why"] for c in gate["carried"] if c["id"] in gate.get("to_carry", [])}
+    out, section = [], None
+    for line in ledger_text.splitlines(keepends=True):
+        if line.startswith("## "):
+            section = line[3:].strip()
+        if section == "Status" and line.startswith("|"):
+            cells = split_row(line)
+            m = STAGE_RE.match(cells[0]) if len(cells) > 1 else None
+            if m and m.group(1) in why:
+                text = f"{CARRIED} ({why[m.group(1)]})".replace("|", "/")
+                cells = [cells[0], "skipped", "no", day, text] + cells[5:]
+                end = "\r\n" if line.endswith("\r\n") else "\n"
+                line = "| " + " | ".join(cells) + " |" + end
+        out.append(line)
+    return "".join(out)
 
 
 def next_to_start(candidates: list[dict], running: list[dict]) -> dict | None:
@@ -1036,9 +1211,18 @@ def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
         cmd += ["--effort", effort]
     cmd += ["--output-format", "stream-json", "--verbose",
             "--permission-prompts", "none", "--permission-mode", conf["mode"]]
+    if conf.get("to_end"):  # the allow list (D-5); both list flags take several values, so a `--` flag follows each
+        cmd += ["--setting-sources", "", "--plugin-dir", str(PLUGIN_ROOT),
+                "--allowedTools", *ALLOWED_TOOLS, "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if conf["budget"]:
         cmd += ["--max-budget-usd", conf["budget"]]
     return cmd
+
+
+def to_end_conf(conf: dict) -> dict:
+    """The settings a `run: to-end` stage session launches with: the allow list
+    in `dontAsk`, whatever CLAUDE_STAGE_PERMISSION_MODE says (D-5)."""
+    return {**conf, "mode": TO_END_MODE, "to_end": True}
 
 
 def check_init(init: dict, stage: dict, conf: dict) -> list[str]:
@@ -1057,6 +1241,105 @@ def check_init(init: dict, stage: dict, conf: dict) -> list[str]:
     if want and effort and effort != want:
         problems.append(f"effort {effort!r}, asked {want!r}")
     return problems
+
+
+# --- queued outward writes (D-5) -----------------------------------------------
+# Token formats scanned for before anything is queued (D-16): a match refuses
+# the item, and `scan` gives a pass/fail line for text a stage records.
+TOKEN_FORMATS = (
+    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})")),
+    ("Anthropic key", re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}")),
+    ("AWS access key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
+    ("GitLab token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
+)
+ISSUE_VALUE_RE = re.compile(r"^(?:#|([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/issues/)(\d+)/?$")
+
+
+def token_hits(text: str) -> list[str]:
+    """The token formats found in `text`, by name; empty when it is clean."""
+    return [name for name, rx in TOKEN_FORMATS if rx.search(text or "")]
+
+
+def stage_issue_target(text: str, repo: str) -> tuple[str, int] | None:
+    """A stage file's GitHub `Issue:` line as (repo, number): the first line
+    above the first `##` heading that starts with `Issue:`. None without one,
+    and for a Jira URL (Jira is reached only through MCP, which a to-end
+    session does not load)."""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            return None
+        if line.startswith("Issue:"):
+            m = ISSUE_VALUE_RE.match(line[len("Issue:"):].strip())
+            if not m:
+                return None
+            return ((m.group(1) or m.group(2) or repo).lower(), int(m.group(3)))
+    return None
+
+
+def plan_prs(prs: list[dict], branch: str) -> set[int]:
+    """The plan's own pull requests: from the plan branch or a stage branch of
+    it, or into the plan branch."""
+    return {int(pr["number"]) for pr in prs
+            if pr.get("baseRefName") == branch or pr.get("headRefName") == branch
+            or str(pr.get("headRefName", "")).startswith(f"{branch}-s")}
+
+
+def read_spool(path: Path) -> list:
+    """The items one stage session's adapters queued, one JSON object per
+    line; a line that is not one is kept as its raw text, to be refused."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return []
+    items = []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+        except ValueError:
+            item = None
+        items.append(item if isinstance(item, dict) else line)
+    return items
+
+
+def queue_entry(item, unit: str, own: set[tuple[str, int]]) -> tuple[dict | None, str | None]:
+    """One queued write as the driver records it, or why it is refused. Only
+    the plan's own issues and PRs can be targeted, and an item carrying a
+    token format is never queued (D-16). The unit is the driver's, never the
+    session's own claim."""
+    if not isinstance(item, dict):
+        return None, "an unreadable queue line"
+    op = str(item.get("op") or "write")
+    repo, number = str(item.get("repo") or "").lower(), item.get("number")
+    try:
+        number = int(number) if number is not None else None
+    except (TypeError, ValueError):
+        number = None
+    if not repo or number is None:
+        return None, f"{op} names no existing issue or PR, and only the plan's own can be targeted"
+    if (repo, number) not in own:
+        return None, f"{op} on {repo}#{number}: not one of the plan's own issues or PRs"
+    hits = token_hits(json.dumps(item, ensure_ascii=False))
+    if hits:
+        return None, f"{op} on {repo}#{number}: carries a token format ({', '.join(hits)})"
+    return {"unit": unit, "target": f"{repo}#{number}", "op": op, "text": str(item.get("text") or ""),
+            "moment": item.get("moment"), "argv": item.get("argv") or [], "files": item.get("files") or {},
+            "queued": now()}, None
+
+
+def append_queue(path: Path, entries: list[dict]) -> None:
+    """Add entries to the run's queue file, one JSON object per line."""
+    if not entries:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        for entry in entries:
+            fh.write(json.dumps(entry, ensure_ascii=True) + "\n")
 
 
 # --- git and files ------------------------------------------------------------
@@ -1188,6 +1471,8 @@ def default_branch(repo: Path) -> str:
 
 USAGE_FILE = "usage.json"     # the stage sessions' latest readings, for the in-stage check
 WRAP_SUFFIX = ".wrap.json"    # <id>.wrap.json: the in-stage check told that stage to wrap up
+QUEUE_FILE = "queue.jsonl"    # the run's queued outward writes (D-5): driver-owned, outside `.plan/`
+SPOOL_SUFFIX = ".spool.jsonl"  # <id>.spool.jsonl: the writes one stage session's adapters queued
 
 
 def read_marker(path: Path) -> dict | None:
@@ -2043,6 +2328,8 @@ class Driver:
         self.source = source
         self.state["run_to_end"] = self.to_end
         if self.to_end:
+            conf = to_end_conf(conf)  # the allow-list launch (D-5)
+            self.state["settings"]["mode"] = conf["mode"]
             self.step("freezing the critical list")
             stopped = self.freeze(source, bool(first))
             if stopped:
@@ -2185,6 +2472,10 @@ class Driver:
         with self.lock:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
+        if conf.get("to_end"):  # its ticket adapters queue their writes there (D-5)
+            spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
+            spool.unlink(missing_ok=True)
+            env.update({RUN_MARKER_VAR: sid, QUEUE_SPOOL_VAR: str(spool)})
         with self.lock:  # from here, each new reading's change is shared with this stage too
             self.shares.pop(sid, None)
             self.metering.append(sid)
@@ -2293,6 +2584,8 @@ class Driver:
             self.state["in_flight"].remove(record)
             self.state["stages"].append(record)
         try:
+            if conf.get("to_end"):
+                self.drain_queue(sid, source)
             self.classify(sid, entry, ran, source, conf, limit_runs)
         finally:  # every way a stage ends, a git timeout while reading it included
             self.remember(record)
@@ -2467,6 +2760,52 @@ class Driver:
                 self.park(sid, f"found unclear mid-run: {c['why']}; not started")
         return kept
 
+    def own_targets(self, source: PlanSource) -> set[tuple[str, int]]:
+        """The plan's own issues (stage `Issue:` lines) and PRs, as (repo, number)."""
+        r = self.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+        repo = (r.stdout or "").strip().lower() if r.returncode == 0 else ""
+        own: set[tuple[str, int]] = set()
+        for name in index_files(source.read("PLAN.md") or "").values():
+            target = stage_issue_target(source.read(name) or "", repo)
+            if target:
+                own.add(target)
+        if repo:
+            r = self.gh("pr", "list", "--state", "all", "--limit", "500",
+                        "--json", "number,headRefName,baseRefName")
+            try:
+                prs = json.loads(r.stdout or "[]") if r.returncode == 0 else []
+            except ValueError:
+                prs = []
+            own |= {(repo, n) for n in plan_prs(prs, self.branch)}
+        return own
+
+    def drain_queue(self, sid: str, source: PlanSource) -> None:
+        """Move what a finished session's adapters queued into the run's queue
+        file, tagged with its unit; refuse what targets anything but the
+        plan's own issues and PRs, or carries a token format (D-5, D-16)."""
+        spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
+        items = read_spool(spool)
+        if not items:
+            spool.unlink(missing_ok=True)
+            return
+        self.step(f"queuing {sid}'s outward writes")
+        own = self.own_targets(source)
+        queued, refused = [], []
+        for item in items:
+            entry, why = queue_entry(item, sid, own)
+            if entry:
+                queued.append(entry)
+            else:
+                refused.append({"unit": sid, "why": why})
+        append_queue(self.dir / QUEUE_FILE, queued)
+        spool.unlink(missing_ok=True)
+        self.state.setdefault("queue_refused", []).extend(refused)
+        self.state["queue_file"] = str(self.dir / QUEUE_FILE)
+        if queued:
+            self.event(f"{sid} queued {len(queued)} outward write{'s' if len(queued) > 1 else ''}")
+        for r in refused:
+            self.event(f"{sid} queue refused: {r['why']}")
+
     def park(self, sid: str, why: str, **extra) -> None:
         """Set a unit aside for the run's review: never started or merged again
         this run, and a blocker (D-6), so nothing depending on it starts and
@@ -2570,7 +2909,8 @@ class Driver:
             if final["blocked"]:  # the run stops with the plan open; nothing is closed (D-6)
                 return self.finish("run-blocked", f"{done}nothing more is runnable; {final_text(final)}. "
                                    "Clear each blocked stage, then run /plan-run-local again "
-                                   "(`driver run --resume`) to carry on")
+                                   "(`driver run --resume`) to carry on, or close what is done "
+                                   "with an explicit /plan-staged-rollout:plan-close (a partial close)")
         if pick["gated"]:
             named = ", ".join(f"{g['id']} (gate {g['gate']})" for g in pick["gated"])
             return self.finish("gated", f"{done}left for a person: {named}")
@@ -2616,6 +2956,8 @@ def cmd_next(args: argparse.Namespace) -> int:
                     "patterns": len(frozen["entries"]),
                     "unclear": [{"id": k, "why": v} for k, v in unclear.items()]}
     conf = settings(dict(os.environ))
+    if to_end:
+        conf = to_end_conf(conf)
     at = time.time()
     usage = {w: current(r, at) for w, r in seed_readings(args).items()}
     out = {"plan_branch": branch, "gated": pick["gated"], "waiting": pick["waiting"],
@@ -2654,6 +2996,24 @@ LOGIN_LINES = {
                    "saved in your Windows user environment logs them in: the driver reads it "
                    "into the stage sessions' environment only, and never prints or writes it"),
 }
+
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    """The token-format scan (D-16) over files: one pass/fail line, naming
+    only the file and the format on a failure, never the text."""
+    found = []
+    for name in args.files:
+        try:
+            text = Path(name).read_text(encoding="utf-8", errors="replace")
+        except OSError as e:
+            print(f"token-scan: fail · {name} could not be read ({e.strerror})")
+            return 1
+        found += [f"{name}: {fmt}" for fmt in token_hits(text)]
+    if found:
+        print("token-scan: fail · " + "; ".join(found))
+        return 1
+    print(f"token-scan: pass · {len(args.files)} file{'s' if len(args.files) != 1 else ''}, no token format found")
+    return 0
 
 
 def cmd_login(args: argparse.Namespace) -> int:
@@ -2717,11 +3077,49 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_close_gate(args: argparse.Namespace) -> int:
+    """Print `close_gate()`'s verdict as JSON; with `--apply`, carry a
+    partial close's rows over: the parked entries through `parked.py
+    append` first (nothing else is written when it refuses), then the
+    ledger rows. Exit 0 close or partial, 1 refused, 2 a failure."""
+    plan_dir = Path(args.repo) / PLAN_DIR
+    read = lambda name: (plan_dir / name).read_text(encoding="utf-8") if (plan_dir / name).is_file() else ""
+    plan_text, ledger_text = read("PLAN.md"), read("LEDGER.md")
+    if not plan_text or not ledger_text:
+        raise PlanError(f"{plan_dir} has no PLAN.md or LEDGER.md")
+    gate = close_gate(plan_text, ledger_text, read("BLOCKED.md"))
+    if args.apply:
+        if gate["verdict"] != "partial":
+            print(json.dumps(gate, indent=2))
+            print(f"plan_run_local.py: nothing to carry over: the verdict is {gate['verdict']}", file=sys.stderr)
+            return 1 if gate["verdict"] == "refused" else 2
+        day = args.date or datetime.now().strftime("%Y-%m-%d")
+        entries = parked_entries(gate, index_files(plan_text), day)
+        parked = plan_dir / "parked.py"
+        if not parked.is_file():
+            parked = Path(__file__).resolve().parent / "parked.py"
+        done = subprocess.run([sys.executable, str(parked), "append", "--plan-dir", str(plan_dir),
+                               "--file", "-"], check=False, input=entries, capture_output=True, text=True,
+                              encoding="utf-8")
+        if done.returncode != 0:
+            print(json.dumps(gate, indent=2))
+            print(f"plan_run_local.py: parked.py append refused, nothing written: "
+                  f"{(done.stderr or done.stdout).strip()}", file=sys.stderr)
+            return 2
+        (plan_dir / "LEDGER.md").write_bytes(carry_rows(ledger_text, gate, day).encode("utf-8"))
+        gate["applied"] = {"parked": gate["to_carry"], "skipped": gate["to_carry"], "date": day}
+    print(json.dumps(gate, indent=2))
+    return 1 if gate["verdict"] == "refused" else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="plan_run_local.py", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     login = sub.add_parser("login", help="check the launcher and the stage sessions' login; runs nothing")
     login.set_defaults(fn=cmd_login)
+    scan = sub.add_parser("scan", help="scan files for token formats (D-16): one pass/fail line; exit 1 on a find")
+    scan.add_argument("files", nargs="+", help="the files to scan: a queue file, a notes block, a PR body")
+    scan.set_defaults(fn=cmd_scan)
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
                             ("status", cmd_status, "print the status file")):
@@ -2747,6 +3145,12 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("--ignore-usage-gate", action="store_true",
                             help="start stages the usage gate would hold; the final STATUS line "
                                  "names them. The machine's room still applies")
+    gate = sub.add_parser("close-gate", help="/plan-close's completion gate: close, partial or refused")
+    gate.add_argument("--repo", default=".", help="the clone, on the plan branch")
+    gate.add_argument("--apply", action="store_true",
+                      help="carry a partial close's rows over: a parked entry each, then the row skipped")
+    gate.add_argument("--date", metavar="YYYY-MM-DD", help="the date written on the rows and entries")
+    gate.set_defaults(fn=cmd_close_gate)
     return p
 
 

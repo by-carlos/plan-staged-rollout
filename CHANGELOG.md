@@ -38,6 +38,21 @@ elsewhere. See 0.4.0 for the split.
   every stage offer `/plan-staged-rollout:plan-run-local` — printed, and as a
   desktop-app card beside the next-stage cards — not only the next stage.
   Plans with no `run` entry keep today's wording.
+- **A `run: to-end` run cannot post anywhere by itself.** Its stage sessions
+  start with an allow list: commands that are not listed are refused, no
+  settings file adds rules of its own, and no MCP server loads. Issue comments
+  and status changes the ticket adapter would post are queued instead, in a
+  file the driver keeps outside `.plan/`, tagged with the stage that asked;
+  only the plan's own issues and pull requests can be targeted, and text that
+  looks like a token is refused. The ticket move at a stage's start still
+  goes out. Plans without `run: to-end` launch exactly as before.
+- **A `run: to-end` plan that stopped on blocked or critical stages can be
+  closed partially, but only when you ask.** The run never closes itself: it
+  leaves the plan open and says so. An explicit `/plan-close` then carries
+  the unfinished stages over, listed first, each as a parked-work entry, so
+  the final review runs over what was finished and the closeout goes on from
+  there. A plan without `run: to-end` is still refused until every stage is
+  done or skipped.
 
 ## [0.26.0] - 2026-12-19
 

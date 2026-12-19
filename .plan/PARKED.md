@@ -63,6 +63,16 @@ per entry:
 - **Why parked:** `commands/plan-run-local.md` is outside S2's Artifacts.
 - **Went to:**
 
+### Let a run-to-end plan add commands to the stage sessions' allow list
+- **From:** S3 · 2026-12-20
+- **What:** Under `run: to-end` the local driver launches stage sessions with a fixed `--allowedTools` list (`ALLOWED_TOOLS` in `skills/staged-rollout/scripts/plan_run_local.py`): file tools, `git`, `python3`, read-only `gh` and a few read-only shell commands. A repository whose checks need another tool (npm, dotnet, make, cargo) cannot run them in a to-end session, so its stages fail their Acceptance or block. Add a way for a plan or repository to name extra allowed commands (a plan flag, a `CLAUDE_STAGE_*` setting, or a line beside the `Critical:` list), validated so that no outward-posting command (`gh` writes, `gh api`, a shell wrapper) can be added.
+- **Why parked:** out of scope for the allow-list stage, which only had to make the launch exclusive; no stage of this plan adds a setting for it.
+
+### Close the interpreter gap in the run-to-end allow list
+- **From:** S3 · 2026-12-20
+- **What:** The run-to-end allow list allows `Bash(python3 *)` and `Bash(git *)`, and either can start any program (a script calling `gh`, a git alias with `!`), so a session that tries can still post outside the queue; only the ticket adapters' own queueing under the run marker holds for ticket writes. Options: a sandboxed launch, a `gh` shim on the session's PATH that refuses writes under the marker, or narrower git patterns. Measure each against a headless check like the stage's denied-post check (a session that tries to post through a Python one-liner must be refused).
+- **Why parked:** a hardening beyond the stage's allow-list contract (D-5 accepts that adapter subprocess calls match no `gh` pattern); needs its own design.
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

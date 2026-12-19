@@ -591,6 +591,30 @@ up) first sets aside every unfinished stage whose stage branch holds commits
 the operator to keep the machine awake until the run ends. The concurrency
 rules (the ramp-up, the room check, never two `live` stages) do not change.
 
+**Critical work under `run: to-end`.** A run to the end never starts a
+critical unit and never merges a stage whose diff touches a critical path.
+The class comes from the stage's `gate`: `auto` and `local` are standard,
+`live` and `human` critical, anything else unclear. The local driver freezes
+a critical list at the run's start — the plugin's risk paths, an
+agent-control class (`.claude/`, `.mcp.json`, hook folders, `CLAUDE.md` in
+any folder) and `Critical:` lines from the plan, the repository and the
+owner; [`references/risk-paths.md`](references/risk-paths.md) is the format
+and the only list. It is anchored to the default branch's commit at the start
+and rebuilt from that anchor on every check and on `--resume`, so nothing a
+stage edits mid-run changes it. A standard-gated stage whose `## Artifacts`
+name a critical path is **unclear**: the start notice names it, it defaults
+to `human` and is not started, and one found unclear mid-run is parked.
+Under `run: to-end` a stage session opens its stage PR and leaves it — **the
+driver merges, the session never does**: after the session ends, the driver
+checks the pushed branch with `git diff --no-renames --name-status
+<merge-base>..<head>` (a rename is a delete plus an add; mode and type
+changes are listed) against the frozen list. A match leaves the PR open and
+parks the stage with one result line naming the path; no match and green
+required checks, and the driver squash-merges the stage PR into the plan
+branch, pinned to the head it checked. The `done` row then follows from the
+next preflight, as for any PR merged outside a session. A stage in another
+repository is not merged this way.
+
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
 by a person, always. A `gate: human` stage is never launched unattended, and
 neither is a `gate: live` one, nor a `gate: local` one by any runner but

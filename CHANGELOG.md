@@ -24,6 +24,13 @@ elsewhere. See 0.4.0 for the split.
   and the plan left open. After a driver crash, `driver run --resume` sets
   aside any stage left half-done instead of running over it. Plans without
   the flag stop at the first blocker as before.
+- **A `run: to-end` run keeps critical work out.** The local driver freezes a
+  critical list at the start (the plugin's risk paths, the files that steer
+  the agent, and `Critical:` lines from the plan, the repository and the
+  owner), never starts a stage that is critical or unclear, and checks each
+  stage's diff before it merges the stage PR into the plan branch itself; a
+  diff touching the list leaves the PR open and the stage parked. Plans
+  without `run: to-end` are unchanged.
 
 ## [0.26.0] - 2026-12-19
 

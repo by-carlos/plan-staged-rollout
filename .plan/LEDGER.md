@@ -14,7 +14,7 @@ protocol, finish protocol).
 
 | Stage | Status | Verified | Date | Result |
 |---|---|---|---|---|
-| S0 Opt-in flag contract and starting state | todo | — | — | — |
+| S0 Opt-in flag contract and starting state | doing | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | todo | — | — | — |
 | S2 Critical class, frozen list and diff check | todo | — | — | — |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
@@ -228,6 +228,9 @@ Starting state above lists every command for home, tensei and claude-lab, each w
 - Docs: `SKILL.md` › Unattended mode gets a *The `run` flag* paragraph; the plan template's flags paragraph defines `run` (absent = `watch`, today's behaviour). The template's example flags line is unchanged: writing `run: to-end` on new plans is S4's.
 - `DECISIONS.md` › Running stages: one entry (D-3 / D-13); `CHANGELOG.md`: a new `## [Unreleased]` › Added line.
 - Starting state for tensei and claude-lab ran in throwaway detached worktrees of each `origin/plan-run-to-end` (removed after); both clones were on `main`, which differs from the plan branch.
+
+Actuals: 2026-12-19T10:20:40.452Z → 2026-12-19T10:28:04.513Z · 7 min · tokens in=94 out=24813 cache_read=5906993 cache_write=156758 · subagents=0
+Artifacts check: match
 
 
 ### S1 Driver continues past blockers

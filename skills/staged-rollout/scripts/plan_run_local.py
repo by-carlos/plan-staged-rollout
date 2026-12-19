@@ -211,6 +211,7 @@ NO_VALUE = {"", "—", "-", "–"}
 CLOSED = {"done", "skipped"}
 FIRED_GATES = {"auto", "local"}  # an absent gate reads as auto
 KNOWN_GATES = {"auto", "local", "human", "live"}
+RUN_VALUES = {"to-end": True, "watch": False}  # the `run` plan flag (D-3); absent reads as off
 EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
            "xhigh": "xhigh", "max": "max"}
 PERMISSION_MODES = {"auto", "manual", "acceptEdits", "dontAsk"}
@@ -305,6 +306,51 @@ def parse_index(text: str) -> list[dict]:
     if header is None or not stages:
         raise PlanError("the stage index has no rows")
     return stages
+
+
+def parse_plan_flags(text: str) -> dict[str, str]:
+    """Entries of the `Plan flags:` line under the stage index, key -> value.
+
+    The line reads `` Plan flags: `run: to-end` · `merge: auto` · ... ``;
+    keys and values are lower-cased and backticks dropped. No line, or no
+    entries on it, is an empty dict: every flag then takes its default.
+    """
+    for line in text.splitlines():
+        if not line.startswith("Plan flags:"):
+            continue
+        flags = {}
+        for entry in line[len("Plan flags:"):].split("·"):
+            key, sep, value = entry.strip().strip("`").partition(":")
+            if sep and key.strip():
+                flags[key.strip().lower()] = value.strip().strip("`").lower()
+        return flags
+    return {}
+
+
+def run_to_end(plan_text: str) -> bool:
+    """Is this run opted in to run-to-the-end (the `run` plan flag, D-3)?
+
+    `run: to-end` is on; `run: watch`, or no `run` entry -- every plan
+    scaffolded before the flag existed -- is off and runs as today. An
+    unknown value is refused and named, and so is `run: to-end` without
+    `merge: auto`, which it needs. Later stages call this; none re-parses
+    the line.
+    """
+    flags = parse_plan_flags(plan_text)
+    value = flags.get("run", "")
+    if value in NO_VALUE:
+        return False
+    if value not in RUN_VALUES:
+        raise PlanError(f"plan flag `run: {value}` is not one of "
+                        f"{', '.join(f'`run: {v}`' for v in sorted(RUN_VALUES))}")
+    if not RUN_VALUES[value]:
+        return False
+    merge = flags.get("merge", "")
+    if merge != "auto":
+        found = "no `merge` entry" if merge in NO_VALUE else f"`merge: {merge}`"
+        raise PlanError(f"plan flag `run: to-end` needs `merge: auto` on the plan flags "
+                        f"line, which has {found}: the `merge: auto` flag is missing")
+    return True
 
 
 def parse_ledger(text: str) -> dict:

@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **A plan can now say how far a run goes: `run: to-end` or `run: watch` on
+  its plan flags line.** The local driver reads it in one place; `to-end`
+  needs `merge: auto` and is refused without it, and an unknown value is
+  refused and named. A plan with no `run` entry, which is every plan made
+  before this, behaves exactly as before. The behaviours `to-end` switches on
+  arrive in later changes.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added

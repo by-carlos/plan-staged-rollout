@@ -564,6 +564,19 @@ plan branch through `.plan/BLOCKED.md`. The distinction matters more unattended
 than anywhere else: a runbook left on an unmerged branch with nothing on the
 plan branch pointing at it is one the next pass never reads.
 
+**The `run` flag: run to the end, or watch.** The plan flags line may carry
+`run: to-end` or `run: watch`. `to-end` opts the plan's runs in to going on
+to the end — continuing past blockers to one end-of-run review — and needs
+`merge: auto` beside it; `watch` keeps today's behaviour, where a run stops
+at the first stage that needs a person.
+**A plan with no `run` entry reads as `watch` and behaves exactly as today**,
+which is every plan scaffolded before the flag. A `run: to-end` plan without
+`merge: auto` is refused with a message naming the missing flag, and an
+unknown value is refused and named. The flag is read in one place,
+`run_to_end()` in `scripts/plan_run_local.py`; every behaviour a `to-end` run
+changes asks that function and never re-parses the line. It selects how far a
+run goes, never what a run may do: everything below still holds.
+
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
 by a person, always. A `gate: human` stage is never launched unattended, and
 neither is a `gate: live` one, nor a `gate: local` one by any runner but

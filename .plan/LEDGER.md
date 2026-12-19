@@ -14,7 +14,7 @@ protocol, finish protocol).
 
 | Stage | Status | Verified | Date | Result |
 |---|---|---|---|---|
-| S0 Opt-in flag contract and starting state | todo | — | — | — |
+| S0 Opt-in flag contract and starting state | doing | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | todo | — | — | — |
 | S2 Critical class, frozen list and diff check | todo | — | — | — |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
@@ -62,7 +62,176 @@ block per stage; sessions read only the blocks of their `depends` stages.
 ### S0 Opt-in flag contract and starting state
 
 #### Starting state
-_(recorded by S0 before its first change)_
+
+##### home (plan-staged-rollout)
+
+Commit: 124bf899ce1bf269f580022e51e9c6f0c66da421
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 -m unittest discover -s scripts/tests` — pass
+
+  ```
+  .......
+  ----------------------------------------------------------------------
+  Ran 7 tests in 0.131s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
+
+  ```
+  .....................................................................multi-repo: STOP · this plan lists other repositories in PLAN.md's `## Repositories`, and /plan-run-cloud does not run multi-repository plans: a cloud session holds one repository only. Run it on this machine with /plan-run-local, or stage by stage with /stage-run.
+  ...........................................................................................................................................................................................................................................................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 495 tests in 58.310s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/scripts/tests` — pass
+
+  ```
+  .......................................................................................................
+  ----------------------------------------------------------------------
+  Ran 103 tests in 0.648s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/tests` — pass
+
+  ```
+  .................................................................................................................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 241 tests in 1.615s
+  
+  OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+##### tensei
+
+Commit: b7e4c5688f986c0c2274df1b119315cedbdf3813
+
+- `claude plugin validate .` — pass
+
+  ```
+  ℹ Advice (does not change the verdict):
+  
+    ❯ <worktree>/README.md: This README has no line that installs "tensei" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+        /plugin install tensei --marketplace <owner>/<repo>
+  
+  ✔ Validation passed with warnings
+  ```
+
+- `claude plugin test .` — pass
+
+  ```
+  (pass) the gate's turn state > counts agent launches per turn, not workflows [0.37ms]
+  (pass) the gate's turn state > an answer after a refusal lets launches through until that turn ends [0.43ms]
+  
+   62 pass
+   0 fail
+  Ran 62 tests across 5 files. [0.08s]
+  ```
+
+- `python tests/check-plugin.py` — pass
+
+  ```
+  check-plugin: all invariants hold
+  ```
+
+- `python tests/check-changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+- `python tests/check-vendored.py` — pass
+
+  ```
+  check-vendored: 2 pinned file(s) match (local copies).
+  ```
+
+##### claude-lab
+
+Commit: 9f6f5d1fdaeeebc7175616ef65a29b9c8d59c5ba
+
+- `python3 scripts/validate_plugins.py` — pass
+
+  ```
+  validate-plugins: OK
+  ```
+
+#### Acceptance evidence
+
+Starting state above lists every command for home, tensei and claude-lab, each with a result and an output tail.
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_run_flag*.py' -v` — pass
+
+  ```
+  test_absent_is_off (test_run_flag.RunFlagTest.test_absent_is_off) ... ok
+  test_existing_fixtures_unchanged (test_run_flag.RunFlagTest.test_existing_fixtures_unchanged)
+  Every fixture plan scaffolded before the flag reads as off and parses as before. ... ok
+  test_parse_plan_flags (test_run_flag.RunFlagTest.test_parse_plan_flags) ... ok
+  test_to_end_with_merge_auto_is_on (test_run_flag.RunFlagTest.test_to_end_with_merge_auto_is_on) ... ok
+  test_to_end_with_merge_manual_is_refused (test_run_flag.RunFlagTest.test_to_end_with_merge_manual_is_refused) ... ok
+  test_to_end_without_merge_is_refused (test_run_flag.RunFlagTest.test_to_end_without_merge_is_refused) ... ok
+  test_unknown_value_is_refused_and_named (test_run_flag.RunFlagTest.test_unknown_value_is_refused_and_named) ... ok
+  test_watch_is_off (test_run_flag.RunFlagTest.test_watch_is_off) ... ok
+  
+  ----------------------------------------------------------------------
+  Ran 8 tests in 0.001s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_plan_run_local.py'` — pass
+
+  ```
+  ............................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 156 tests in 47.421s
+  
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+- Whole skill suite (not required): `python3 -m unittest discover -s skills/staged-rollout/tests` — pass, 503 tests (495 at the starting state + 8 new).
+
+#### As built
+
+- `plan_run_local.py`: `RUN_VALUES`, `parse_plan_flags(text)` (the `Plan flags:` line as a lower-cased dict; no line = `{}`) and `run_to_end(plan_text) -> bool`. Absent / `run: watch` → `False`; `run: to-end` + `merge: auto` → `True`; `to-end` with any other or no `merge` → `PlanError` naming the missing `merge: auto`; an unknown value → `PlanError` naming it and the valid values.
+- Not wired into the driver loop yet: the driver had no plan-flags parsing before this stage, and a new stop status would need `commands/plan-run-local.md` and `docs/reference.md`, outside this stage's Artifacts. S1 (and S2–S4) call `run_to_end(source.read("PLAN.md") or "")` where they need it and turn a `PlanError` into their own stop.
+- Docs: `SKILL.md` › Unattended mode gets a *The `run` flag* paragraph; the plan template's flags paragraph defines `run` (absent = `watch`, today's behaviour). The template's example flags line is unchanged: writing `run: to-end` on new plans is S4's.
+- `DECISIONS.md` › Running stages: one entry (D-3 / D-13); `CHANGELOG.md`: a new `## [Unreleased]` › Added line.
+- Starting state for tensei and claude-lab ran in throwaway detached worktrees of each `origin/plan-run-to-end` (removed after); both clones were on `main`, which differs from the plan branch.
+
+Actuals: 2026-12-19T10:20:40.452Z → 2026-12-19T10:28:04.513Z · 7 min · tokens in=94 out=24813 cache_read=5906993 cache_write=156758 · subagents=0
+Artifacts check: match
+
 
 ### S1 Driver continues past blockers
 _(empty)_

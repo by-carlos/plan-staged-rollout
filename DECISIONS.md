@@ -632,6 +632,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   through `gh` (absent in the cloud). Revisit: if a permission rule must
   gate these pushes, or a stage's evidence ever reaches the plan branch
   without its PR. Source: #430
+- **A plan opts in to running to the end with `run: to-end` on its plan flags
+  line, which needs `merge: auto`; `run: watch`, or no `run` entry, is today's
+  behaviour. One function, `run_to_end()` in `plan_run_local.py`, reads the
+  flag; every behaviour it switches asks that function.** — the plugin is
+  published and plans are in flight, so a plan that never set the flag must
+  run exactly as before; one reader keeps later behaviours from parsing the
+  line differently. A `to-end` plan without `merge: auto` and an unknown value
+  are refused and named, never read as off. Rejected: an opt-in flag nobody
+  sets as the only route (new plans are asked at creation instead); flipping
+  every plan, in-flight ones included; a launch-time choice, which records
+  nothing in the plan; one flag per behaviour. Revisit: if real runs show a
+  behaviour that should be switched separately. Source: plan `run-to-end`,
+  D-3
 
 ## Multi-repository plans
 

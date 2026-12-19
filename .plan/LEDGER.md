@@ -20,7 +20,7 @@ protocol, finish protocol).
 | S3 Allow-list launch and queued posts | done | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
 | S4 Run-to-end default and whole-run handoff | done | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
-| S6 Issue batches become a plan | doing | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
+| S6 Issue batches become a plan | done | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
 | S8 Run review file and single final ask | todo | — | — | — |

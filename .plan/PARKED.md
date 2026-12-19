@@ -85,6 +85,18 @@ per entry:
 - **Why parked:** found while resuming S4; no stage of this plan has the driver launch contract in its Artifacts, and it is a fix to the driver/session handoff rather than S4's handoff wording.
 - **Went to:**
 
+### The local driver does not check issue snapshots before a run
+
+- **From:** S6 (issue batches become a plan)
+- **What:** `plan_run_local.py` does not run `issue_batch.py check --park` when a run of an issue-batch plan starts or resumes. Parking an issue whose AI prompt changed after its snapshot relies on the orchestrator running the check, as `commands/plan-stages.md` › *Issue batches* says. Add a driver step that runs the check before the first stage and on `--resume`, and sets a parked stage aside as a blocker.
+- **Why parked:** `plan_run_local.py` is outside this stage's Artifacts; the check itself is built and tested.
+
+### Issue batches cover one repository only
+
+- **From:** S6 (issue batches become a plan)
+- **What:** `issue_batch.py build` refuses issue references from more than one repository, so a batch cannot become a multi-repository plan (`## Repositories` rows, `repo` cells). Supporting it means one stage per issue in the issue's own repository and a `final-merge` lookup per repository.
+- **Why parked:** not asked for by this plan (D-12 covers one integration branch); a separate change if a cross-repository batch is ever needed.
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

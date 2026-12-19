@@ -17,7 +17,7 @@ protocol, finish protocol).
 | S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
-| S3 Allow-list launch and queued posts | doing | — | — | — |
+| S3 Allow-list launch and queued posts | doing | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
 | S5 Partial close | todo | — | — | — |
 | S6 Issue batches become a plan | todo | — | — | — |
@@ -418,7 +418,7 @@ Artifacts check: match
 
 Token-format scan (D-16) — `token-scan: pass · 3 files, no token format found` (this notes block, the PR body, the stage diff). This stage produced no queue to scan.
 
-Actuals: 2026-12-19T14:41:01.968Z → 2026-12-19T14:51:29.659Z · 10 min · tokens in=124 out=54455 cache_read=9193713 cache_write=207524 · subagents=0
+Actuals: 2026-12-19T14:41:01.968Z → 2026-12-19T14:52:14.301Z · 11 min · tokens in=138 out=60392 cache_read=10666189 cache_write=215434 · subagents=0
 
 Artifacts check: outside: commands/stage-run.md
 

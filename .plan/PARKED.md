@@ -97,6 +97,19 @@ per entry:
 - **What:** `issue_batch.py build` refuses issue references from more than one repository, so a batch cannot become a multi-repository plan (`## Repositories` rows, `repo` cells). Supporting it means one stage per issue in the issue's own repository and a `final-merge` lookup per repository.
 - **Why parked:** not asked for by this plan (D-12 covers one integration branch); a separate change if a cross-repository batch is ever needed.
 
+### Test the driver-started headless closeout against a real closeout session
+- **From:** S8 · 2026-12-20
+- **What:** At the end of a complete `run: to-end` run, the local driver (`Driver.closeout()` in `skills/staged-rollout/scripts/plan_run_local.py`) launches `/plan-staged-rollout:plan-close --unattended` headless on the stage sessions' fixed allow list, with run marker `closeout`. If a repository's closeout needs a command that list lacks (the S3 entry on adding commands to the allow list), the closeout ends `not ok` and the person must run `/plan-close` by hand. The unit tests stub the launch; no real closeout session has run under the driver. Run one on a small sample plan and confirm the closeout finishes, the run review is copied into the final PR body, and the queue is left for the merge yes.
+- **Why parked:** a real headless closeout needs a live sample plan and repository, outside S8's acceptance, which is unit-tested only.
+- **Went to:**
+
+### Add a run-blocked row to the run-local command's status table
+- **From:** S8 · 2026-12-20
+- **What:** `commands/plan-run-local.md` has no row for `STATUS: run-blocked` in its table of what the orchestrator does with each driver status; the orchestrator reaches it only through the "anything else" row. A row should tell the orchestrator to point the person at the run review (`.plan/RUN-REVIEW.md`, which opens with the blockers, where to look and the resume command) and to offer no merge for a stopped run.
+- **Why parked:** S8 touched that file only for the `plan-complete` row; the wider status wording is the S1 parked entry on naming the run-to-end driver statuses.
+- **Duplicates:** Name the run-to-end driver statuses in the run-local command and reference docs
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

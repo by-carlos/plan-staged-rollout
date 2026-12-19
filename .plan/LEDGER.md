@@ -23,7 +23,7 @@ protocol, finish protocol).
 | S6 Issue batches become a plan | done | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
-| S8 Run review file and single final ask | doing | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
+| S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | todo | — | — | — |
 | S11 Review and one fix round | todo | — | — | — |
 | S12 Carry decisions out of .plan/ | todo | — | — | — |

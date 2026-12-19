@@ -411,9 +411,13 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   gives scripts a usage command. Source: #305, #375
 - **The local runner keeps its status file and logs in the clone's git
   directory (`plan-run-local/<slug>/`), never in `.plan/`, and stops at plan
-  completion instead of running closeout.** — nothing to commit or ignore,
+  completion instead of running closeout — except under `run: to-end`,
+  below.** — nothing to commit or ignore,
   and closeout opens the PR into `main`, a moment the user should be present
-  for. Revisit: if users ask for a hands-off closeout. Source: #266
+  for. (amended 2026-12-20, plan `run-to-end` D-7) A completed `run: to-end`
+  run is the hands-off closeout: the driver runs it, and the person is
+  present for the merge ask instead. Revisit: if users ask for a hands-off
+  closeout of a plan without the flag. Source: #266
 - **A hung local driver is caught by a watchdog thread inside the driver,
   never by a second background command or a scheduled wake-up.** Every
   status-file write is the main loop's heartbeat. When it is older than
@@ -688,6 +692,28 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Claude Code gains a mode where `--allowedTools` replaces every other allow
   rule, or a stage needs a command the list lacks. Source: plan
   `run-to-end`, D-5
+- **Under `run: to-end`, the driver keeps `.plan/RUN-REVIEW.md` current and a
+  completed run ends in one `Merge?` per repository: the driver regenerates
+  the review after every unit (atomic temp file and rename in its state
+  folder, token scan, then a plumbing commit onto `origin/<plan branch>`
+  and a push, retried on a rejected push), publishes it a last time, runs
+  closeout itself as one headless `/plan-close --unattended` session on the
+  allow list, and the orchestrator asks `merge and post as listed` / `don't
+  merge` per repository, `## Repositories` rows first and home last. The
+  queue is posted by `run_review.py post` only for a repository whose PR
+  merged on that yes, once per item (`posted.jsonl`). A stopped run starts no
+  closeout and asks nothing.** — a person away for hours comes back to one
+  page and one decision per repository; a commit made without the working
+  tree cannot collide with a stage session editing the clone, and a review
+  the driver writes cannot be forged by a session. `/plan-close` is a typed
+  command, so the orchestrator cannot invoke it, and a headless closeout
+  cannot ask; the driver runs it and the attended orchestrator asks.
+  Rejected: committing the review from the clone's working tree (a sibling's
+  uncommitted edit there blocks or joins the commit); the review written by
+  closeout alone (nothing readable while the run is going); closeout asking
+  the merge (a headless session cannot ask). Revisit: if the per-unit push
+  noise is unwelcome on the plan branch, or `/plan-close` becomes invocable
+  by a session. Source: plan `run-to-end`, D-7
 
 ## Multi-repository plans
 

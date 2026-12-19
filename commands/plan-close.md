@@ -24,6 +24,12 @@ gate and offer below works exactly as it always has. **In neither mode does
 this command merge the plan→main PR**; that gate survives every mode and has
 no flag.
 
+**At the end of a `run: to-end` run** the local driver starts this command
+itself, with `--unattended`, once every stage is `done` or `skipped` (D-7):
+it opens the final PRs and stops, as below. The merge is then asked by the
+`/plan-run-local` orchestrator, which follows *The run's final ask* (step 5):
+one `Merge?` per repository, and nothing else.
+
 ## Launch hint
 
 Closeout is not a stage, so it has no row in any stage index. Its recommended
@@ -304,6 +310,20 @@ Work through these steps **in order**:
      script refuse; the section then says in one line that the plan carried
      no estimates.
 
+   **The run review goes in as it stands.** When `.plan/RUN-REVIEW.md`
+   exists (a `run: to-end` plan, D-7), run the token scan over it first —
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/plan_run_local.py" scan .plan/RUN-REVIEW.md`
+   — and on a `fail` line stop and name the formats, in every mode (D-16).
+   On `pass`, copy the file into the body yourself, after the subagent's
+   text, under a `## Run review` heading, verbatim and in the file's own
+   order: blockers, what was built, what was not verified, defaults taken,
+   side-by-side decisions, queued posts, review findings. The subagent never
+   summarizes it. A plan **partially closed** (step 2) opens the body, before
+   everything else, with a `## Partially closed` section: one line per
+   carried-over row — blocked rows first, then critical, then not run — each
+   with the reason its Result cell gives and where to look (its parked
+   entry, its open PR or its `.plan/BLOCKED.md` section).
+
    The subagent returns **PR body text only** — it must not write files, run
    git, or call `gh`. Every write stays here in the parent: the `.plan/`
    cleanup commit (step 4), the branch push and the final PR proposal
@@ -403,6 +423,40 @@ Work through these steps **in order**:
    merging it is the human gate that survives every mode, and no flag,
    argument or runner may take it. Print the PR URL in the end announcement
    so an unattended runner's notification carries it.
+
+   **The run's final ask (a `run: to-end` run that completed).** This is
+   asked by the `/plan-run-local` orchestrator after the closeout the driver
+   started has opened the PRs — never by a closeout session, which stops
+   above. Read the asks:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/run_review.py" asks --state-dir <state folder> --plan <PLAN.md>`
+   — the state folder is the driver's status-file folder,
+   `<git dir>/plan-run-local/<slug>/`, and `<PLAN.md>` is the copy the driver
+   saved there before closeout, `<state folder>/PLAN.md`, since closeout may
+   have removed `.plan/`. It prints one ask per
+   repository — the `## Repositories` rows in order, this repository (`home`)
+   last — each with its `final_merge` method and the **full text** of every
+   queued post for it; a stopped run prints none, and then nothing is asked.
+   Ask in that order, **one `AskUserQuestion` per repository**, header
+   `Merge?`, with exactly two answers: `merge and post as listed` and `don't
+   merge`. Before each dialog, in its own text turn, show that repository's
+   PR URL (`gh pr list --head plan-<slug> --state open`, with `--repo` for
+   another repository), the PR's change description, the sentence
+   `final_merge.py line` prints for its method, and every queued post in
+   full (op, target, text), or "no queued posts". Nothing else is asked at
+   the end of a run.
+   - **`merge and post as listed`:** merge that PR by its method — a normal
+     merge (`--merge --delete-branch`) for `merge` and `unchecked`, a squash
+     (`--squash --delete-branch`) for `squash` and `squash-rule` — as its own
+     command, where the person's own rules may prompt again. Only once it has
+     merged, run the queue executor for that repository:
+     `run_review.py post --state-dir <state folder> --plan <PLAN.md> --yes <repo>`
+     shows what it will post; the same with `--confirm` posts each item
+     once, without the run marker, and records it in `posted.jsonl`. A
+     failed item is reported with its reason, never retried; a refused merge
+     posts nothing for that repository.
+   - **`don't merge`:** merge nothing and post nothing for that repository.
+     Its queue stays in the state folder, outside `.plan/`, for a later
+     `post` after a later merge.
 
    **Other repositories (a multi-repository plan).** One plan→default-branch
    PR per touched repository, in the `repos` order step 2's script printed —

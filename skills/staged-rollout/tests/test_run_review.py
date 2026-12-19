@@ -183,7 +183,7 @@ class DriverReview(LoopBase):
         with mock.patch.object(rr, "write_atomic", wraps=rr.write_atomic) as wrote:
             line, state = self.drive()
         self.assertTrue(line.startswith("STATUS: plan-complete"), line)
-        runs = [c.args[1].splitlines()[2] for c in wrote.call_args_list]
+        runs = [c.args[1].splitlines()[2] for c in wrote.call_args_list if c.args[0].name == rr.REVIEW_NAME]
         self.assertEqual(len(state["stages"]), 5)
         self.assertEqual(runs, ["RUN: running"] * 5 + ["RUN: stopped:plan-complete"])
         self.assertIn("not pushed: the plan branch has no remote copy", state["review"]["published"])
@@ -207,6 +207,46 @@ class DriverReview(LoopBase):
         self.assertFalse((prl.state_dir(self.repo, "plan-demo") / rr.REVIEW_NAME).exists())
 
 
+class CloseoutRunsByItself(LoopBase):
+    plan = TO_END_PLAN
+    ledger = FIXTURE_LEDGER
+
+    def test_closeout_runs_once_after_the_final_review(self):
+        order = []
+        real_write = rr.write_atomic
+
+        def wrote(path, text):
+            if path.name == rr.REVIEW_NAME:
+                order.append(text.splitlines()[2])
+            real_write(path, text)
+
+        with mock.patch.object(rr, "write_atomic", side_effect=wrote), \
+                mock.patch.object(prl, "spawn_stage", wraps=prl.spawn_stage) as spawned:
+            line, state = self.drive()
+        prompts = [c.args[0][c.args[0].index("-p") + 1] for c in spawned.call_args_list]
+        self.assertEqual(prompts.count(prl.CLOSE_PROMPT), 1)
+        self.assertEqual(prompts[-1], prl.CLOSE_PROMPT)
+        cmd = spawned.call_args_list[-1].args[0]
+        self.assertIn("--allowedTools", cmd)
+        self.assertEqual(cmd[cmd.index("--model") + 1], prl.closeout_stage()["model"])
+        self.assertEqual(spawned.call_args_list[-1].args[2]["PSR_RUN_MARKER"], "closeout")
+        self.assertEqual(order[-1], "RUN: stopped:plan-complete")
+        self.assertEqual(order.count("RUN: stopped:plan-complete"), 1)
+        self.assertEqual(state["closeout"]["exit_code"], 0)
+        self.assertTrue((prl.state_dir(self.repo, "plan-demo") / "PLAN.md").is_file())
+        self.assertIn("closeout ran", line)
+
+    def test_a_stopped_run_starts_no_closeout(self):
+        with mock.patch.object(prl, "spawn_stage", wraps=prl.spawn_stage) as spawned:
+            _line, state = self.drive(BLOCK_S0)
+        prompts = [c.args[0][c.args[0].index("-p") + 1] for c in spawned.call_args_list]
+        self.assertNotIn(prl.CLOSE_PROMPT, prompts)
+        self.assertNotIn("closeout", state)
+
+    def test_the_hint_comes_from_plan_close(self):
+        self.assertEqual((prl.closeout_stage()["model"], prl.closeout_stage()["effort"]), ("sonnet", "medium"))
+
+
 class OneAskPerRepository(LoopBase):
     """A complete all-`auto` run over a plan with two other repositories."""
     plan = MULTI_PLAN
@@ -218,7 +258,7 @@ class OneAskPerRepository(LoopBase):
         self.assertEqual(line.count("STATUS:"), 1)
         self.assertEqual(state["line"], line)
         self.assertTrue(line.startswith("STATUS: plan-complete"), line)
-        self.assertIn("plan-close --run-end", line)
+        self.assertIn("closeout ran with the plan's declared defaults", line)
         self.assertIn("one Merge? per repository (alpha, beta, home)", line)
         asks = state["final"]["asks"]
         self.assertEqual([a["repo"] for a in asks], ["alpha", "beta", "home"])

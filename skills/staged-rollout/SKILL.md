@@ -567,7 +567,8 @@ two kinds:
 | The final review stage's kept-decisions list | asked in one batch | the stage applies its own proposals, and merging the plan→main PR approves them; an ambiguous decisions target is a **hard stop** for that step only |
 | Deleting `.plan/` at closeout | asked | `plan-dir` flag |
 | A partial close of a `run: to-end` plan that stopped on blocked or critical rows | asked once, the carried-over rows listed first | **hard stop** — a stopped run never closes itself |
-| Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it in any mode**, no flag, no override |
+| Closeout of a `run: to-end` run that completed | — | the driver starts `/plan-close --unattended` itself, once, after the last review |
+| Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it without a person's yes**: after a completed `run: to-end` run the orchestrator asks one `Merge?` per repository and merges only on `merge and post as listed` |
 
 Every **`blocked` + runbook** cell above means the record *Recording a block*
 defines. The weight-check and redo hard stops fire before the stage branch
@@ -662,11 +663,38 @@ text. An item whose target is not one of the plan's own issues (stage
 token format, is refused and named in the events file.
 `plan_run_local.py scan <files>` runs the same token-format scan over any
 text and prints one pass/fail line. Jira writes need an MCP relay, which a
-to-end session does not load. Running the queue belongs to the run review
-and closeout, after the final yes.
+to-end session does not load. The queue is run only after the final merge
+yes, by the executor below.
+
+**The run review and the one final ask under `run: to-end` (D-7).** The
+driver regenerates `.plan/RUN-REVIEW.md` after every unit and once as the run
+ends (`scripts/run_review.py`): written atomically (a temp file and a rename)
+in its state folder, scanned for token formats, then committed onto the plan
+branch and pushed with git plumbing, so the clone's tree is never touched and
+a stage's preflight fast-forwards over it like any sibling's commit. It opens
+with `RUN: running` or `RUN: stopped:<status>` and an `UPDATED` line, so a
+phone reader can tell a live run from a dead one, then its sections in a
+fixed order: blockers (each with where to look, then the resume command),
+what was built, what was not verified, defaults taken, side-by-side
+decisions, queued posts (in full), review findings. Each section is its own
+function registered under its key; one with no function yet is left out.
+A **stopped** run offers no merge: the review shows its blockers and the
+resume command. A **complete** run publishes the review a last time, then
+the driver runs closeout itself as one more headless session
+(`/plan-close --unattended`, at that command's launch hint, on the same
+allow list and run marker), which copies the review into the final PR body
+and opens the PRs; the `/plan-run-local` orchestrator then asks exactly one
+`Merge?` per repository — the `## Repositories` rows in order, this one
+last — with the answers `merge and post as listed` and `don't merge`, each
+showing the full text of that repository's queued posts. On a yes it merges
+that PR by its `final-merge` method and runs the queue executor
+(`run_review.py post --yes <repo> --confirm`), which posts each queued item
+once, without the run marker, and records it beside the queue; a `don't
+merge` posts nothing (`commands/plan-close.md`, *The run's final ask*).
 
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
-by a person, always. A `gate: human` stage is never launched unattended, and
+only on a person's yes, always: by the person, or by the orchestrator on
+their answer to the run's `Merge?` ask. A `gate: human` stage is never launched unattended, and
 neither is a `gate: live` one, nor a `gate: local` one by any runner but
 `/plan-run-local` — same refusal, different reason. A
 worktree holding real uncommitted or unpushed work is never removed, and never

@@ -81,12 +81,16 @@ so the clone's tree is never touched. Its header reads `RUN: running` or
 `RUN: stopped:<status>` with an `UPDATED` line. As the run ends, `final`
 gains `asks`: a complete run asks one `Merge?` per repository (the
 `## Repositories` rows, home last), each with the full text of its queued
-posts, after closeout has run with the plan's declared defaults
-(`/plan-close --run-end`); a stopped run asks nothing.
+posts; a stopped run asks nothing. On a complete run the driver first
+publishes the final review, then runs closeout itself as one more headless
+session (`/plan-close --unattended`, at that command's launch hint, on the
+same allow list and run marker), which opens the final PRs and merges none;
+the orchestrator then asks the merges. This is the one closeout a driver
+starts.
 
 Partial close (D-6). A stopped run never closes itself: `final` records
 `close` -- an explicit `/plan-close` only -- and the driver never starts
-closeout. `close-gate` is that command's completion gate. Every row `done`
+closeout for it. `close-gate` is that command's completion gate. Every row `done`
 or `skipped` closes as today. Under `run: to-end`, a plan stopped on
 blocked or critical rows (a `blocked` row or a BLOCKED.md section; a
 `human`, `live` or unknown gate) closes partially: those rows and every
@@ -620,7 +624,6 @@ def final_text(final: dict) -> str:
 # Partial close (D-6): what a stopped run records about closing, and the
 # Result-cell prefix a partial close writes on each row it carries over.
 RESUME_RUN = "a fresh `/plan-run-local` (`driver run --resume`)"
-CLOSE_RUN_END = "/plan-staged-rollout:plan-close --run-end"
 CLOSE_EXPLICIT = ("explicit: nothing closes this plan but a person's /plan-staged-rollout:plan-close, "
                   "which closes the finished stages partially and carries the rest over")
 CARRIED = "carried over"
@@ -1216,8 +1219,8 @@ def check_launcher(conf: dict, env: dict, launcher_argv: list[str] | None = None
     return ("not-logged-in", NOT_LOGGED_IN), launcher, env, "none"
 
 
-def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
-    prompt = f"/plan-staged-rollout:stage-run {stage_arg(stage['id'])} --unattended --runner local"
+def stage_command(launcher: list[str], stage: dict, conf: dict, prompt: str | None = None) -> list[str]:
+    prompt = prompt or f"/plan-staged-rollout:stage-run {stage_arg(stage['id'])} --unattended --runner local"
     cmd = [*launcher, "-p", prompt]
     if stage["model"]:
         cmd += ["--model", stage["model"]]
@@ -1232,6 +1235,22 @@ def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
     if conf["budget"]:
         cmd += ["--max-budget-usd", conf["budget"]]
     return cmd
+
+
+CLOSE_PROMPT = "/plan-staged-rollout:plan-close --unattended"
+CLOSE_HINT_RE = re.compile(r"^> \*\*model `([^`]+)`, effort `([^`]+)`\*\*", re.MULTILINE)
+
+
+def closeout_stage() -> dict:
+    """Closeout as the driver launches it (D-7): the model and effort of
+    `commands/plan-close.md`'s launch hint, the one place they live."""
+    try:
+        m = CLOSE_HINT_RE.search((PLUGIN_ROOT / "commands" / "plan-close.md").read_text(encoding="utf-8"))
+    except OSError:
+        m = None
+    model, effort = (m.group(1), m.group(2)) if m else ("sonnet", "medium")
+    return {"id": "closeout", "name": "closeout", "depends": [], "model": model, "effort": effort,
+            "gate": "auto"}
 
 
 def to_end_conf(conf: dict) -> dict:
@@ -1850,6 +1869,8 @@ class Driver:
         self.start_unclear: dict[str, str] = {}
         self.parked: dict[str, dict] = {}
         self.merged: set[str] = set()
+        self.reviewed = False           # the run's last review is published (before closeout)
+        self.conf: dict = {}
         self.checks_wait = CHECKS_WAIT_SECONDS
         self.checks_poll = CHECKS_POLL_SECONDS
         self.last_start: float | None = None
@@ -1943,7 +1964,8 @@ class Driver:
                 # One Merge? per repository on a complete run, none on a stopped one (D-7).
                 extra["final"]["asks"] = rr.final_asks(extra["final"], self.source.read("PLAN.md") or "",
                                                        rr.load_jsonl(self.dir / QUEUE_FILE))
-                self.review(f"stopped:{status}", extra["final"])
+                if not self.reviewed:
+                    self.review(f"stopped:{status}", extra["final"])
         line = f"STATUS: {status} · {message}"
         with self.lock:
             left = [e["record"] for e in self.running.values() if e["proc"].poll() is None]
@@ -2348,6 +2370,7 @@ class Driver:
         self.state["run_to_end"] = self.to_end
         if self.to_end:
             conf = to_end_conf(conf)  # the allow-list launch (D-5)
+            self.conf = conf
             self.state["settings"]["mode"] = conf["mode"]
             self.step("freezing the critical list")
             stopped = self.freeze(source, bool(first))
@@ -2864,6 +2887,58 @@ class Driver:
             self.event(f"run review {result}")
         self.save()
 
+    def closeout(self) -> str:
+        """Run closeout as one more headless session at its launch hint, with
+        the plan's declared defaults (`/plan-close --unattended`, D-7): the
+        same allow list, run marker and queue as a stage. It opens the final
+        PRs and merges none. Returns one clause for the STATUS line."""
+        stage = closeout_stage()
+        conf = self.conf
+        if self.source is not None:  # the final ask reads the plan after closeout removed `.plan/`
+            rr.write_atomic(self.dir / "PLAN.md", self.source.read("PLAN.md") or "")
+        cmd = stage_command(self.cmd_prefix, stage, conf, prompt=CLOSE_PROMPT)
+        log = self.dir / "closeout.jsonl"
+        spool = self.dir / f"closeout{SPOOL_SUFFIX}"
+        spool.unlink(missing_ok=True)
+        env = {**self.env, RUN_MARKER_VAR: "closeout", QUEUE_SPOOL_VAR: str(spool)}
+        self.event(f"closeout started ({stage['model']}, {stage['effort']}) with the plan's declared defaults")
+        self.step("running closeout")
+        try:
+            proc = spawn_stage(cmd, self.repo, env)
+        except OSError as e:
+            self.state["closeout"] = {"log": str(log), "result": f"could not start: {e}"}
+            return f"closeout could not start ({e}); run /plan-staged-rollout:plan-close yourself"
+        ended: queue.Queue = queue.Queue()
+
+        def watch_one():
+            try:
+                ended.put(watch_stage(proc, log, stage, conf, lambda: None))
+            except Exception as e:  # the stream could not be read or logged
+                stop(proc)
+                ended.put({**empty_result(), "killed": "error", "result": f"watching closeout failed: {e}"[:500]})
+
+        threading.Thread(target=watch_one, name="closeout", daemon=True).start()
+        while True:
+            try:
+                ran = ended.get(timeout=HEARTBEAT_SECONDS)
+                break
+            except queue.Empty:
+                self.save()
+        code = proc.returncode
+        self.state["closeout"] = {"log": str(log), "exit_code": code, "killed": ran.get("killed"),
+                                  "result": ran.get("result")}
+        if self.source is not None:
+            self.drain_queue("closeout", self.source)
+        ok = code == 0 and not ran.get("killed") and not ran.get("is_error")
+        self.event(f"closeout finished: {'ok' if ok else 'not ok'}")
+        self.save()
+        said = (ran.get("result") or "").strip().replace("\n", " ")[:300]
+        if ok:
+            return f"closeout ran with the plan's declared defaults ({said or 'no last words'})"
+        why = ran.get("killed") or f"exit {code}"
+        return (f"closeout did not finish ({why}: {said or 'no last words'}); its log is {log}; "
+                "run /plan-staged-rollout:plan-close yourself")
+
     def park(self, sid: str, why: str, **extra) -> None:
         """Set a unit aside for the run's review: never started or merged again
         this run, and a blocker (D-6), so nothing depending on it starts and
@@ -2961,9 +3036,13 @@ class Driver:
             done += "parked " + "; ".join(f"{p['id']} ({p['why']})" for p in self.parked.values()) + "; "
         if pick["complete"] and self.to_end:  # closeout runs by itself, then one Merge? per repository (D-7)
             repos = [r["repo"] for r in rr.repositories(self.source.read("PLAN.md") or "")]
-            return self.finish("plan-complete", f"{done}every stage is done or skipped; closeout runs now "
-                               f"with the plan's declared defaults ({CLOSE_RUN_END}), then one Merge? per "
-                               f"repository ({', '.join(repos)}); queued posts wait for that yes")
+            # The final review is published before closeout, which copies it into the PR body.
+            self.review("stopped:plan-complete", final_state(*self.view, self.blockers) if self.view else None)
+            self.reviewed = True
+            closed = self.closeout()
+            return self.finish("plan-complete", f"{done}every stage is done or skipped; {closed}; now one "
+                               f"Merge? per repository ({', '.join(repos)}), as `plan-close.md` › *The run's "
+                               "final ask* says; queued posts wait for that yes")
         if pick["complete"]:
             return self.finish("plan-complete", f"{done}every stage is done or skipped; close the plan "
                                                 "with /plan-staged-rollout:plan-close")

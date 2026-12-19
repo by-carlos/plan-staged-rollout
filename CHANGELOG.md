@@ -31,6 +31,13 @@ elsewhere. See 0.4.0 for the split.
   stage's diff before it merges the stage PR into the plan branch itself; a
   diff touching the list leaves the PR open and the stage parked. Plans
   without `run: to-end` are unchanged.
+- **New plans run to the end by default, and every handoff offers the whole
+  run.** `/plan-staged-rollout:plan-stages` asks once whether to watch each
+  stage or run to the end (the default) and writes the answer on the plan
+  flags line. In a `run: to-end` plan, the end of bootstrap and the end of
+  every stage offer `/plan-staged-rollout:plan-run-local` — printed, and as a
+  desktop-app card beside the next-stage cards — not only the next stage.
+  Plans with no `run` entry keep today's wording.
 
 ## [0.26.0] - 2026-12-19
 

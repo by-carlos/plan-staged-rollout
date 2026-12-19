@@ -355,17 +355,16 @@ main() {
     # .plan/ on any other branch (main after an old merge, a stage branch) can
     # be stale, and announcing from it names stages that are long done. So with
     # exactly one plan branch, read it from there; with none, from the working
-    # tree, as before; with several, name them and announce no stage. On the
-    # plan branch itself the working tree IS that copy, so it is read directly.
+    # tree, as before; with several, say nothing: the hook cannot tell which
+    # plan this session belongs to, and a "which plan?" note lands in sessions
+    # that have nothing to do with any plan. /stage-run asks which plan branch
+    # to check out, and plan_run_local.py refuses naming them, so the question
+    # still comes when a stage is actually run. On the plan branch itself the
+    # working tree IS that copy, so it is read directly.
     local plan_ref="" plan_name="" blocked_present=0
     if [ "$in_repo" -eq 1 ]; then
         find_plan_branches "$root"
         if [ "${#plan_names[@]}" -gt 1 ]; then
-            local names="" n
-            for n in "${plan_names[@]}"; do
-                names="${names:+$names, }\`$n\`"
-            done
-            emit_context "**Several plan branches exist in this repo** ($names), so this hook cannot tell which plan this session belongs to and names no stage. Ask the user which plan they mean, then read \`.plan/LEDGER.md\` on that plan branch (\`git show <branch>:.plan/LEDGER.md\`) — a \`.plan/\` copy on any other branch may be stale."
             return 0
         elif [ "${#plan_names[@]}" -eq 1 ]; then
             local head

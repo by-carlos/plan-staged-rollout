@@ -531,12 +531,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 - **The session-start hook announces from the plan branch, not from the
   checked-out branch's `.plan/` copy: exactly one `plan-*` branch (local or
   `origin/plan-*`, carrying both ledger and plan file) is read with `git show`;
-  none falls back to the working tree; several are named and no stage is
-  announced.** — a copy left on `main` goes stale and named stages long done.
-  Rejected: only warning when the copies differ (the wrong stage stays in the
-  announcement), and telling users never to leave a plan folder on `main` (not
-  enforceable). Revisit: if one repo legitimately runs several plans at once.
-  Source: #304
+  none falls back to the working tree; with several the hook says nothing.**
+  — a copy left on `main` goes stale and named stages long done. With several
+  plan branches the hook cannot tell which plan the session belongs to, and
+  its old "ask the user which plan" note landed in sessions unrelated to any
+  plan; `/stage-run` asks which plan branch to check out and
+  `plan_run_local.py` refuses naming them, so the question still comes when a
+  stage is run. Rejected: only warning when the copies differ (the wrong stage
+  stays in the announcement); telling users never to leave a plan folder on
+  `main` (not enforceable); a prompt-submit hook that adds the note when a
+  prompt mentions a plan or stage (SessionStart input carries no prompt, so
+  this would run on every prompt and guess by keyword); keeping a softer note
+  (it still reaches unrelated sessions). Revisit: if one repo legitimately
+  runs several plans at once. Source: #304
 - **No hook switches model or effort per prompt.** — `model`/`effort` are
   launch hints, checked by a weight check that hard-stops, with one
   authoritative home; a router would silently override the declared flag and

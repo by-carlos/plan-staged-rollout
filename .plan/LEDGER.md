@@ -18,7 +18,7 @@ protocol, finish protocol).
 | S1 Driver continues past blockers | done | yes | 2026-12-19 | to-end runs past blockers; dependents skipped; final state, plan open |
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
-| S4 Run-to-end default and whole-run handoff | doing | — | — | — |
+| S4 Run-to-end default and whole-run handoff | doing | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | todo | — | — | — |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |
@@ -420,6 +420,9 @@ _(empty)_
 - `SKILL.md` › Unattended mode: paragraph *A new plan runs to the end unless its author chooses to watch.* `CHANGELOG.md`: one `[Unreleased]` › Added line.
 - `tests/test_whole_run_handoff.py`: checks the wording per section (step bodies located by heading), feeds the example flags line to `run_to_end()`, and pins today's bootstrap sentence verbatim.
 - Not changed: the PLAN.md template's example flags line (`references/templates/PLAN.md`, outside this stage's Artifacts) still lacks `run`; bootstrap writes the line from step 5, so new plans get it regardless.
+
+Actuals: 2026-12-19T14:42:03.054Z → 2026-12-19T14:46:46.878Z · 5 min · tokens in=102 out=22307 cache_read=5311251 cache_write=111935 · subagents=0
+Artifacts check: match
 
 #### Parked
 

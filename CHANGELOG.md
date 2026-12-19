@@ -18,6 +18,11 @@ elsewhere. See 0.4.0 for the split.
   the run quotes it instead of saying the outcome is unknown. Next to merging
   the stage's PR or waiting, the run now offers a card that resumes the stage
   in a new session where you can watch it.
+- **A stopped local stage's merge is no longer the default answer.** The
+  run now checks the stage's pull request first: it recommends merging only
+  when every check passed, nothing conflicts and the stage's last words show
+  it finished. Otherwise it recommends resuming the stage in a new session,
+  and says which part of that evidence was missing.
 
 ## [0.26.0] - 2026-12-19
 

@@ -245,7 +245,7 @@ only. Work through these steps **in order**:
    | `gated` | Name each gated stage with its gate and `/stage-run <N>`: `human` needs a person present, `live` changes a running system and a person chooses when, an unknown value means the index needs fixing. Step 8. |
    | `waiting` | Nothing is runnable; name the `doing` and `blocked` rows the rest waits on. Step 8. |
    | `stage-blocked` | Tell the user which stage blocked and the first line of its runbook (in the message); the full runbook is the stage's `.plan/BLOCKED.md` section or its ledger notes. **If the block is a merge the stage could not make** (a permission ask rule on `gh pr merge` denies it in a headless session), handle it as a merge below. A blocked `SF` describing a fix is the final review asking: the user runs `/stage-run SF` attended. Otherwise step 8. |
-   | `stage-stopped` | The stage stopped short of `done` with no block, its row `doing` or its stage branch pushed: most often a `merge: auto` merge that GitHub or a permission rule refused, or a `merge: manual` stage stopping at its merge question with nobody to answer. Quote the stage's last words from the message, then handle it as a merge below; with no open PR, offer the resume card below and step 8. |
+   | `stage-stopped` | The stage stopped short of `done` with no block, its row `doing` or its stage branch pushed: most often a `merge: auto` merge that GitHub or a permission rule refused, or a `merge: manual` stage stopping at its merge question with nobody to answer. Quote the stage's last words from the message, then handle it as a merge below, which decides from evidence whether merging or resuming comes first; with no open PR, offer the resume card below and step 8. |
    | `stage-dead` | Report it as the message says, quoting the stage's last words, with the stage's session id and log path from `driver status`. Never write the ledger or guess the outcome. Offer the resume card below. Step 8. |
    | `stage-limited` | A stage session ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out on its own: no reset time could be read, the reset is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away (most often the weekly limit), or the stage hit or wrapped again right after a reset. A limit hit or wrap with a readable reset nearer than that never reaches you: the driver waits and runs the stage again, unless another stage has already stopped the run, which the message then says. Give the reset time the message names. When the user says to carry on after the reset, go back to step 4 and start the driver with `--resume`, naming every stage the line reports limited (`--resume S3,S4`): each stage's fresh session picks up where the cut-off one stopped. Otherwise step 8. |
    | `usage-held` | The usage gate held the next stage on the 5-hour or the weekly limit, and the latest reset among the limits holding it is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away, too long to wait for on its own. Report the gate's line from the message; a fresh `/plan-run-local` after the reset carries on, since the held stage never started. If the user wants it started now instead, start the driver again with `--ignore-usage-gate` (step 5). Step 8. |
@@ -263,18 +263,36 @@ only. Work through these steps **in order**:
    request into the plan branch (`gh pr list --base <plan branch> --state open`;
    for a stage in another repository, add `--repo <owner>/<repo>` from that
    repository's row, since its PR lives there).
-   If there is one, show it with the stage's last words from the message
-   and ask (`AskUserQuestion`, header `Merge?`, naming the stage in words
-   before its code), with three options: merge and continue; resume the
-   stage in a new session (the resume card below), for when the last words
-   do not show the stage finished; and not yet. Never tell the user the
-   outcome is unknown when the message carries last words. On
-   yes, run `gh pr merge <N> --squash --delete-branch` as its own command,
+   If there is one, decide which answer to recommend **from evidence, never
+   by default**: a stage stops at its merge on purpose only when it
+   finished and nobody was there to merge (most often `merge: manual`, or a
+   permission rule refusing the merge); a refused `merge: auto` merge may
+   just as well mean conflicts or red checks, which only the stage's own
+   session can fix. Read `gh pr view <N> --json mergeable,statusCheckRollup`
+   (with the same `--repo` as above). The stage **finished and only its
+   merge is missing** when all three hold: every check has passed (none
+   failing or still running), `mergeable` is not `CONFLICTING`, and the
+   last words in the message report the work done or a merge question, not
+   a failure, unfinished work or another open question. The open PR itself
+   is part of that evidence: the finish protocol opens it only after the
+   Acceptance evidence is recorded. Then show the PR with the stage's last
+   words and what the checks show, and ask (`AskUserQuestion`, header
+   `Merge?`, naming the stage in words before its code) with three
+   options. When the evidence holds, in this order: **merge and continue**
+   (recommended); **resume in a new session**, which offers the resume
+   card below; **not yet**. When any part of it fails or cannot be read,
+   or the message has no last words, recommend **resume in a new session**
+   first, say in one line which part failed, then merge and continue, then
+   not yet; with `mergeable` `CONFLICTING`, leave merge out. The resume
+   option's label names a new session, never "run it myself". Never tell
+   the user the outcome is unknown when the message carries last words. On
+   merge, run `gh pr merge <N> --squash --delete-branch` as its own command,
    where the user's own rule prompts them, then go back to step 5 with
    `--resume S<N>`: the stage's preflight sees the merged PR and records the
    row `done`. Where the stage also left a `.plan/BLOCKED.md` section, tell
    the user to delete it once the row reads `done`: this session never
-   writes that file, and `plan-close` refuses while it is there. On no,
+   writes that file, and `plan-close` refuses while it is there. On
+   resume, offer the resume card below and go to step 8. On not yet,
    report and go to step 8.
 
    **Resume a stage in a new session.** Offer it as a card, never as "run

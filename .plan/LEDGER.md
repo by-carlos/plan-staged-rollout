@@ -19,7 +19,7 @@ protocol, finish protocol).
 | S2 Critical class, frozen list and diff check | done | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
-| S5 Partial close | todo | — | — | — |
+| S5 Partial close | doing | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
@@ -374,7 +374,66 @@ _(empty)_
 _(empty)_
 
 ### S5 Partial close
-_(empty)_
+
+#### Acceptance evidence
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_partial_close*.py' -v` — pass (the stopped run stays open: `StoppedRunStaysOpen.test_the_stopped_run_is_not_closed`; the explicit close of the flagged fixture plan with one blocked stage closes partially and its blocked row is a parked entry: `ExplicitClose.test_the_blocked_row_becomes_a_parked_entry_and_the_plan_closes_partially`; the unflagged plan is refused: `Gate.test_the_unflagged_plan_is_refused_as_today`, `ExplicitClose.test_the_unflagged_plan_is_refused`)
+
+  ```
+  test_a_refused_append_writes_nothing ... ok
+  test_the_blocked_row_becomes_a_parked_entry_and_the_plan_closes_partially ... ok
+  test_the_unflagged_plan_is_refused ... ok
+  test_a_blocked_md_section_counts_as_blocked ... ok
+  test_a_critical_stage_is_carried_over ... ok
+  test_a_finished_plan_closes_in_full ... ok
+  test_a_runnable_stage_is_refused ... ok
+  test_the_flagged_plan_with_one_blocked_stage_closes_partially ... ok
+  test_the_unflagged_plan_is_refused_as_today ... ok
+  test_a_finished_run_says_it_is_ready ... ok
+  test_the_stopped_run_is_not_closed ... ok
+
+  ----------------------------------------------------------------------
+  Ran 11 tests in 1.353s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests` — pass
+
+  ```
+  Ran 554 tests in 66.830s
+
+  OK
+  ```
+
+  543 at S2's finish + 11 new.
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+#### As built
+
+- `plan_run_local.py`: `close_gate(plan_text, ledger_text, blocked_text)` → `verdict` `close` / `partial` / `refused`, plus `partial`, `carried` (`id`, `name`, `status`, `why`), `pending`, `to_carry`. Under `run: to-end`, roots are `blocked` rows or BLOCKED.md sections, and `todo` rows whose gate is not `auto`/`local` (critical); `dependents()` of those (never `SF`) are carried too. Order: blocked, critical, then the not-run ones (`why`: `blocked: …`, `critical: gate …`, `not run: waits on …`). A stage still runnable or `doing` with no block → `refused`; only `SF` left → `refused` (run it). No flag → `refused` as today.
+- `close-gate --repo . [--apply] [--date]` subcommand (exit 0 close/partial, 1 refused, 2 failure). `--apply` writes the parked entries through `parked.py append` (the plan's `.plan/parked.py`, else the sibling script; a refusal writes nothing), then `carry_rows()` records each row `skipped` · `no` · date · `carried over (<why>)`. After `SF` runs, the gate reads `close` with `partial: true` from those Result cells — that is the plan's partial state.
+- Stopped state for S8: `final_state()` adds `close`: `CLOSE_EXPLICIT` when anything is blocked or not run, else `ready`; the `run-blocked` STATUS line also names the explicit partial close. The driver never starts closeout (unchanged).
+- `commands/plan-close.md` step 2: *Partial close* (attended only; `--unattended` is a hard stop), ask once with carried rows first, `--apply`, commit, then `SF` over the done subset, then `/plan-close` again; carried rows' BLOCKED.md section, open PR and pushed unmerged worktree are named, not gate failures. `SKILL.md`: Closeout paragraph and an *Unattended mode* table row.
+
+#### Handoff notes for later stages
+
+- **S8:** read `state["final"]["close"]` for the stopped-run state; the close gate's JSON (`carried` first, `partial`) is what the run review's blocker list and the final PR body can reuse. `commands/plan-close.md` says the PR body, end announcement and parked set name the plan "partially closed" with carried rows first; the wording of that PR body section is S8's.
+- **S12:** `DECISIONS.md` › Planning flow still says closeout refuses until every row is `done`/`skipped`; D-6 here is the authority for the partial-close exception.
+
+Actuals: 2026-12-19T14:43:04.250Z → 2026-12-19T14:49:41.569Z · 7 min · tokens in=100 out=36548 cache_read=6603320 cache_write=160901 · subagents=0
+Artifacts check: match
 
 ### S6 Issue batches become a plan
 _(empty)_

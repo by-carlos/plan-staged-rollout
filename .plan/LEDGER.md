@@ -16,7 +16,7 @@ protocol, finish protocol).
 |---|---|---|---|---|
 | S0 Opt-in flag contract and starting state | done | yes | 2026-12-19 | run flag parsed by run_to_end(); starting state recorded, all pass |
 | S1 Driver continues past blockers | todo | — | — | — |
-| S2 Critical class, frozen list and diff check | todo | — | — | — |
+| S2 Critical class, frozen list and diff check | doing | yes | 2026-12-19 | critical list frozen and diff-checked; driver merges stage PRs under run: to-end |
 | S3 Allow-list launch and queued posts | todo | — | — | — |
 | S4 Run-to-end default and whole-run handoff | todo | — | — | — |
 | S5 Partial close | todo | — | — | — |
@@ -290,6 +290,9 @@ Commit: b0d1039e54c47f13280bc11947e6605ee0a6fbf6
 - **S5 / S8:** the critical-row state lives in the status file: `state["critical"]` (anchor, commit, unclear list, notice), `state["parked"]` (`id`, `why`, and for a diff match `pr` and `path`), and each stage record's `diff_check` line and `outcome` (`merged`, `parked`).
 - **S6 / S11:** `critical_paths.classify(gate, paths, frozen)` and `check_diff()` are the entry points; build `frozen` with `rebuild(repo, load_anchor(<state dir>/critical.json))`.
 - The start notice is not yet shown by `/plan-run-local`'s orchestrator wording (`commands/plan-run-local.md` is outside this stage): it is in `next`'s output and the events file.
+
+Actuals: 2026-12-19T10:32:05.321Z → 2026-12-19T10:45:25.615Z · 13 min · tokens in=118 out=72604 cache_read=8938398 cache_write=205771 · subagents=0
+Artifacts check: match
 
 #### Parked
 

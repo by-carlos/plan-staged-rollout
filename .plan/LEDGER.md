@@ -22,8 +22,8 @@ protocol, finish protocol).
 | S5 Partial close | todo | — | — | — |
 | S6 Issue batches become a plan | todo | — | — | — |
 | S7 Tensei run-mode wording | todo | — | — | — |
-| S8 WOW critical patterns and final-ask wording | todo | — | — | — |
-| S9 Run review file and single final ask | todo | — | — | — |
+| S9 WOW critical patterns and final-ask wording | todo | — | — | — |
+| S8 Run review file and single final ask | todo | — | — | — |
 | S10 Defaults files and side-by-side decision cards | todo | — | — | — |
 | S11 Review and one fix round | todo | — | — | — |
 | S12 Carry decisions out of .plan/ | todo | — | — | — |
@@ -85,10 +85,10 @@ _(empty)_
 ### S7 Tensei run-mode wording
 _(empty)_
 
-### S8 WOW critical patterns and final-ask wording
+### S9 WOW critical patterns and final-ask wording
 _(empty)_
 
-### S9 Run review file and single final ask
+### S8 Run review file and single final ask
 _(empty)_
 
 ### S10 Defaults files and side-by-side decision cards

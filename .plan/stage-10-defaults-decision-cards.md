@@ -8,13 +8,13 @@ here; a copy is what drifts. -->
 > decisions, Operating protocol) and this stage's ledger slice
 > (`python3 .plan/ledger_slice.py --stage 10`). Follow the protocol,
 > including the finish protocol: this stage ends when its Acceptance passes.
-> Also read S9's ledger notes for the run-review section format.
+> Also read S8's ledger notes for the run-review section format.
 
 ## Goal
 
 Let a run take a default instead of stopping, and build two variants side by
 side when that is cheaper than asking, always reported as a decision card the
-operator can act on without context (D-8, D-9). The cards are sections in S9's
+operator can act on without context (D-8, D-9). The cards are sections in S8's
 review.
 
 ## Steps

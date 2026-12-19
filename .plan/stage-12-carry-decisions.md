@@ -25,7 +25,7 @@ carried and only has to catch what changed afterwards.
   (read the ledger notes for amendments).
 - [ ] **Find the target**, per the spec's *Where it lives*: this repository
   already has `DECISIONS.md` at its root, so it is the target (D-13 records
-  the other repositories' own records, which S7 and S8 wrote). If the choice
+  the other repositories' own records, which S7 and S9 wrote). If the choice
   becomes ambiguous, ask — unattended, record it as a block through the plan's
   *Recording a block* path.
 - [ ] Write the decision map into this stage's ledger notes, one row per

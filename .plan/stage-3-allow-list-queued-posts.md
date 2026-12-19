@@ -16,7 +16,7 @@ here; a copy is what drifts. -->
 
 Under `run: to-end`, make outward actions impossible from a run session and
 queue them instead (D-5), enforced by permissions rather than by instruction.
-S6 launches its sessions this way, S7 and S8 word what is queued, and S9 shows
+S6 launches its sessions this way, S7 and S9 word what is queued, and S8 shows
 and executes the queue.
 
 ## Steps

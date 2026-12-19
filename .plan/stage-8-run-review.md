@@ -1,4 +1,4 @@
-# S9 — Run review file and single final ask
+# S8 — Run review file and single final ask
 
 <!-- This stage's flags (depends / mode / exec / model / effort / gate /
 estimate) live ONLY in the PLAN.md stage index — the single authoritative home. Do not restate them

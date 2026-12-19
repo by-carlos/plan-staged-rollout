@@ -145,7 +145,7 @@ same commit; feedback on the brief is applied here, never to the brief.
   driver-owned file outside `.plan/` that survives closeout, written by the
   driver from session results, each item tagged with its unit; targets are
   limited to the plan's own issues and PRs; closeout's parked-issue filing
-  joins the queue; S9 names the executor, which runs the queue only after the
+  joins the queue; S8 names the executor, which runs the queue only after the
   merge yes; the ask shows each item's full text. Pushes to task branches run
   as today; merges into the plan branch are the driver's (D-4).
 - **D-6 — Blockers** *(Decided; amended 2026-12-19, plan review)*. Under
@@ -302,19 +302,19 @@ outcomes are defined in the `staged-rollout` skill's
 - D-4/D-5, S2 step 4 — sessions self-merge, so a critical change lands unreviewed → **changed** sessions open the PR and never merge; the driver checks the pushed branch, then merges (D-4, recorded in `DECISIONS.md`), with a test that a matching PR stays open.
 - D-5, S3 step 1 — a deny list is a blocklist over an auto-mode session → **changed** allow list: `--permission-mode dontAsk`, explicit `--allowedTools`, empty `--strict-mcp-config`; launch args tested.
 - S3 steps 1-2 — `github_adapter.py` writes via its own subprocess, matching no `gh` pattern → **changed** the run marker makes adapters queue every write except `on_start`; adapter added to S3 Artifacts, tested.
-- D-5/D-7, S3 step 2, S9 step 4 — the queue was an uncommitted file any unit could rewrite, deleted with `.plan/`, with no executor → **changed** driver-owned queue outside `.plan/`, tagged by unit, own-targets only; S9 names the executor and tests survival and post-after-yes; full text shown in the ask.
-- D-6 vs D-7, S5 step 2, S9 step 4 — partial close deleted `.plan/` yet a resume command was handed out → **changed** a stopped run keeps the plan open; partial close is an explicit `/plan-close`; S5 and S9 aligned.
+- D-5/D-7, S3 step 2, S8 step 4 — the queue was an uncommitted file any unit could rewrite, deleted with `.plan/`, with no executor → **changed** driver-owned queue outside `.plan/`, tagged by unit, own-targets only; S8 names the executor and tests survival and post-after-yes; full text shown in the ask.
+- D-6 vs D-7, S5 step 2, S8 step 4 — partial close deleted `.plan/` yet a resume command was handed out → **changed** a stopped run keeps the plan open; partial close is an explicit `/plan-close`; S5 and S8 aligned.
 - D-4, S2 steps 1-2 — the frozen list was not anchored and agent-control files stayed editable → **changed** anchored to the start-yes commit, rebuilt on check and `--resume`; fixed agent-control class.
 - S2/S3 headless checks, D-2 — S2's hook check fed no decision and forced a `local` gate; S3 `auto` could skip the only denied-post check → **changed** D-2 amended, S2 gate `auto`, S3 gate `local` with a mandatory check.
 - S10 step 6, Acceptance 2 — the grep already matched the template, so the stage could pass adding nothing; fixes in RUN-REVIEW.md get overwritten → **changed** new marker, validator test on S1's fixture, fixes at the source (D-8).
 - S10/S11 and territory paragraph — S10 said SF fixes cold-read misses while S11 caps SF fixes → **changed** S11 depends on S10 and classes those fixes under D-11.
 - Shared write territory, S6 step 5/Artifacts — the paragraph reasoned in waves though the driver is eager; two paths built the final PR body → **changed** S6 drops `plan-close.md` and body wording, writes `Issue:` lines and tests closeout's `Closes` rule; paragraph rewritten.
 - S6 step 2, D-12 — live issue text reached the session after the `updatedAt` check → **changed** verbatim snapshot with hash in the stage file, no issue fetch under the flag, park on hash change (D-12).
-- D-7, S9 steps 1-2 — the review file was not atomic, pushed or live-marked → **changed** temp+rename, commit/push each time, `UPDATED` and `RUN:` header, kill-mid-write test.
+- D-7, S8 steps 1-2 — the review file was not atomic, pushed or live-marked → **changed** temp+rename, commit/push each time, `UPDATED` and `RUN:` header, kill-mid-write test.
 - Requirements › Day to day, S1 step 3 — nothing covered driver death mid-unit → **changed** start notice (keep awake); `--resume` classes in-flight stages into blockers; fixture test (D-6).
 - D-12, S6 steps 4-5 — "normal merge where allowed" was ambiguous for `squash-rule` → **changed** `final_merge.py decide` verbatim, squash-rule test (D-12).
-- Outcome, D-7, Done 2, S9 steps 4-5 — "one ask per repository" vs "exactly one `Merge?`" → **changed** one `Merge?` per repository, N-repository fixture.
-- Stage index S5, S8 rows — S5 used S2's critical-row state without depending on it; S8 fixed ask wording before S9 built the ask → **changed** S5 depends on S2; S8 depends on S9; estimate recomputed.
+- Outcome, D-7, Done 2, S8 steps 4-5 — "one ask per repository" vs "exactly one `Merge?`" → **changed** one `Merge?` per repository, N-repository fixture.
+- Stage index S5, S9 rows — S5 used S2's critical-row state without depending on it; S9 fixed ask wording before S8 built the ask → **changed** S5 depends on S2; S9 depends on S8; estimate recomputed.
 - S2 step 4 — plain `git diff --name-only` hides renames, deletes and symlinks → **changed** `--no-renames --name-status` plus mode check, with rename/delete/symlink cases (D-4).
 - S2 step 6, S3 step 4, D-7, D-16 — raw headless output and model-written text reached the public ledger and PR body unscanned → **changed** token-format scan before any commit, post or PR copy; ledger keeps pass/fail lines only (D-16).
 - 3 minor findings cut from the digest for length — left in the lens files, not applied.
@@ -352,10 +352,10 @@ skill's `scripts/multi_repo.py`.
 | S5 partial close | `stage-5-partial-close.md` | S1, S2 | direct | inline | opus | medium | auto | 1.2–2h | |
 | S6 issue batches become a plan | `stage-6-issue-batches.md` | S1, S2, S3, S4 | direct | inline | opus | medium | auto | 1.6–2.8h | |
 | S7 Tensei run-mode wording | `stage-7-tensei-wording.md` | S3 | direct | inline | sonnet | medium | auto | 0.4–0.8h | tensei |
-| S8 WOW critical patterns and final-ask wording | `stage-8-wow-wording.md` | S2, S3, S9 | direct | inline | sonnet | medium | auto | 0.4–1.2h | claude-lab |
-| S9 run review file and single final ask | `stage-9-run-review.md` | S2, S3, S5 | direct | inline | opus | medium | auto | 1.2–2h | |
-| S10 defaults files and side-by-side decision cards | `stage-10-defaults-decision-cards.md` | S9 | direct | inline | sonnet | medium | auto | 1.2–2h | |
-| S11 review and one fix round | `stage-11-review-fix-round.md` | S2, S9, S10 | direct | inline | opus | medium | auto | 1.2–2h | |
+| S8 run review file and single final ask | `stage-8-run-review.md` | S2, S3, S5 | direct | inline | opus | medium | auto | 1.2–2h | |
+| S9 WOW critical patterns and final-ask wording | `stage-9-wow-wording.md` | S2, S3, S8 | direct | inline | sonnet | medium | auto | 0.4–1.2h | claude-lab |
+| S10 defaults files and side-by-side decision cards | `stage-10-defaults-decision-cards.md` | S8 | direct | inline | sonnet | medium | auto | 1.2–2h | |
+| S11 review and one fix round | `stage-11-review-fix-round.md` | S2, S8, S10 | direct | inline | opus | medium | auto | 1.2–2h | |
 | S12 carry decisions out of .plan/ | `stage-12-carry-decisions.md` | S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11 | direct | inline | sonnet | low | auto | 0.4–0.8h | |
 | SF Plan review | `stage-f-review.md` | S12 | direct | inline | opus | high | auto | 0.8–1.2h | |
 
@@ -363,16 +363,16 @@ Tier raised (base sonnet → opus, same effort): S0 trigger 3 (plan-flags
 contract); S1 trigger 5 (concurrency in the driver's scheduler); S2 triggers
 4/5 (security: classification); S3 trigger 5 (permissions/secrets); S4 trigger
 3 (the handoff contract); S5 trigger 3 (closeout contract); S6 trigger 5
-(untrusted issue input); S9 trigger 1 (driver and closeout); S11 trigger 2
+(untrusted issue input); S8 trigger 1 (driver and closeout); S11 trigger 2
 (design of the fix sort not fully known).
 
 Edges and what each consumes: S1/S2/S3/S4 ← S0 the flag and its parsing; S5 ←
 S1 blocked-continue semantics, S2 the critical-row state; S6 ← S1 (driver
 loop), S2 (classing each issue), S3 (allow-list launch), S4 (the creation
 question, since both edit `commands/plan-stages.md`); S7 ← S3 what is queued;
-S8 ← S2 the `Critical:` line format, S3 the allow list, S9 the ask wording; S9
-← S2 diff-check result lines, S3 queued posts, S5 stopped-run state; S10 ← S9
-review format; S11 ← S2 classing fixes, S9 review sections, S10 the cold-read
+S9 ← S2 the `Critical:` line format, S3 the allow list, S8 the ask wording; S8
+← S2 diff-check result lines, S3 queued posts, S5 stopped-run state; S10 ← S8
+review format; S11 ← S2 classing fixes, S8 review sections, S10 the cold-read
 marker.
 
 Shared write territory: the driver starts stages eagerly as their `depends`
@@ -381,9 +381,9 @@ in time and shared files are serialised by edges only. S1, S2 and S3 all touch
 `plan_run_local.py` and `SKILL.md`'s unattended section, in different functions
 and table rows (no edge between them; the sibling re-sync rule covers the
 textual merge). S4 and S6 both edit `commands/plan-stages.md`, so S6 depends on
-S4. S5 and S9 both edit `commands/plan-close.md`, serialised by S9 depending on
-S5; S6 does not touch it. S9, S10 and S11 add sections to the run-review
-generator, serialised by S10 ← S9 and S11 ← S9, S10. S5 and S9 change the
+S4. S5 and S8 both edit `commands/plan-close.md`, serialised by S8 depending on
+S5; S6 does not touch it. S8, S10 and S11 add sections to the run-review
+generator, serialised by S10 ← S8 and S11 ← S8, S10. S5 and S8 change the
 driver after S1, S2 and S3 through their dependencies. S3 is `local`: its
 denied-post check runs a headless `claude` session with this machine's login.
 

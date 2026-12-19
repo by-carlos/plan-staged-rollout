@@ -1,4 +1,4 @@
-Generated from PLAN.md @ 5b2ed8eb6bde — do not edit
+Generated from PLAN.md @ 912f7e7e9081 — do not edit
 # run-to-the-end — plan brief
 
 > One page to check this plan against what you expect. Feedback goes in chat
@@ -114,15 +114,15 @@ flowchart LR
   S3 --> S6
   S4 --> S6
   S3 --> S7[S7 Tensei wording · tensei]
-  S2 --> S8[S8 WOW wording · claude-lab]
-  S3 --> S8
-  S9 --> S8
-  S2 --> S9[S9 run review and final ask]
+  S2 --> S9[S9 WOW wording · claude-lab]
   S3 --> S9
-  S5 --> S9
-  S9 --> S10[S10 defaults and decision cards]
+  S8 --> S9
+  S2 --> S8[S8 run review and final ask]
+  S3 --> S8
+  S5 --> S8
+  S8 --> S10[S10 defaults and decision cards]
   S2 --> S11[S11 review and fix round]
-  S9 --> S11
+  S8 --> S11
   S10 --> S11
   S0 --> S12[S12 carry decisions]
   S1 --> S12
@@ -132,8 +132,8 @@ flowchart LR
   S5 --> S12
   S6 --> S12
   S7 --> S12
-  S8 --> S12
   S9 --> S12
+  S8 --> S12
   S10 --> S12
   S11 --> S12
   S12 --> SF[SF Plan review]

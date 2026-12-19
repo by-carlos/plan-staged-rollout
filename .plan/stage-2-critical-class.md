@@ -16,7 +16,7 @@ here; a copy is what drifts. -->
 Make a run never start a critical unit and never merge a unit whose diff touches
 a frozen critical path (D-4); the driver, not the session, does the merge after
 the check. S5 consumes the critical-row state, S6 classes each issue with this,
-S8 supplies an owner's own patterns in the format this stage defines, S9 shows
+S9 supplies an owner's own patterns in the format this stage defines, S8 shows
 the diff-check result lines, and S11 classes each fix against the frozen list.
 
 ## Steps

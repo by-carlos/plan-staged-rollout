@@ -1,4 +1,4 @@
-# S8 — WOW critical patterns and final-ask wording
+# S9 — WOW critical patterns and final-ask wording
 
 <!-- This stage's flags (depends / mode / exec / model / effort / gate /
 estimate) live ONLY in the PLAN.md stage index — the single authoritative home. Do not restate them
@@ -12,7 +12,7 @@ here; a copy is what drifts. -->
 > `## Repositories`): paths below are relative to that repository's clone.
 > Read its `CLAUDE.md` and `CHANGELOG.md` header first (its changelog uses
 > calendar-month sections, not `## [Unreleased]`). Also read the ledger notes
-> of S2 (the `Critical:` line format) and S3 (the allow list) and S9 (the ask wording).
+> of S2 (the `Critical:` line format) and S3 (the allow list) and S8 (the ask wording).
 
 ## Goal
 

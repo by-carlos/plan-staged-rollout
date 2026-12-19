@@ -8,7 +8,7 @@ here; a copy is what drifts. -->
 > decisions, Operating protocol) and this stage's ledger slice
 > (`python3 .plan/ledger_slice.py --stage 11`). Follow the protocol,
 > including the finish protocol: this stage ends when its Acceptance passes.
-> Also read the ledger notes of S2 (classing against the frozen list), S9
+> Also read the ledger notes of S2 (classing against the frozen list), S8
 > (review sections) and S10 (the cold-read marker), and the SF section of `SKILL.md` plus the `DECISIONS.md`
 > entries it amends.
 
@@ -16,7 +16,7 @@ here; a copy is what drifts. -->
 
 Let a `run: to-end` run review its own work, fix clear defects once with a cheaper
 model, and raise everything else (D-11). It amends the texts that forbid
-unattended fixes today, and its findings are sections in S9's review.
+unattended fixes today, and its findings are sections in S8's review.
 
 ## Steps
 

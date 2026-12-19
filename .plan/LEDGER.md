@@ -432,7 +432,7 @@ _(empty)_
 - **S8:** read `state["final"]["close"]` for the stopped-run state; the close gate's JSON (`carried` first, `partial`) is what the run review's blocker list and the final PR body can reuse. `commands/plan-close.md` says the PR body, end announcement and parked set name the plan "partially closed" with carried rows first; the wording of that PR body section is S8's.
 - **S12:** `DECISIONS.md` › Planning flow still says closeout refuses until every row is `done`/`skipped`; D-6 here is the authority for the partial-close exception.
 
-Actuals: 2026-12-19T14:43:04.250Z → 2026-12-19T14:49:03.565Z · 6 min · tokens in=88 out=32042 cache_read=5515726 cache_write=156002 · subagents=0
+Actuals: 2026-12-19T14:43:04.250Z → 2026-12-19T14:49:41.569Z · 7 min · tokens in=100 out=36548 cache_read=6603320 cache_write=160901 · subagents=0
 Artifacts check: match
 
 ### S6 Issue batches become a plan

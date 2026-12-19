@@ -414,6 +414,14 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   completion instead of running closeout.** — nothing to commit or ignore,
   and closeout opens the PR into `main`, a moment the user should be present
   for. Revisit: if users ask for a hands-off closeout. Source: #266
+- **A stopped or dead local stage's halt text carries the stage session's
+  last words; the orchestrator relays them and still never opens a stage's
+  log or transcript.** — the driver already keeps the final message, capped
+  at 500 characters, so the run can say what happened without its context
+  growing. Its merge question adds resuming the stage as a `start_session`
+  card, never in the orchestrator's session (the fresh-session rule).
+  Revisit: if 500 characters of last words prove too little to decide on.
+  Source: this pull request
 - **A hung local driver is caught by a watchdog thread inside the driver,
   never by a second background command or a scheduled wake-up.** Every
   status-file write is the main loop's heartbeat. When it is older than

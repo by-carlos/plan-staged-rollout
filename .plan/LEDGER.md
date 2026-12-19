@@ -20,7 +20,7 @@ protocol, finish protocol).
 | S3 Allow-list launch and queued posts | done | yes | 2026-12-20 | to-end sessions launch on an allow list; adapter writes queued, own targets only |
 | S4 Run-to-end default and whole-run handoff | done | yes | 2026-12-20 | creation question writes run flag; to-end handoffs offer plan-run-local; no-run wording unchanged |
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
-| S6 Issue batches become a plan | todo | — | — | — |
+| S6 Issue batches become a plan | doing | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | todo | — | — | — |
 | S8 Run review file and single final ask | todo | — | — | — |
@@ -575,7 +575,58 @@ Actuals: 2026-12-19T14:43:04.250Z → 2026-12-19T14:49:41.569Z · 7 min · token
 Artifacts check: match
 
 ### S6 Issue batches become a plan
-_(empty)_
+
+#### Acceptance evidence
+
+Commit: c9c36183552a36b53e99862debe0c7f32331f4f8
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_issue_batch*.py'` — pass. The five cases: three issues become three stages in blocks order (`ThreeIssuesInBlocksOrder.test_three_issues_become_three_stages_in_blocks_order`); a foreign-authored issue is skipped (`ForeignAuthorSkipped.test_a_foreign_authored_issue_is_skipped_with_the_reason`); a changed snapshot hash is parked (`ChangedIssueParked.test_an_issue_whose_snapshot_hash_changed_is_parked`); `Issue:` lines give three `Closes` lines (`ClosesLines.test_issue_lines_give_three_closes_lines`); a `squash-rule` repository gets squash (`FinalMerge.test_a_squash_rule_repository_gets_squash`). Plus Jira refusal, cycle refusal, critical-path gating and the `ask` stop.
+
+  ```
+  ----------------------------------------------------------------------
+  Ran 18 tests in 0.006s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/scripts/tests` — pass
+
+  ```
+  Ran 103 tests in 0.607s
+
+  OK
+  ```
+
+- `python3 -m unittest discover -s tickets/tests` — pass
+
+  ```
+  Ran 241 tests in 1.512s
+
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass: `validate-plugin: OK`
+- `python3 scripts/check_changelog.py` — pass: `check-changelog: changelog matches the change`
+- Whole skill suite (regression, not an Acceptance line) — pass: `Ran 597 tests`, `OK` (579 after S4 + 18 new).
+- Read-only smoke run of `build` against three real issues of this repository — pass: one kept, one skipped for having no AI prompt section (confirmed by reading its headings), one skipped as authored by another account; `final-merge: merge`.
+
+#### As built
+
+- `skills/staged-rollout/scripts/issue_batch.py` (new, standard library plus the plugin's own modules). `build --repo --issue ... --out <scratch>` reads each issue through `github_adapter.py fetch`, keeps issues whose author is the maintainer (`--maintainer`, default the signed-in `gh` login) and that are open with an AI prompt; others go to `skipped` with the reason. Order: blocks links (inward `blocks` = blocker), stable on the given order, cycle refused; blockers outside the batch are reported, not stages. Each stage file carries `Issue: owner/repo#N`, the AI prompt verbatim inside a tilde fence longer than any tilde run in it, and `Snapshot: sha256 <hash> · issue updated <updatedAt> · taken <time>`; its quote block says to work from the snapshot and never fetch issue text. Model/effort from the prompt's `Proposed model/effort:` line (`work_core.prompt_tier`), else sonnet/medium; estimate `—`.
+- Class: `critical_paths.classify("auto", <backticked paths in the prompt>, frozen)`, frozen built by `anchor()` + `rebuild()` on `--clone`; `unclear` or `critical` is written as gate `human`.
+- `final-merge`: `final_merge.decide(settings, rules)` verbatim (`--repo-json`/`--rules-json`, else two `gh api` calls); `ask` exits 3. Flags line: `run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge: <word>`. Outputs: stage files, `index.md` (rows + flags line), `batch.json`.
+- `check --plan-dir .plan [--park]`: re-fetches each snapshotted stage's issue, compares hashes, reports `parked`; `--park` appends a PARKED entry through `parked.cmd_append`; exit 1 when any changed.
+- Non-GitHub references: a Jira key or `/browse/` URL is refused naming Jira as out of scope; another repository's issue is refused (one batch, one repository).
+- `github_adapter.py fetch` now asks for `updatedAt` and returns `updated_at`; `tickets/references/adapter-contract.md` says so (outside this stage's Artifacts: the contract names every field `fetch` returns).
+- Docs: `commands/plan-stages.md` gains *Issue batches* above the steps (what changes in steps 2–6 and the pre-run check); `SKILL.md` gains *Issue batches* after *Linking a stage to its issue*; `CHANGELOG.md` one `[Unreleased]` › Added line.
+
+Actuals: 2026-12-19T21:59:46.496Z → 2026-12-19T22:08:04.385Z · 8 min · tokens in=108 out=44011 cache_read=7369886 cache_write=147636 · subagents=0
+Artifacts check: outside: tickets/references/adapter-contract.md
+
+#### Parked
+
+- The local driver (`plan_run_local.py`) does not run `issue_batch.py check` itself before a run starts or resumes; parking a changed issue relies on the orchestrator running it as `commands/plan-stages.md` says. A driver step would make it hold for a run nobody watches.
+- An issue batch covers one repository; issues from several repositories in one batch (a multi-repository plan) are refused rather than built.
 
 ### S7 Tensei run-mode wording
 

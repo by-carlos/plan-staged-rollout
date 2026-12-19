@@ -1138,7 +1138,7 @@ def parse_sections(body: str, level: int) -> dict[str, str]:
     return sections
 
 
-BASE_FIELDS = "number,title,author,body,state,labels,assignees,comments,url"
+BASE_FIELDS = "number,title,author,body,state,labels,assignees,comments,url,updatedAt"
 EXTRA_FIELDS = ",issueType,blockedBy,blocking,parent"
 
 
@@ -1215,6 +1215,7 @@ def op_fetch(args) -> int:
         "assignee": assignees[0].get("login") if assignees else None,
         "author": (data.get("author") or {}).get("login"),
         "author_is_bot": by_bot(data.get("author")),
+        "updated_at": data.get("updatedAt"),
         "thread": [{"author": (c.get("author") or {}).get("login"), "author_is_bot": by_bot(c.get("author")),
                     "created_at": c.get("createdAt"),
                     "body": (c.get("body") or "").replace("\r\n", "\n")}

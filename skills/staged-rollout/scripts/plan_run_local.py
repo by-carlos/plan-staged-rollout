@@ -260,8 +260,13 @@ MODE_ALIASES = {"default": "manual"}  # the SDK reports Manual as `default`
 # strict, empty MCP configuration loads no server. No `gh` write is listed: an
 # issue comment, an edit, `gh api` and `gh pr merge` are all refused, and the
 # driver merges stage PRs (D-4). The stage PR itself is opened through the
-# ticket adapter, which `python3` reaches.
+# ticket adapter, which `python3` reaches. `--allowedTools` adds to the allow
+# rules of the settings files rather than replacing them -- a user-level
+# `Bash(gh issue comment:*)` rule let a comment through in the denied-post
+# check -- so no settings file is loaded (`--setting-sources ""`, managed
+# settings still apply) and this plugin is loaded by its folder instead.
 TO_END_MODE = "dontAsk"
+PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 ALLOWED_TOOLS = (
     "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit", "TodoWrite", "Skill", "Agent",
     "Bash(git *)", "Bash(python3 *)", "Bash(python *)",
@@ -1055,7 +1060,8 @@ def stage_command(launcher: list[str], stage: dict, conf: dict) -> list[str]:
     cmd += ["--output-format", "stream-json", "--verbose",
             "--permission-prompts", "none", "--permission-mode", conf["mode"]]
     if conf.get("to_end"):  # the allow list (D-5); both list flags take several values, so a `--` flag follows each
-        cmd += ["--allowedTools", *ALLOWED_TOOLS, "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
+        cmd += ["--setting-sources", "", "--plugin-dir", str(PLUGIN_ROOT),
+                "--allowedTools", *ALLOWED_TOOLS, "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if conf["budget"]:
         cmd += ["--max-budget-usd", conf["budget"]]
     return cmd

@@ -63,6 +63,10 @@ class LaunchArguments(unittest.TestCase):
         self.assertIn("--strict-mcp-config", cmd)
         self.assertEqual(flag_values(cmd, "--mcp-config"), [prl.EMPTY_MCP])
         self.assertEqual(json.loads(prl.EMPTY_MCP), {"mcpServers": {}})
+        # no settings file adds its own allow rules; the plugin comes by its folder
+        self.assertEqual(flag_values(cmd, "--setting-sources"), [""])
+        self.assertEqual(flag_values(cmd, "--plugin-dir"), [str(prl.PLUGIN_ROOT)])
+        self.assertTrue((prl.PLUGIN_ROOT / ".claude-plugin" / "plugin.json").is_file())
         print("\nunder run: to-end:", " ".join(cmd[cmd.index("--permission-mode"):]))
 
     def test_allow_list_overrides_the_mode_setting(self):
@@ -73,7 +77,7 @@ class LaunchArguments(unittest.TestCase):
     def test_no_allow_list_without_the_flag(self):
         conf = prl.settings({})
         cmd = prl.stage_command(["claude"], STAGE, conf)
-        for flag in ("--allowedTools", "--strict-mcp-config", "--mcp-config"):
+        for flag in ("--allowedTools", "--strict-mcp-config", "--mcp-config", "--setting-sources", "--plugin-dir"):
             self.assertNotIn(flag, cmd)
         self.assertEqual(flag_values(cmd, "--permission-mode"), ["auto"])
         print("\nwithout the flag:", " ".join(cmd[cmd.index("--permission-mode"):]))

@@ -32,7 +32,27 @@ depends on, and never two `gate: live` stages at once (the driver fires no
 `live` stage at all). When one stage needs a person, nothing more starts;
 the stages in flight run to their end and the STATUS line names each stop.
 Each session merges its own stage PR into the plan branch, so the merges
-stay one at a time as the skill's Parallel stages section says.
+stay one at a time as the skill's Parallel stages section says -- except
+under `run: to-end`, below, where the driver merges them, one at a time.
+
+Run to the end (plan flag `run: to-end`, D-4). At the start the driver
+freezes the critical list (`critical_paths`): the plugin's risk paths, the
+agent-control class and the `Critical:` lines, anchored to the default
+branch's commit in `critical.json` beside the status file and rebuilt from
+that anchor on every check and on `--resume`. The start notice -- an events
+line, the status file's `critical` entry and `next`'s `critical` key --
+names every unclear unit: a stage whose `gate` is not one the driver knows,
+or a standard gate whose `## Artifacts` name a critical path. Unclear units
+are left for a person as `gate: human` and never started; one found unclear
+mid-run is parked. A stage session opens its stage PR and leaves it; once
+it ends, the driver checks the pushed branch with `git diff --no-renames
+--name-status <merge-base>..<head>` against the frozen list. A match leaves
+the PR open and parks the stage with one result line naming the path; no
+match and green required checks, and the driver squash-merges the PR into
+the plan branch itself (`--match-head-commit`, so only the checked head can
+land) and schedules on as if the row read `done`; the next stage session's
+preflight records that row. A stage in another repository is not merged
+this way.
 
 The machine's room. Beside stages in flight, one more also starts only while
 fewer than CLAUDE_STAGE_MAX_PARALLEL are running and, when free memory can be
@@ -57,7 +77,8 @@ and reports it rather than stopping it.
 What it never does: write `.plan/LEDGER.md` or `.plan/BLOCKED.md` (a stage's
 own push is the only completion signal; the one exception is the location
 row of a stage in another repository, below), fire a stage whose `gate` is
-`human`, `live` or unknown, open or merge a pull request, or write or print a
+`human`, `live` or unknown, open a pull request, merge one (except a stage
+PR into the plan branch under `run: to-end`, above), or write or print a
 secret. The one secret it reads is a long-lived login token saved at Windows
 user scope: a desktop-app session does not pass that on to the commands it
 runs, so when the stage sessions would not be logged in and no launcher is
@@ -199,6 +220,8 @@ from pathlib import Path
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import artifacts_check as ac  # noqa: E402
+import critical_paths as cp  # noqa: E402
 import multi_repo as mr  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
@@ -245,6 +268,9 @@ START_STAGGER_SECONDS = 60  # between two starts while a stage is in flight
 # over the process tree; rounded up to 600.
 STAGE_SESSION_MB = 600   # one stage session's peak memory, measured
 MEMORY_MARGIN = 1.5      # free memory needed before a start: STAGE_SESSION_MB × this
+CRITICAL_FILE = "critical.json"  # the run's frozen critical list anchor (D-4), beside the status file
+CHECKS_WAIT_SECONDS = 1800  # how long the driver waits for a stage PR's required checks
+CHECKS_POLL_SECONDS = 30
 
 
 class PlanError(Exception):
@@ -306,6 +332,26 @@ def parse_index(text: str) -> list[dict]:
     if header is None or not stages:
         raise PlanError("the stage index has no rows")
     return stages
+
+
+def index_files(text: str) -> dict[str, str]:
+    """Stage id -> its `File` cell (backticks dropped), from the stage index."""
+    lines = text.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("## Stage index")), None)
+    out, header = {}, None
+    for line in lines[(start or 0) + 1:] if start is not None else []:
+        if line.startswith("## "):
+            break
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if header is None:
+            header = [c.lower() for c in cells]
+            continue
+        m = STAGE_RE.match(cells[0])
+        if m and "file" in header:
+            out[m.group(1)] = dict(zip(header, cells)).get("file", "").strip("` ")
+    return out
 
 
 def parse_plan_flags(text: str) -> dict[str, str]:
@@ -1388,6 +1434,15 @@ class Driver:
         self.stops: list[dict] = []     # why a person is needed, in the order found
         self.retry: dict[str, float] = {}  # stage id -> when its limit reset is waited out
         self.ended: set[str] = set()    # stages that ended short of `done` this run
+        # `run: to-end` (D-3, D-4): the frozen critical list, the units the
+        # start notice named unclear, the units parked, the PRs the driver merged.
+        self.to_end = False
+        self.frozen: dict | None = None
+        self.start_unclear: dict[str, str] = {}
+        self.parked: dict[str, dict] = {}
+        self.merged: set[str] = set()
+        self.checks_wait = CHECKS_WAIT_SECONDS
+        self.checks_poll = CHECKS_POLL_SECONDS
         self.last_start: float | None = None
         # The watchdog: the main loop's heartbeat and what it is doing.
         # `emit` and `exit` are replaced in tests.
@@ -1821,6 +1876,15 @@ class Driver:
                                              "other repositories, so no stage was started: " + "; ".join(problems))
         first = [sid for item in ([resume] if isinstance(resume, str) else resume or [])
                  for sid in item.replace(",", " ").split()]
+        try:
+            self.to_end = run_to_end(source.read("PLAN.md") or "")
+        except PlanError as e:
+            return self.finish("bad-plan-flag", str(e))
+        if self.to_end:
+            self.step("freezing the critical list")
+            stopped = self.freeze(source, bool(first))
+            if stopped:
+                return self.finish("critical-list", stopped)
         limit_runs: dict[str, int] = {}
         while True:
             self.relay_warning()
@@ -1853,6 +1917,9 @@ class Driver:
             except PlanError as e:
                 self.halt("no-plan", str(e))
                 continue
+            for sid in self.merged:  # merged by the driver: the next preflight records `done`
+                if ledger.get(sid, {}).get("status") not in CLOSED:
+                    ledger[sid] = {"status": "done", "result": "stage PR merged by the driver"}
             by_id = {s["id"]: s for s in stages}
             named: list[dict] = []
             for sid in [*self.retry, *first]:  # limit retries, then `--resume`, before the runnable set
@@ -1871,6 +1938,8 @@ class Driver:
             self.state["gated"] = pick["gated"]
             skip = {s["id"] for s in named} | self.ended
             candidates = named + [s for s in pick["runnable"] if s["id"] not in skip]
+            if self.to_end:
+                candidates = self.screen(candidates, source, pick)
             stage = next_to_start(candidates, [e["stage"] for e in self.running.values()])
             if stage is None:
                 if self.running:
@@ -2108,6 +2177,23 @@ class Driver:
             limit_runs.pop(sid, None)
             self.ended.discard(sid)
             return
+        if self.to_end and result == "stage-stopped" and pushed and not record.get("repo"):
+            landed = self.land(sid, record)
+            if landed == "merged":
+                record["outcome"] = "merged"
+                limit_runs.pop(sid, None)
+                self.ended.discard(sid)
+                self.save()
+                return
+            if landed == "parked":
+                record["outcome"] = "parked"
+                self.ended.add(sid)
+                self.save()
+                return
+            self.ended.add(sid)
+            self.halt("stage-stopped", f"{sid} opened its stage PR but the driver did not merge it: "
+                      f"{landed}" + self.where_halt(record, source), stage=sid)
+            return
         self.ended.add(sid)
         if result == "stage-limited":
             stopped = self.limited(stage, ran["limit"], conf, limit_runs, bool(wrapped))
@@ -2159,9 +2245,173 @@ class Driver:
             return "unreadable", False
         return ledger.get(stage_id, {}).get("status", "todo"), stage_id in blocked
 
+    # --- run to the end: the critical list and the driver's merge (D-4) -----------
+
+    def freeze(self, source: PlanSource, resume: bool) -> str | None:
+        """Anchor the critical list at the run's start (reuse the anchor on
+        `--resume`), rebuild it from the anchor, and write the start notice.
+        A reason to stop, or None."""
+        path = self.dir / CRITICAL_FILE
+        record = cp.load_anchor(path) if resume else None
+        reused = record is not None
+        try:
+            if record is None:
+                record = cp.anchor(self.repo, source.read("PLAN.md"), self.env)
+                cp.save_anchor(path, record)
+            self.frozen = cp.rebuild(self.repo, record)
+            stages, ledger, _ = source.load()
+        except (cp.CriticalError, PlanError, OSError, subprocess.SubprocessError) as e:
+            return f"the critical list could not be frozen, so nothing was started: {e}"
+        unclear = self.unclear_units(stages, ledger, source)
+        self.start_unclear = dict(unclear)
+        commit = (self.frozen["commit"] or "")[:12] or "(no default branch found)"
+        notice = (f"start notice: critical list frozen at {self.frozen['default_branch'] or 'the default branch'} "
+                  f"{commit}, {len(self.frozen['entries'])} patterns"
+                  + (", reused from the run's start" if reused else ""))
+        if unclear:
+            notice += ("; unclear, so left for a person (gate human) and not started: "
+                       + "; ".join(f"{k} ({v})" for k, v in unclear.items()))
+        self.state["critical"] = {"anchor": str(path), "default_branch": self.frozen["default_branch"],
+                                  "commit": self.frozen["commit"], "anchored": record.get("anchored"),
+                                  "reused": reused, "patterns": len(self.frozen["entries"]),
+                                  "unclear": [{"id": k, "why": v} for k, v in unclear.items()],
+                                  "notice": notice}
+        self.event(notice)
+        self.save()
+        return None
+
+    def unit_class(self, stage: dict, files: dict, source: PlanSource) -> dict:
+        """A stage's class from its gate and the paths its `## Artifacts` names."""
+        name = files.get(stage["id"], "")
+        text = source.read(name) if name else None
+        if text is None:
+            return {"class": "unclear", "why": f"its stage file {name or '(none in the index)'} could not be read"}
+        return cp.classify(stage["gate"], ac.declared_paths(text), self.frozen)
+
+    def unclear_units(self, stages: list[dict], ledger: dict, source: PlanSource) -> dict[str, str]:
+        """Every stage not yet closed, and not already gated critical, whose
+        class is not standard: id -> why."""
+        files = index_files(source.read("PLAN.md") or "")
+        out = {}
+        for s in stages:
+            if ledger.get(s["id"], {}).get("status", "todo") in CLOSED or s["gate"] in cp.CRITICAL_GATES:
+                continue
+            c = self.unit_class(s, files, source)
+            if c["class"] != "standard":
+                out[s["id"]] = c["why"]
+        return out
+
+    def screen(self, candidates: list[dict], source: PlanSource, pick: dict) -> list[dict]:
+        """Keep only standard candidates. One the start notice named unclear is
+        left for a person (gate human); one found unclear mid-run is parked."""
+        files = index_files(source.read("PLAN.md") or "")
+        kept = []
+        for s in candidates:
+            sid = s["id"]
+            c = self.unit_class(s, files, source)
+            if c["class"] == "standard":
+                kept.append(s)
+            elif sid in self.start_unclear:
+                pick["gated"].append({"id": sid, "gate": "human", "known": True, "unclear": c["why"]})
+                self.state["gated"] = pick["gated"]
+            elif sid not in self.parked:
+                self.park(sid, f"found unclear mid-run: {c['why']}; not started")
+        return kept
+
+    def park(self, sid: str, why: str, **extra) -> None:
+        """Set a unit aside for the run's review: never started or merged again this run."""
+        self.parked[sid] = {"id": sid, "why": why, **extra}
+        self.ended.add(sid)
+        self.state["parked"] = list(self.parked.values())
+        self.event(f"{sid} parked: {why}")
+        self.save()
+
+    def gh(self, *args: str) -> subprocess.CompletedProcess:
+        return self.run_cmd(["gh", *args], cwd=str(self.repo), capture_output=True, text=True,
+                            encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT_SECONDS)
+
+    def land(self, sid: str, record: dict) -> str:
+        """Check a stage's pushed branch against the frozen list, then
+        squash-merge its stage PR into the plan branch when the check passes
+        and its required checks are green. `merged`, `parked`, or why neither."""
+        branch = f"{self.branch}-s{stage_arg(sid).lower()}"
+        self.step(f"finding {sid}'s stage PR")
+        r = self.gh("pr", "list", "--head", branch, "--base", self.branch, "--state", "open",
+                    "--json", "number,url,headRefOid", "--limit", "5")
+        try:
+            prs = json.loads(r.stdout or "[]") if r.returncode == 0 else None
+        except ValueError:
+            prs = None
+        if prs is None:
+            return f"`gh pr list` failed: {(r.stderr or '').strip()[:200]}"
+        if not prs:
+            return f"no open stage PR from {branch} into {self.branch} was found"
+        pr = prs[0]
+        url = pr.get("url", "")
+        record["pr"] = url
+        head = pr.get("headRefOid") or ""
+        remote = PlanSource(self.repo, self.branch).remote()
+        if remote:
+            git(self.repo, "fetch", "--quiet", "origin", self.branch, branch)
+        prefix = "origin/" if remote else ""
+        tip = git(self.repo, "rev-parse", "--verify", "--quiet", f"{prefix}{branch}^{{commit}}").stdout.strip()
+        if not head or tip != head:
+            return f"its PR's head ({head[:12] or 'unknown'}) is not the pushed branch tip ({tip[:12] or 'none'})"
+        self.step(f"checking {sid}'s diff against the frozen critical list")
+        try:  # rebuilt from the anchor on every check, never from the default branch's tip
+            self.frozen = cp.rebuild(self.repo, cp.load_anchor(self.dir / CRITICAL_FILE) or {})
+            checked = cp.check_diff(self.repo, f"{prefix}{self.branch}", head, self.frozen)
+        except (cp.CriticalError, OSError, subprocess.SubprocessError) as e:
+            return f"the diff check could not run: {e}"
+        record["diff_check"] = checked["line"]
+        if checked["matches"]:
+            self.park(sid, f"{checked['line']}; its PR stays open: {url}", pr=url,
+                      path=checked["matches"][0]["path"])
+            return "parked"
+        self.event(f"{sid} {checked['line']}")
+        waited = self.await_checks(sid, pr)
+        if waited:
+            return waited
+        self.step(f"merging {sid}'s stage PR into {self.branch}")
+        r = self.gh("pr", "merge", str(pr["number"]), "--squash", "--match-head-commit", head)
+        if r.returncode != 0:
+            return f"`gh pr merge` refused: {((r.stderr or '') + (r.stdout or '')).strip()[:300]}"
+        self.merged.add(sid)
+        self.event(f"{sid} merged by the driver into {self.branch}: {url}")
+        return "merged"
+
+    def await_checks(self, sid: str, pr: dict) -> str | None:
+        """Wait for the PR's required checks: None once it may merge, else why not."""
+        until = self.clock() + self.checks_wait
+        while True:
+            self.step(f"waiting for {sid}'s required checks")
+            r = self.gh("pr", "view", str(pr["number"]), "--json", "mergeStateStatus,statusCheckRollup")
+            try:
+                view = json.loads(r.stdout or "{}") if r.returncode == 0 else None
+            except ValueError:
+                view = None
+            if not isinstance(view, dict):
+                return f"`gh pr view` failed: {(r.stderr or '').strip()[:200]}"
+            state = str(view.get("mergeStateStatus") or "UNKNOWN").upper()
+            if state in ("CLEAN", "UNSTABLE", "HAS_HOOKS"):
+                return None
+            pending = any(str(c.get("status") or "").upper() not in ("", "COMPLETED")
+                          or str(c.get("state") or "").upper() in ("PENDING", "EXPECTED")
+                          for c in view.get("statusCheckRollup") or [])
+            if state not in ("UNKNOWN", "BLOCKED") or (state == "BLOCKED" and not pending):
+                return (f"GitHub reads the PR {state}, not mergeable: red or missing required checks, "
+                        "a review rule or a conflict")
+            if self.clock() >= until:
+                return f"its required checks were still pending after {self.checks_wait / 60:g} min"
+            self.pause(min(until, self.clock() + self.checks_poll))
+
     def settle(self, pick: dict) -> str:
         ran = list(dict.fromkeys(s["id"] for s in self.state["stages"]))
         done = f"ran {', '.join(ran)}; " if ran else ""
+        if self.merged:
+            done += f"merged {', '.join(sorted(self.merged))} into {self.branch}; "
+        if self.parked:
+            done += "parked " + "; ".join(f"{p['id']} ({p['why']})" for p in self.parked.values()) + "; "
         if pick["complete"]:
             return self.finish("plan-complete", f"{done}every stage is done or skipped; close the plan "
                                                 "with /plan-staged-rollout:plan-close")
@@ -2192,8 +2442,23 @@ def cmd_next(args: argparse.Namespace) -> int:
     refused = refuse_branch(repo, branch)
     if refused and refused[0] == "several-plans":
         raise PlanError(refused[1])
-    stages, ledger, blocked = PlanSource(repo, branch).load()
+    source = PlanSource(repo, branch)
+    stages, ledger, blocked = source.load()
     pick = select(stages, ledger, blocked)
+    critical = None
+    if run_to_end(source.read("PLAN.md") or ""):  # the start notice's list, as it would be frozen now
+        preview = Driver.__new__(Driver)
+        try:
+            preview.frozen = cp.rebuild(repo, cp.anchor(repo, source.read("PLAN.md"), dict(os.environ)))
+        except cp.CriticalError as e:
+            raise PlanError(f"the critical list could not be built: {e}") from e
+        unclear = preview.unclear_units(stages, ledger, source)
+        pick["runnable"] = [s for s in pick["runnable"] if s["id"] not in unclear]
+        pick["stage"] = pick["runnable"][0] if pick["runnable"] else None
+        pick["gated"] += [{"id": k, "gate": "human", "known": True, "unclear": v} for k, v in unclear.items()]
+        critical = {"default_branch": preview.frozen["default_branch"], "commit": preview.frozen["commit"],
+                    "patterns": len(preview.frozen["entries"]),
+                    "unclear": [{"id": k, "why": v} for k, v in unclear.items()]}
     conf = settings(dict(os.environ))
     at = time.time()
     usage = {w: current(r, at) for w, r in seed_readings(args).items()}
@@ -2201,7 +2466,8 @@ def cmd_next(args: argparse.Namespace) -> int:
            "complete": pick["complete"], "runnable": pick["runnable"],
            "start_together": [], "stage": None, "command": None, "usage_gate": None,
            "usage_warning": ul.weekly_warning(usage.get("weekly")),
-           "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix()}
+           "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix(),
+           "critical": critical}
     if pick["stage"]:
         out["stage"] = pick["stage"]
         out["command"] = stage_command([conf["launcher"]], pick["stage"], conf)

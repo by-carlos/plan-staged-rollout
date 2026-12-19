@@ -79,6 +79,12 @@ per entry:
 - **Why parked:** a VS Code surface is follow-up work outside this plan's stages.
 - **Went to:**
 
+### Tell a stage session who merges from the driver that is running, not from the repo's source
+- **From:** S4 · 2026-12-20
+- **What:** Under `run: to-end`, a stage session decides whether to merge its own stage PR. In this plan the repository is the plugin's own source, so the stage worktree holds the driver being built: S2 added `Driver.land()` (driver merges stage PRs) to `skills/staged-rollout/scripts/plan_run_local.py` and the matching `SKILL.md` wording. The S4 session read those files, left PR #451 unmerged for the driver, and the driver that actually ran (installed plugin 0.26.0, no `land()`) recorded `stage-stopped` and ended the run. Fix: the driver tells each session whether it merges, for example an environment variable set at launch beside `PSR_RUN_MARKER` (such as `PSR_DRIVER_MERGES=1`), and `PLAN.md` / `stage-run.md` say to merge under `merge: auto` unless that marker is set, never inferring it from repository files. Until then, restarting `/plan-run-local` on this plan can stall the same way.
+- **Why parked:** found while resuming S4; no stage of this plan has the driver launch contract in its Artifacts, and it is a fix to the driver/session handoff rather than S4's handoff wording.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

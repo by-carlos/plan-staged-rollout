@@ -39,6 +39,13 @@ elsewhere. See 0.4.0 for the split.
   only the plan's own issues and pull requests can be targeted, and text that
   looks like a token is refused. The ticket move at a stage's start still
   goes out. Plans without `run: to-end` launch exactly as before.
+- **A `run: to-end` plan that stopped on blocked or critical stages can be
+  closed partially, but only when you ask.** The run never closes itself: it
+  leaves the plan open and says so. An explicit `/plan-close` then carries
+  the unfinished stages over, listed first, each as a parked-work entry, so
+  the final review runs over what was finished and the closeout goes on from
+  there. A plan without `run: to-end` is still refused until every stage is
+  done or skipped.
 
 ## [0.26.0] - 2026-12-19
 

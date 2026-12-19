@@ -21,20 +21,20 @@ the run review on this state.
 
 ## Steps
 
-- [ ] Read the closeout gates in `commands/plan-close.md` that refuse a plan
+- [x] Read the closeout gates in `commands/plan-close.md` that refuse a plan
   with non-`done` rows today.
-- [ ] Under the flag, make an explicit `/plan-close` accept `blocked` and
+- [x] Under the flag, make an explicit `/plan-close` accept `blocked` and
   critical rows: the final review stage runs over the done subset, and each
   unfinished row becomes a parked-work entry (through `parked.py append`, never
   by hand) so it carries over to the next plan or to tickets.
-- [ ] Make sure a stopped run never starts closeout by itself: it leaves the plan
+- [x] Make sure a stopped run never starts closeout by itself: it leaves the plan
   open and records the stopped state S8 reads.
-- [ ] Mark the plan state as partial when any row is unfinished; without the
+- [x] Mark the plan state as partial when any row is unfinished; without the
   flag the refusal stays.
-- [ ] Add unit tests over the S1 fixture plan: the stopped run is not closed
+- [x] Add unit tests over the S1 fixture plan: the stopped run is not closed
   automatically; an explicit close of the plan with one blocked stage reaches a
   partial close; a plan without the flag is refused as today.
-- [ ] Document the partial close in `commands/plan-close.md` and `SKILL.md`; add
+- [x] Document the partial close in `commands/plan-close.md` and `SKILL.md`; add
   a `CHANGELOG.md` line under `## [Unreleased]`.
 
 ## Acceptance

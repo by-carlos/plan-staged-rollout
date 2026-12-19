@@ -174,6 +174,62 @@ Commit: 9f6f5d1fdaeeebc7175616ef65a29b9c8d59c5ba
   validate-plugins: OK
   ```
 
+#### Acceptance evidence
+
+Starting state above lists every command for home, tensei and claude-lab, each with a result and an output tail.
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_run_flag*.py' -v` — pass
+
+  ```
+  test_absent_is_off (test_run_flag.RunFlagTest.test_absent_is_off) ... ok
+  test_existing_fixtures_unchanged (test_run_flag.RunFlagTest.test_existing_fixtures_unchanged)
+  Every fixture plan scaffolded before the flag reads as off and parses as before. ... ok
+  test_parse_plan_flags (test_run_flag.RunFlagTest.test_parse_plan_flags) ... ok
+  test_to_end_with_merge_auto_is_on (test_run_flag.RunFlagTest.test_to_end_with_merge_auto_is_on) ... ok
+  test_to_end_with_merge_manual_is_refused (test_run_flag.RunFlagTest.test_to_end_with_merge_manual_is_refused) ... ok
+  test_to_end_without_merge_is_refused (test_run_flag.RunFlagTest.test_to_end_without_merge_is_refused) ... ok
+  test_unknown_value_is_refused_and_named (test_run_flag.RunFlagTest.test_unknown_value_is_refused_and_named) ... ok
+  test_watch_is_off (test_run_flag.RunFlagTest.test_watch_is_off) ... ok
+  
+  ----------------------------------------------------------------------
+  Ran 8 tests in 0.001s
+  
+  OK
+  ```
+
+- `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_plan_run_local.py'` — pass
+
+  ```
+  ............................................................................................................................................................
+  ----------------------------------------------------------------------
+  Ran 156 tests in 47.421s
+  
+  OK
+  ```
+
+- `python3 scripts/validate_plugin.py` — pass
+
+  ```
+  validate-plugin: OK
+  ```
+
+- `python3 scripts/check_changelog.py` — pass
+
+  ```
+  check-changelog: changelog matches the change
+  ```
+
+- Whole skill suite (not required): `python3 -m unittest discover -s skills/staged-rollout/tests` — pass, 503 tests (495 at the starting state + 8 new).
+
+#### As built
+
+- `plan_run_local.py`: `RUN_VALUES`, `parse_plan_flags(text)` (the `Plan flags:` line as a lower-cased dict; no line = `{}`) and `run_to_end(plan_text) -> bool`. Absent / `run: watch` → `False`; `run: to-end` + `merge: auto` → `True`; `to-end` with any other or no `merge` → `PlanError` naming the missing `merge: auto`; an unknown value → `PlanError` naming it and the valid values.
+- Not wired into the driver loop yet: the driver had no plan-flags parsing before this stage, and a new stop status would need `commands/plan-run-local.md` and `docs/reference.md`, outside this stage's Artifacts. S1 (and S2–S4) call `run_to_end(source.read("PLAN.md") or "")` where they need it and turn a `PlanError` into their own stop.
+- Docs: `SKILL.md` › Unattended mode gets a *The `run` flag* paragraph; the plan template's flags paragraph defines `run` (absent = `watch`, today's behaviour). The template's example flags line is unchanged: writing `run: to-end` on new plans is S4's.
+- `DECISIONS.md` › Running stages: one entry (D-3 / D-13); `CHANGELOG.md`: a new `## [Unreleased]` › Added line.
+- Starting state for tensei and claude-lab ran in throwaway detached worktrees of each `origin/plan-run-to-end` (removed after); both clones were on `main`, which differs from the plan branch.
+
+
 ### S1 Driver continues past blockers
 _(empty)_
 

@@ -26,7 +26,7 @@ protocol, finish protocol).
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | done | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
-| S12 Carry decisions out of .plan/ | todo | — | — | — |
+| S12 Carry decisions out of .plan/ | doing | — | — | — |
 | SF Plan review | todo | — | — | — |
 
 ## Stage locations
@@ -883,7 +883,33 @@ Artifacts check: match
 - `.plan/stage-f-review.md` of a plan scaffolded before this change has no fix-round step; such a plan's SF under `run: to-end` reads the rule only from `SKILL.md`.
 
 ### S12 Carry decisions out of .plan/
-_(empty)_
+#### Decision map
+
+Applied as proposed (unattended); merging the plan→main PR is the approval. No ADR.
+
+- D-1 Programme — drop — sequencing of this programme; the follow-up plan is SF's to catalog
+- D-2 Measurement — drop — only mattered while the plan ran
+- D-3 Run mode — entry — DECISIONS.md (existing opt-in entry, default-at-creation sentence added)
+- D-4 Critical class — entry — DECISIONS.md (existing)
+- D-5 Outward actions — entry — DECISIONS.md (existing)
+- D-6 Blockers — entry — DECISIONS.md (new)
+- D-7 Run review — entry — DECISIONS.md (existing)
+- D-8 Decision cards — entry — DECISIONS.md (new)
+- D-9 Defaults and side-by-sides — entry — DECISIONS.md (existing)
+- D-10 Cap and limit values — entry — DECISIONS.md (existing: cap in the defaults entry, rework limit in the SF entry)
+- D-11 Review and one fix round — entry — DECISIONS.md (existing SF entry)
+- D-12 Issue batches — entry — DECISIONS.md (new)
+- D-13 Decisions record — drop — only says where this plan's decisions are recorded
+- D-14 Starting state — drop — this plan's own checks
+- D-15 Plan folder — drop — this plan's `plan-dir` flag
+- D-16 Public repo hygiene — drop — `CLAUDE.md` already holds the public-repo scrub rule; the token scan is in the code and the queue and review entries
+- D-17 Whole-run handoff — entry — DECISIONS.md (new)
+- Starting state entry — drop — fixed protocol entry, this plan only
+- Git strategy — drop — fixed protocol entry (the plugin's templates hold it)
+- Worktree strategy — drop — fixed protocol entry (the plugin's templates hold it)
+- Final review stage — drop — fixed protocol entry; its fix-round change is D-11's
+
+The S0 note that the Running stages entry lacked the `run: to-end` exception is fixed in place. The partial-close note for Planning flow needed no edit: no entry there states the closeout refusal, so the D-6 entry records the exception. `Paths:` lines gained `issue_batch.py`, `run_review.py` and `critical_paths.py`.
 
 <!-- One ### S<N> block per stage. Templates for the states you'll hit:
 

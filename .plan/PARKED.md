@@ -122,6 +122,16 @@ per entry:
 - **Why parked:** the digest file was outside the stage's files.
 - **Went to:**
 
+### Launch the final review's fix round as driver sessions on a cheaper model
+- **From:** S11 · 2026-12-20
+- **What:** Under `run: to-end`, the final review (SF) runs its one fix round and its second review as subagents of its own session, so the "cheaper model builds" rule depends on which model SF gives its subagent. Having the local driver (`plan_run_local.py`) launch the fix round and the second review as separate sessions with their own model flags would enforce the tier mechanically, the same way stage sessions are.
+- **Why parked:** outside S11's scope (the fix-round sort, limit and diff checks); it changes the driver's launch model, which is the next plan's tier-ladder territory.
+
+### Older plans' final-review stage file has no fix-round step
+- **From:** S11 · 2026-12-20
+- **What:** A plan scaffolded before the fix round existed has a `.plan/stage-f-review.md` without the `run: to-end` fix-round step, so its SF reads the rule only from the skill's `SKILL.md`. A small check (in preflight or at SF start) could note a stale SF stage file under `run: to-end` and point at the template step, or SF could be told to regenerate that section from the template.
+- **Why parked:** the template and `SKILL.md` carry the rule; updating in-flight plans' stage files is a separate, cross-plan concern.
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

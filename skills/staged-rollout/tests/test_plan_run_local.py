@@ -693,6 +693,18 @@ FAKE = textwrap.dedent('''\
 ''')
 
 
+class LastWordsTest(unittest.TestCase):
+    """A stopped or dead stage's final message rides its halt text, on one line."""
+
+    def test_flattened_to_one_line(self):
+        self.assertEqual(prl.last_words("PR 451 opened.\n\nMerge  is yours."),
+                         '; its session\'s last words: "PR 451 opened. Merge is yours."')
+
+    def test_none_left(self):
+        for empty in (None, "", "  \n"):
+            self.assertEqual(prl.last_words(empty), "; its session left no final message")
+
+
 class LoopBase(unittest.TestCase):
     """A throwaway clone on `plan-demo` holding `plan` and `ledger`, and a
     fake launcher; `drive` runs the driver against them."""
@@ -796,6 +808,7 @@ class DriverLoop(LoopBase):
         line, state = self.drive({"FAKE_MODE": "pr"})
         self.assertTrue(line.startswith("STATUS: stage-stopped"), line)
         self.assertIn("after pushing its stage branch", line)
+        self.assertIn('its session\'s last words: "stage S0 pr"', line)
         self.assertTrue(state["stages"][0]["pushed"])
         self.assertEqual(self.ledger_now()["S0"]["status"], "todo")
 

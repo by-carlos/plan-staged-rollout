@@ -1485,6 +1485,17 @@ def where_text(rec: dict) -> str:
             + (f", PR {rec['pr']}" if rec.get("pr") else ""))
 
 
+def last_words(result: str | None) -> str:
+    """`; its session's last words: "<text>"` for a halt message, from the
+    session's final message (already capped at 500 characters), or a note
+    that it left none. Flattened to one line, since the STATUS line is one
+    line, and the run's session reads this instead of the stage's log."""
+    text = " ".join((result or "").split())
+    if not text:
+        return "; its session left no final message"
+    return f'; its session\'s last words: "{text}"'
+
+
 def add_dirs(placed: dict) -> list[str]:
     """`--add-dir` for the sibling clone and the stage's worktree there: the
     session stays in the home clone and edits them by absolute path."""
@@ -2715,11 +2726,13 @@ class Driver:
             "stage-stopped": f"{sid} stopped short of `done` with no block recorded"
                              + (" after pushing its stage branch" if pushed else "")
                              + ": most often a merge that did not happen (a permission rule, red checks) "
-                             "or the breaker; its session's last words are in the status file",
+                             "or the breaker",
             "stage-dead": f"{sid} ended with its row still `{after}`"
                           + (" after going quiet for the idle threshold" if ran["killed"] == "idle" else "")
                           + "; nothing was written on its behalf",
         }[result] + self.where_halt(record, source)
+        if result != "stage-blocked":  # a block has its runbook; a stop or a dead run has only these
+            msg += last_words(ran.get("result"))
         self.stop_stage(result, msg, sid)
 
     def limited(self, stage: dict, limit: dict, conf: dict, runs: dict[str, int],

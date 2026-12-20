@@ -743,6 +743,8 @@ Artifacts check: outside: commands/plan-run-local.md
 
 #### Acceptance evidence
 
+(re-run after merging the sibling's plan-branch commit)
+
 `python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_decision_cards*.py' -v`
 
 ```
@@ -757,7 +759,7 @@ test_the_fixture_review_passes_the_card_rule (test_decision_cards.Cards.test_the
 test_the_stage_template_format_parses (test_decision_cards.Cards.test_the_stage_template_format_parses) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 0.012s
+Ran 9 tests in 0.009s
 
 OK
 ```
@@ -785,7 +787,7 @@ OK
 
 ```
 ----------------------------------------------------------------------
-Ran 627 tests in 73.863s
+Ran 627 tests in 73.011s
 
 OK
 ```
@@ -798,7 +800,7 @@ validate-plugin: OK
 
 Notes: the hard stop rests on the session declaring `Touches:` honestly; the script rejects a declared hard stop, it cannot detect an undeclared one. One sentence was added to the plan template and one entry to `DECISIONS.md`, both outside the listed artifacts.
 
-Actuals: 2026-12-20T01:22:06.301Z → 2026-12-20T01:27:17.055Z · 5 min · tokens in=30 out=26473 cache_read=1653311 cache_write=145814 · subagents=0
+Actuals: 2026-12-20T01:22:06.301Z → 2026-12-20T01:27:30.736Z · 5 min · tokens in=34 out=27578 cache_read=1965210 cache_write=147239 · subagents=0
 Artifacts check: outside: DECISIONS.md, skills/staged-rollout/references/templates/PLAN.md
 
 ### S11 Review and one fix round

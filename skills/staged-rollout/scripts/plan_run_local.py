@@ -2518,6 +2518,8 @@ class Driver:
             spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
             spool.unlink(missing_ok=True)
             env.update({RUN_MARKER_VAR: sid, QUEUE_SPOOL_VAR: str(spool)})
+            # the final review's fix round classes fixes against the run's frozen list (D-11)
+            env[rr.CRITICAL_VAR] = str(self.dir / CRITICAL_FILE)
         with self.lock:  # from here, each new reading's change is shared with this stage too
             self.shares.pop(sid, None)
             self.metering.append(sid)
@@ -2872,7 +2874,8 @@ class Driver:
                 slug=self.slug, run=run, updated=now(), stages=stages, ledger=ledger, final=final,
                 records=self.state.get("stages", []), parked=list(self.parked.values()),
                 queue=rr.load_jsonl(self.dir / QUEUE_FILE), refused=self.state.get("queue_refused", []),
-                resume=RESUME_RUN, defaults=self.defaults(stages)))
+                resume=RESUME_RUN, defaults=self.defaults(stages),
+                findings=self.source.read(rr.FINDINGS_NAME)))
         except PlanError as e:
             self.state["review"] = {"published": f"not written: {e}"}
             return

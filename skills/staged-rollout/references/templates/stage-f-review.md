@@ -114,7 +114,44 @@ and it never adds a stage — the one exception is a capped, user-approved
       Decision triage, Parked work analysis and README steps below — they run
       only on a clean pass, the redo that finds nothing to fix.
     - *Unattended.* Unattended, this stage stops and asks: it records a block
-      through the plan's *Recording a block* path instead of adding the fix.
+      through the plan's *Recording a block* path instead of adding the fix —
+      unless the plan runs to the end (the next step).
+- [ ] **`run: to-end` — one fix round.** Only when `PLAN.md`'s plan flags line
+  carries `run: to-end`; it then replaces the fix exception above, unattended
+  included, and adds no stage. A plan without it skips this step and keeps the
+  rule above. The scripts are the plugin's
+  `skills/staged-rollout/scripts/run_review.py`; `<run base>` is the default
+  branch.
+  1. **Findings.** Review the whole diff of the run (`git diff <run base>...HEAD`)
+     and write every finding to `.plan/findings.md`, one `## Finding: <title>`
+     each, with `- Kind:` (`defect`, `design`, `taste` or `default`),
+     `- Paths:` (backticked), `- Introduced:` (`run`, or `before` when it
+     predates the plan) and `- Where to look:`. A cold-read miss from the
+     `cold-read: decision cards` step below is a finding too, its `Paths:`
+     naming the source file to fix.
+  2. **Sort.** Run `run_review.py fix-round --plan-dir .plan --base <run base>`.
+     It lists the fixable findings and the raise-only ones with why. Exit `3`
+     means no fix is made: more fixable findings than the rework limit ("needs
+     rework"), or no `run: to-end`.
+  3. **One fix round.** Note the commit (`git rev-parse HEAD`), then dispatch
+     one subagent on a cheaper model than this stage's, given only the fixable
+     findings, to fix them, one commit each. One round: what it leaves unfixed
+     is raised, never retried.
+  4. **Check the round.** Run `run_review.py fix-check --plan-dir .plan --base
+     <run base> --since <that commit>`. Exit `3` voids the round: `git reset
+     --hard <that commit>` (the commits are this branch's own and unpushed) and
+     raise every fixable finding as "needs rework".
+  5. **Second review.** Note the commit again, then dispatch a fresh subagent on
+     this stage's model, told it only raises: it reads the fixes and the code
+     they touch while you re-run every check the stages' Acceptance names. A
+     finding it makes is appended to `.plan/findings.md` with `- Round:
+     second`. Run `run_review.py second-review --plan-dir .plan --since <that
+     commit>`; exit `3` means it changed a file: revert that change and raise
+     it.
+  6. **Outcomes.** Give every finding an `- Outcome:` line, `fixed <commit>` or
+     `raised: <why>`, and commit `.plan/findings.md`. The driver's run review
+     lists them under *Review findings*. A raised finding is resolved like any
+     loose end (parked or accepted, won't fix).
 - [ ] Write one coverage line per stage notes block into this stage's own
   ledger notes, under a `Coverage` heading: `<stage id> — <n loose ends found |
   none>`. A stage whose notes you did not read has no line, so the lines are
@@ -133,7 +170,9 @@ and it never adds a stage — the one exception is a capped, user-approved
   every side-by-side reads "I built A and B. You need to decide which to
   keep.", then says exactly where to look for each, what each changes, the
   recommendation and how to answer; every blocker and default says where to
-  look. It reports each card it could not act on from the text alone. Every
+  look. It reports each card it could not act on from the text alone. Under
+  `run: to-end`, run this step before the fix round: each miss is a finding
+  and is fixed in that round, counted against its rework limit. Every
   miss is a loose end, **fixed at its source** — the stage's
   `.plan/defaults/S<N>.md`, its ledger notes or `BLOCKED.md` section, or, for
   a fault in the generator, parked work — **never by editing
@@ -145,7 +184,8 @@ and it never adds a stage — the one exception is a capped, user-approved
 
 Runs only on a clean pass — no fix added by this run of the stage. If the
 loose-end step added a fix, skip this section and the two after it, record the
-fix and stop at the finish protocol.
+fix and stop at the finish protocol. The `run: to-end` fix round adds no fix
+stage: its pass carries on here once the second review is done.
 
 - [ ] **Find the target.** Adopt what the repository already has, per the
   spec's *Where it lives*: an existing ADR folder takes the ADRs, an existing
@@ -232,6 +272,9 @@ ledger. Re-running the stage resumes from the first unticked box. -->
   pass condition and action on failure), an accepted-won't-fix reason, or a
   fix recorded in the `#### Fixes` list (never more than 3) — paste the
   resulting list into the ledger notes as evidence. No issue was filed.
+- Under `run: to-end`: every finding in `.plan/findings.md` has an
+  `Outcome:` line, and the `fix-round`, `fix-check` and `second-review`
+  output is pasted into the ledger notes.
 - A pass that added a fix wrote no decisions entry, README change, pointer
   line or proposed issue set. On a clean pass, the rest of this list holds:
 - `.plan/PARKED.md` › `## Proposed issue set` was rewritten by this pass.

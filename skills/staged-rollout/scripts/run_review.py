@@ -52,6 +52,28 @@ Subcommands:
   cap   --plan-dir .plan [--mine K]   may one more side-by-side be built? exit 3: no
   check --plan-dir .plan              the card rule on the defaults files and
                                       the review; exit 1 lists each miss
+  fix-round --plan-dir .plan [--base B] [--critical F]
+                                      sort `.plan/findings.md` and plan the one
+                                      fix round; exit 3: no fix may be made
+  fix-check --plan-dir .plan --since C [--base B] [--critical F]
+                                      the fix round's diff since C; exit 3: void
+  second-review --plan-dir .plan --since C
+                                      exit 3: the second review changed a file
+
+Review findings and the one fix round (D-11), under `run: to-end` only. The
+final review writes `.plan/findings.md`: one `## Finding: <title>` per
+finding with `- Kind:` (`defect`, `design`, `taste`, `default`), `- Paths:`
+(backticked), `- Introduced:` (`run` or `before`), `- Where to look:` and,
+for one the second review found, `- Round: second`. `sort_finding()` puts a
+clear defect inside the run's own files under fixable and everything else
+under raise-only; `plan_fix_round()` sends the fixable ones to one round by a
+cheaper model, or none when they number more than `REWORK_LIMIT` ("needs
+rework"); `check_fix_diff()` voids the round when its diff leaves the run's
+files or touches the frozen list; `second_review_edits()` refuses a second
+review that changed anything but the findings file. After the round each
+finding gets an `- Outcome:` line, `fixed <commit>` or `raised: <why>`, and
+the `findings` section renders them. A plan without `run: to-end` gets
+today's refusal: the final review fixes nothing unattended.
 """
 
 from __future__ import annotations
@@ -67,6 +89,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import critical_paths as cp
 import multi_repo as mr
 
 REVIEW_NAME = "RUN-REVIEW.md"
@@ -89,6 +112,15 @@ CARD_HEADING = {"default": "Default", "side": "Side by side"}
 HARD_STOPS = ("frozen-decision", "risk-path", "shared-contract")
 REJECTED = "Rejected card"
 PUSH_TRIES = 3
+# Review findings and the one fix round (D-11). The rework limit is D-10's.
+PLAN_DIR = ".plan"
+FINDINGS_NAME = "findings.md"
+REWORK_LIMIT = 5
+FINDING_FIELDS = ("Kind", "Paths", "Introduced", "Where to look")
+RAISE_KINDS = {"design": "design or taste", "taste": "design or taste", "default": "it changes a default",
+               "critical": "critical area"}
+NEEDS_REWORK = "needs rework"
+CRITICAL_VAR = "PSR_CRITICAL_FILE"  # the driver's frozen-list anchor, set in a run session
 
 # D-7's order. A key with no registered function is left out of the file.
 ORDER = ("blockers", "built", "not_verified", "defaults", "side_by_side", "queued_posts", "findings")
@@ -122,15 +154,17 @@ def section(key: str):
 
 def facts(*, slug: str, run: str, updated: str, stages: list[dict], ledger: dict, final: dict,
           records: list[dict], parked: list[dict], queue: list[dict], refused: list[dict],
-          resume: str, defaults: dict | None = None) -> dict:
+          resume: str, defaults: dict | None = None, findings: str | None = None) -> dict:
     """Everything the sections read, in one dict. `run` is `running` or
     `stopped:<reason>`; `stages` the index rows; `ledger` id -> row (status,
     verified, result); `final` the driver's final state; `records` the
     stage records this run; `queue` the queue file's items; `defaults`
-    id -> the text of that stage's defaults file."""
+    id -> the text of that stage's defaults file; `findings` the text of
+    `.plan/findings.md`, the final review's findings."""
     return {"slug": slug, "run": run, "updated": updated, "stages": stages, "ledger": ledger,
             "final": final, "records": records, "parked": parked, "queue": queue,
-            "refused": refused, "resume": resume, "defaults": defaults or {}}
+            "refused": refused, "resume": resume, "defaults": defaults or {},
+            "findings": findings or ""}
 
 
 def name_of(f: dict, sid: str) -> str:
@@ -248,6 +282,131 @@ def card_errors(review: str) -> list[str]:
     return errors
 
 
+# --- review findings and the one fix round (D-11) ----------------------------------
+
+def parse_findings(text: str) -> list[dict]:
+    """The findings of `.plan/findings.md`: one `## Finding: <title>` heading
+    each, with the one-line `- Field: value` entries of `FINDING_FIELDS` and,
+    once the round has run, an `Outcome:` line. Each finding gets `title`,
+    `fields`, `paths` (the backticked paths of `Paths:`) and `errors`."""
+    out: list[dict] = []
+    item = None
+    for line in text.splitlines():
+        head = re.match(r"##\s+Finding:\s*(.*)$", line)
+        if head:
+            item = {"title": head.group(1).strip(), "fields": {}, "errors": []}
+            out.append(item)
+        elif line.startswith("## "):
+            item = None
+        elif item is not None:
+            field = re.match(r"-\s+([^:]+):\s*(.*)$", line)
+            if field and field.group(2).strip():
+                item["fields"][field.group(1).strip()] = field.group(2).strip()
+    for f in out:
+        missing = [name for name in FINDING_FIELDS if name not in f["fields"]]
+        if missing:
+            f["errors"].append("it lacks " + ", ".join(f"`{m}:`" for m in missing))
+        f["paths"] = re.findall(r"`([^`\n]+)`", f["fields"].get("Paths", ""))
+    return out
+
+
+def _word(f: dict, name: str) -> str:
+    return f["fields"].get(name, "").strip().strip("`").lower()
+
+
+def sort_finding(finding: dict, run_files: set[str], frozen: dict | None) -> tuple[str, str]:
+    """D-11's sort: (`fixable`, "") for a clear defect inside the run's own
+    files, else (`raise`, why). Raise-only: an incomplete finding, anything
+    the second review found, anything predating the plan, design or taste, a
+    changed default, a critical area, or a file the run did not change."""
+    if finding["errors"]:
+        return "raise", "; ".join(finding["errors"])
+    if _word(finding, "Round") == "second":
+        return "raise", "found by the second review, which only raises"
+    introduced, kind = _word(finding, "Introduced"), _word(finding, "Kind")
+    if introduced != "run":
+        return "raise", ("it predates the plan" if introduced == "before"
+                         else f"`Introduced: {introduced}` is not `run`, so it is not known to be the run's own")
+    if kind != "defect":
+        return "raise", RAISE_KINDS.get(kind, f"`Kind: {kind}` is not a clear defect")
+    if not finding["paths"]:
+        return "raise", "it names no file"
+    for path in finding["paths"]:
+        entry = cp.match(path, frozen) if frozen else None
+        if entry:
+            return "raise", f"critical area: {cp.why(path, entry)}"
+    outside = [p for p in finding["paths"] if p not in run_files]
+    if outside:
+        return "raise", "outside the run's own files: " + ", ".join(f"`{p}`" for p in outside)
+    return "fixable", ""
+
+
+def plan_fix_round(findings: list[dict], run_files: set[str], frozen: dict | None,
+                   to_end: bool) -> dict:
+    """What the one fix round may do. `verdict`: `fix` (the `fix` titles go to
+    the cheaper model), `none` (nothing fixable), `rework` (more fixable
+    findings than `REWORK_LIMIT`: no fixes, every one raised under a "needs
+    rework" line) or `refused` (no `run: to-end`: today's rule, the final
+    review fixes nothing unattended). `raise` holds (title, why) pairs."""
+    if not to_end:
+        return {"verdict": "refused", "fix": [], "raise": [],
+                "line": "no fix round: the plan does not run to the end, so the final review adds a "
+                        "fix only as a `Fix:` stage with a person present (unattended, it stops and asks)"}
+    fix, raised = [], []
+    for f in findings:
+        kind, why = sort_finding(f, run_files, frozen)
+        (fix.append(f["title"]) if kind == "fixable" else raised.append((f["title"], why)))
+    if len(fix) > REWORK_LIMIT:
+        line = (f"{NEEDS_REWORK}: {len(fix)} fixable findings, over the rework limit of {REWORK_LIMIT}; "
+                "no fix was made")
+        return {"verdict": "rework", "fix": [],
+                "raise": [(t, NEEDS_REWORK) for t in fix] + raised, "line": line}
+    verdict = "fix" if fix else "none"
+    return {"verdict": verdict, "fix": fix, "raise": raised,
+            "line": f"{len(fix)} fix(es) for the cheaper model, {len(raised)} raised"
+                    f" (rework limit {REWORK_LIMIT})"}
+
+
+def check_fix_diff(changed: list[str], run_files: set[str], frozen: dict | None) -> list[str]:
+    """The fix round's own diff, checked after it: any path outside the run's
+    files or on the frozen list voids the whole round (one reason each)."""
+    reasons = []
+    for path in changed:
+        entry = cp.match(path, frozen) if frozen else None
+        if entry:
+            reasons.append(f"a fix touches a frozen critical path: {cp.why(path, entry)}")
+        elif path not in run_files:
+            reasons.append(f"a fix touches `{path}`, outside the run's own files")
+    return reasons
+
+
+def second_review_edits(changed: list[str]) -> list[str]:
+    """What the second review changed besides the findings file: it only
+    raises, so anything here is refused."""
+    return [p for p in changed if p != f"{PLAN_DIR}/{FINDINGS_NAME}"]
+
+
+def changed_since(repo: Path, base: str, head: str = "HEAD") -> list[str]:
+    """Every path `head` changed since its merge base with `base`, plus what is
+    uncommitted in the working tree (staged, unstaged or untracked)."""
+    paths = [p for _, p in cp.diff_paths(repo, base, head)]
+    r = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all")
+    tokens = [t for t in r.stdout.split("\0") if t]
+    for t in tokens:
+        if len(t) > 3 and t[2] == " ":
+            paths.append(t[3:])
+    return sorted(set(paths))
+
+
+def frozen_list(repo: Path, plan_text: str, critical: Path | None) -> dict:
+    """The run's frozen critical list: rebuilt from the driver's anchor (the
+    file `PSR_CRITICAL_FILE` names in a run session) when there is one, else
+    anchored now from the plugin's, the plan's and the owner's sources."""
+    path = critical or (Path(os.environ[CRITICAL_VAR]) if os.environ.get(CRITICAL_VAR) else None)
+    record = cp.load_anchor(path) if path else None
+    return cp.rebuild(repo, record or cp.anchor(repo, plan_text, dict(os.environ)))
+
+
 # --- the sections --------------------------------------------------------------
 
 @section("blockers")
@@ -340,8 +499,8 @@ def side_by_side(f: dict) -> list[str]:
         over = "" if may_build_both(built_so_far, units) else (
             f" (Over the build-both cap of {build_both_cap(units)} for a run of {units} stages.)")
         built_so_far += 1
-        lines += [f"- **{card['title']}** — I built {v['A']} and {v['B']}. You need to decide which "
-                  f"to keep.{over}",
+        lines += [(f"- **{card['title']}** — I built {v['A']} and {v['B']}. You need to decide which "
+                   f"to keep.{over}"),
                   f"  - Where to look for A ({v['A']}): {v['Where to look A']}",
                   f"  - Where to look for B ({v['B']}): {v['Where to look B']}",
                   f"  - What A changes: {v['A changes']}",
@@ -367,6 +526,26 @@ def queued_posts(f: dict) -> list[str]:
         return ["None: nothing is waiting to be posted."]
     lines.append("Nothing above is posted until you answer `merge and post as listed`.")
     return lines
+
+
+@section("findings")
+def findings(f: dict) -> list[str]:
+    """The final review's findings after the one fix round (D-11): fixed, then
+    raised. A finding's `Outcome:` line says which; one without it is raised."""
+    items = parse_findings(f.get("findings") or "")
+    if not items:
+        return ["None yet: the final review has not recorded findings."]
+    fixed, raised = [], []
+    for it in items:
+        outcome = it["fields"].get("Outcome", "")
+        look = it["fields"].get("Where to look") or "`.plan/findings.md`"
+        if outcome.lower().startswith("fixed"):
+            fixed += [f"- **{it['title']}** — {outcome}", f"  - Where to look: {look}"]
+        else:
+            why = outcome.split(":", 1)[1].strip() if outcome.lower().startswith("raised:") else (
+                "; ".join(it["errors"]) or "no fix round outcome recorded")
+            raised += [f"- **{it['title']}** — raised: {why}", f"  - Where to look: {look}"]
+    return (["### Fixed", "", *(fixed or ["None."]), "", "### Raised", "", *(raised or ["None."])])
 
 
 def render(f: dict) -> str:
@@ -588,6 +767,38 @@ def check_plan(plan_dir: Path) -> list[str]:
     return errors
 
 
+def fix_command(args: argparse.Namespace) -> int:
+    """`fix-round`, `fix-check` and `second-review`: JSON out, exit 0 to go on,
+    3 when no fix may stand (or the second review edited), 2 on a read error."""
+    import plan_run_local as prl  # it imports this module, so only here
+
+    repo = args.repo.resolve()
+    if args.cmd == "second-review":
+        edits = second_review_edits(changed_since(repo, args.since))
+        print(json.dumps({"edits": edits, "line": "the second review edited nothing" if not edits else
+                          "refused: the second review only raises, and it changed " + ", ".join(edits)},
+                         indent=2, ensure_ascii=False))
+        return 3 if edits else 0
+    plan_text = (args.plan_dir / "PLAN.md").read_text(encoding="utf-8")
+    base = args.base or cp.default_ref(repo)
+    if not base:
+        raise cp.CriticalError("no --base given and no default branch found")
+    frozen = frozen_list(repo, plan_text, args.critical)
+    run_files = {p for _, p in cp.diff_paths(repo, base, args.since if args.cmd == "fix-check" else "HEAD")}
+    if args.cmd == "fix-check":
+        reasons = check_fix_diff(changed_since(repo, args.since), run_files, frozen)
+        line = (f"{NEEDS_REWORK}: the fix round is void, revert it; " + "; ".join(reasons)) if reasons \
+            else "the fixes stay inside the run's own files and off the frozen list"
+        print(json.dumps({"void": bool(reasons), "reasons": reasons, "line": line}, indent=2, ensure_ascii=False))
+        return 3 if reasons else 0
+    path = args.plan_dir / FINDINGS_NAME
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    plan = plan_fix_round(parse_findings(text), run_files, frozen, prl.run_to_end(plan_text))
+    plan["raise"] = [{"title": t, "why": w} for t, w in plan["raise"]]
+    print(json.dumps(plan, indent=2, ensure_ascii=False))
+    return 0 if plan["verdict"] in ("fix", "none") else 3
+
+
 # --- the command line -----------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
@@ -607,7 +818,23 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--mine", type=int, default=0, help="side-by-sides chosen but not yet written")
     k = sub.add_parser("check", help="the card rule on the defaults files and the review")
     k.add_argument("--plan-dir", required=True, type=Path)
+    for name, help_text in (("fix-round", "sort the findings and plan the one fix round; exit 3: no fixes"),
+                            ("fix-check", "check the fix round's own diff; exit 3: the round is void"),
+                            ("second-review", "check the second review edited nothing; exit 3: it did")):
+        x = sub.add_parser(name, help=help_text)
+        x.add_argument("--plan-dir", required=True, type=Path)
+        x.add_argument("--repo", type=Path, default=Path("."))
+        x.add_argument("--base", help="the run's base: the default branch (fix-round, fix-check)")
+        x.add_argument("--critical", type=Path, help=f"the frozen-list anchor; default ${CRITICAL_VAR}")
+        if name != "fix-round":
+            x.add_argument("--since", required=True, help="the commit before the fixes / the second review")
     args = p.parse_args(argv)
+    if args.cmd in ("fix-round", "fix-check", "second-review"):
+        try:
+            return fix_command(args)
+        except (OSError, cp.CriticalError) as e:
+            print(f"run-review: {args.cmd}: {e}", file=sys.stderr)
+            return 2
     if args.cmd in ("cap", "check"):
         try:
             if args.cmd == "cap":

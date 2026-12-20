@@ -559,7 +559,7 @@ two kinds:
 | A `gate` value that is not `auto`, `human`, `local` or `live` | refused and named | **hard stop**, never started |
 | Weight check: lighter model than recommended, or a readable effort that differs from the flag | **hard stop** — relaunch named, nothing written | **hard stop** — `blocked` + runbook |
 | Weight check: an unrecognised tier | asked which tier applies | **hard stop** — `blocked` + runbook |
-| A mid-stage question the frozen decisions don't settle | asked | **hard stop** — `blocked` + runbook |
+| A mid-stage question the frozen decisions don't settle | asked | **hard stop** — `blocked` + runbook; under `run: to-end`, a default recorded as a decision card, unless it touches a frozen decision, a risk path or a shared contract |
 | Redo of a `done` stage | confirmed first | **hard stop** — `blocked` + runbook |
 | A stage PR's merge | `merge` flag — `auto` merges it, `manual` offers it | `merge` flag — `auto` merges it, `manual` is a **hard stop** |
 | Checking out the plan branch to reach `.plan/` | offered | default: check it out when exactly one plan branch matches; two or more is a **hard stop** |
@@ -691,6 +691,21 @@ that PR by its `final-merge` method and runs the queue executor
 (`run_review.py post --yes <repo> --confirm`), which posts each queued item
 once, without the run marker, and records it beside the queue; a `don't
 merge` posts nothing (`commands/plan-close.md`, *The run's final ask*).
+
+**Defaults and side-by-sides under `run: to-end` (D-8, D-9).** A question
+that touches no frozen decision, risk path or shared contract may take a
+default. Two variants are built only when the choice is decided by looking,
+both fit behind one switch or as two previews, and the run is within the
+build-both cap, `max(2, 15% of the run's stages)` (`build_both_cap()` in
+`scripts/run_review.py`). Each stage writes its choices once to
+`.plan/defaults/S<N>.md` (format: the stage template), and the run review
+shows them as decision cards: "I built A and B. You need to decide which to
+keep.", where to look for each, what each changes, the recommendation and how
+to answer. A card with a field missing, or one that defaulted a hard stop, is
+shown as rejected. After the pick a follow-up removes the other variant and
+its switch; the stage records it as parked work. The final review runs a
+cold-read check of the review against this rule and fixes misses at their
+source.
 
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
 only on a person's yes, always: by the person, or by the orchestrator on

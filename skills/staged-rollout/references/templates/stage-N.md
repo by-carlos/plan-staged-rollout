@@ -34,6 +34,45 @@ consumer means this stage should not exist on its own.>
 the row `doing`, ticks the boxes it finished, and writes a handoff note in the
 ledger. Re-running the stage resumes from the first unticked box. -->
 
+<!-- Keep the section below only in a plan whose flags line reads
+`run: to-end`; delete it otherwise. -->
+
+## Defaults and side-by-sides
+
+Under `run: to-end`, a question the frozen decisions do not settle may take a
+default instead of blocking. **Never default** a question on a frozen decision
+(or a decision in force), a risk path or a shared contract: that is a block.
+Build two variants only when all three hold: the choice is decided by looking,
+both fit behind one switch or as two previews, and the cap allows it
+(`python3 <plugin>/skills/staged-rollout/scripts/run_review.py cap --plan-dir
+.plan`; exit 3 means take a default instead).
+
+Record them in `.plan/defaults/S<N>.md`, written once, never appended to, and
+committed with the stage. One heading per decision, every field on one line:
+
+```markdown
+## Default: <what was decided>
+- Taken: <the default>
+- Alternatives: <the other choices>
+- Touches: none
+- Where to look: <path, command or link>
+
+## Side by side: <what is being chosen>
+- A: <short name of the first variant>
+- B: <short name of the second>
+- Touches: none
+- Where to look A: <path, command or link>
+- Where to look B: <path, command or link>
+- A changes: <what keeping A means>
+- B changes: <what keeping B means>
+- Recommendation: <which, and why>
+- How to answer: <what the operator says or does>
+- After the pick: <the follow-up that removes the other variant and the switch>
+```
+
+For each side-by-side, also list its `After the pick` follow-up under this
+stage's `#### Parked` heading, so it is not lost when `.plan/` is deleted.
+
 ## Acceptance
 
 <Checks that prove the stage is done. Each must produce **pasteable evidence**

@@ -111,6 +111,16 @@ and take the hard stop wherever the protocol says there is no default.
 Nothing waits for an answer, nothing is retried, and nothing is faked past a
 gate.
 
+One exception, only when the plan flags line reads `run: to-end`: a question
+the frozen decisions do not settle may take a default, recorded as a decision
+card in `.plan/defaults/S<N>.md`, in the format and under the limits of your
+stage file's *Defaults and side-by-sides* section. The file holds, per
+decision, the default taken, the alternatives and where to look, and is
+written once and never appended to. A question on a frozen decision, a risk
+path or a shared contract is never defaulted. No such section in the stage
+file: no defaults, block as above. Where the plugin is not installed, the
+build-both cap cannot be checked: take a default, never build two.
+
 ## 4. Refuse any stage whose `gate` is not `auto`, and record the refusal
 
 Read your stage's `gate` in `.plan/PLAN.md`'s stage index (an absent column

@@ -628,6 +628,9 @@ with the changes in *A stage in another repository*, below. Every other stage
    that differs from the flag, or an unrecognised tier marks the row `blocked` with the mismatch as the runbook, commits it
    per *Recording a block* below — this step runs before step 4, so that is a
    direct commit on the plan branch — and stops.
+   One exception to "no third option", only when the plan flags line reads
+   `run: to-end`: a later question these decisions do not settle may take a
+   default under the stage file's *Defaults and side-by-sides* section.
 3. **Dependency gate:** for every `depends` stage, confirm it is `done` or
    `skipped` in `LEDGER.md` **AND its stage branch/PR is merged into the plan
    branch** (`git fetch` first — the merge may be remote and not yet local).

@@ -12,6 +12,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A `run: to-end` run can take a default instead of stopping, and reports it
+  as a decision card.** A stage records its choice, the alternatives and where
+  to look; when a choice is best made by looking, it may build both variants,
+  up to a cap per run. The run review shows each with where to look and how to
+  answer. Questions on a frozen decision, a risk path or a shared contract
+  still stop the stage.
 - **A `run: to-end` run now keeps one review page current and ends in one
   question per repository.** After every stage the local driver rewrites
   `.plan/RUN-REVIEW.md` on the plan branch: whether the run is still going,

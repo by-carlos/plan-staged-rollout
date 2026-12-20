@@ -26,7 +26,7 @@ protocol, finish protocol).
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | done | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
-| S12 Carry decisions out of .plan/ | doing | — | — | — |
+| S12 Carry decisions out of .plan/ | doing | yes | 2026-12-20 | run-to-end decisions carried into DECISIONS.md; 21-row decision map in ledger notes |
 | SF Plan review | todo | — | — | — |
 
 ## Stage locations
@@ -910,6 +910,32 @@ Applied as proposed (unattended); merging the plan→main PR is the approval. No
 - Final review stage — drop — fixed protocol entry; its fix-round change is D-11's
 
 The S0 note that the Running stages entry lacked the `run: to-end` exception is fixed in place. The partial-close note for Planning flow needed no edit: no entry there states the closeout refusal, so the D-6 entry records the exception. `Paths:` lines gained `issue_batch.py`, `run_review.py` and `critical_paths.py`.
+
+#### Acceptance evidence
+
+Map: 21 rows, one outcome each. Targets found (line numbers):
+
+```
+DECISIONS.md:665: A plan opts in to running to the end
+DECISIONS.md:680: squash-merges a stage PR into
+DECISIONS.md:700: stage session is launched on an allow list
+DECISIONS.md:753: keeps starting every stage that does
+DECISIONS.md:722: keeps `.plan/RUN-REVIEW.md` current
+DECISIONS.md:762: Every side-by-side in a run review
+DECISIONS.md:744: a stage may take a default on a question
+DECISIONS.md:747: max(2, 15% of its stages)
+DECISIONS.md:81: one fix round replaces the `Fix:`
+DECISIONS.md:293: A batch of issues becomes one plan
+DECISIONS.md:770: In a `run: to-end` plan, the end of bootstrap
+```
+
+`python3 scripts/check_changelog.py`: check-changelog: changelog matches the change
+
+`validate_plugin.py`: validate-plugin: OK. `SF`'s triage and the closeout steps: unchanged (only `DECISIONS.md`, `CHANGELOG.md`, the ledger).
+
+Actuals: 2026-12-20T01:48:28.362Z → 2026-12-20T01:49:58.614Z · 2 min · tokens in=32 out=13410 cache_read=1369624 cache_write=123915 · subagents=0
+Artifacts check: match
+
 
 <!-- One ### S<N> block per stage. Templates for the states you'll hit:
 

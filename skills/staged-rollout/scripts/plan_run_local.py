@@ -15,6 +15,9 @@ Subcommands:
   run     Run runnable stages, several side by side, until a person is needed.
   next    Say which stages `run` would start, and the exact command. Runs nothing.
   status  Print the status file: the stages run so far and those in flight.
+  watch   Wait, with no model involved, while a person runs the stages `run`
+          left gated: polls the pushed plan and prints one `WATCH:` line when
+          a stage that was open closes or blocks, or at the time limit.
   login   Check the launcher, its version and the stage sessions' login, the
           way `run` does before its first stage; starts nothing.
   close-gate  `/plan-close`'s completion gate over the status table: close,
@@ -3161,6 +3164,67 @@ LOGIN_LINES = {
 }
 
 
+WATCH_INTERVAL_SECONDS = 60
+WATCH_TIMEOUT_MINUTES = 360
+
+
+def watch_plan(source: PlanSource, interval: float, timeout: float,
+               clock=time.time, sleep=time.sleep) -> tuple[str, str]:
+    """Wait for a person's stage to end: (reason, message).
+
+    The baseline is the plan as pushed when the wait starts. Stages open then
+    (`todo` or `doing`) are watched; the wait ends when one is `done` or
+    `skipped` (reason `done`) or blocked (`blocked`), or after `timeout`
+    seconds (`timeout`). A row moving from `todo` to `doing` is a person
+    starting a card, not an end. A failed fetch or read is tried again at the
+    next poll.
+    """
+    def read() -> dict[str, str]:
+        stages, ledger_rows, blocked = source.load()
+        status = {s["id"]: ledger_rows.get(s["id"], {}).get("status", "todo") for s in stages}
+        for sid in blocked:
+            if sid in status and status[sid] not in CLOSED:
+                status[sid] = "blocked"
+        return status
+
+    try:
+        source.refresh()
+    except GitTimeout:
+        pass
+    base = read()
+    if all(v in CLOSED for v in base.values()):
+        return "complete", "every stage is done or skipped"
+    watched = sorted(sid for sid, v in base.items() if v in ("todo", "doing"))
+    if not watched:
+        return "nothing-to-watch", "every open stage is blocked, so there is nothing to wait for"
+    until = clock() + timeout
+    while clock() < until:
+        sleep(min(interval, max(until - clock(), 0)))
+        try:
+            source.refresh()
+            now_ = read()
+        except (GitTimeout, PlanError):
+            continue
+        closed = [sid for sid in watched if now_.get(sid) in CLOSED]
+        blocked_now = [sid for sid in watched if now_.get(sid) == "blocked"]
+        if closed or blocked_now:
+            parts = ([f"{', '.join(closed)} done"] if closed else []) + \
+                    ([f"{', '.join(blocked_now)} blocked"] if blocked_now else [])
+            return ("done" if closed else "blocked"), "; ".join(parts)
+    return "timeout", f"no stage ended in {timeout / 60:g} min; watching again is safe"
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    repo = Path(args.repo).resolve()
+    branch = current_branch(repo)
+    refused = refuse_branch(repo, branch)
+    if refused:
+        raise PlanError(refused[1])
+    reason, message = watch_plan(PlanSource(repo, branch), args.interval, args.timeout_minutes * 60)
+    print(f"WATCH: {reason} \u00b7 {message}")
+    return 0
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     """The token-format scan (D-16) over files: one pass/fail line, naming
     only the file and the format on a failure, never the text."""
@@ -3285,7 +3349,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan.set_defaults(fn=cmd_scan)
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
-                            ("status", cmd_status, "print the status file")):
+                            ("status", cmd_status, "print the status file"),
+                            ("watch", cmd_watch, "wait while a person runs the gated stages; one WATCH: line")):
         sp = sub.add_parser(name, help=help_)
         sp.add_argument("--repo", default=".", help="the clone, on the plan branch")
         sp.set_defaults(fn=fn)
@@ -3298,6 +3363,11 @@ def build_parser() -> argparse.ArgumentParser:
                             help="the weekly (all models) limit's share used now, 0-100")
             sp.add_argument("--usage-weekly-resets-at", metavar="TIME",
                             help="when the weekly window resets: ISO 8601 or epoch seconds")
+        if name == "watch":
+            sp.add_argument("--interval", type=float, default=WATCH_INTERVAL_SECONDS, metavar="SECONDS",
+                            help="seconds between polls of the pushed plan")
+            sp.add_argument("--timeout-minutes", type=float, default=WATCH_TIMEOUT_MINUTES, metavar="MIN",
+                            help="end the wait after this long with `WATCH: timeout`")
         if name == "run":
             sp.add_argument("--resume", metavar="S<N>", action="append", nargs="?", const="",
                             help="run this stage first: a `doing` row whose PR was merged outside "

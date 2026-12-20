@@ -56,6 +56,17 @@ delete it from a single-repository plan. Its own `##` section, never under
   Every reader validates a row before using it, and a row that fails is a
   stop, never a guess. -->
 
+## Closeout PRs
+
+One row per other repository whose plan branch has a PR into its default
+branch, written by `/plan-close`. The home repository's PR is the one from
+this branch and has no row.
+
+| Repo | PR |
+|---|---|
+| tensei | https://github.com/by-carlos/tensei/pull/44 |
+| claude-lab | https://github.com/by-carlos/claude-lab/pull/439 |
+
 ## Notes
 
 As-built notes, acceptance evidence, gotchas, handoff notes, parked work. One

@@ -27,7 +27,7 @@ protocol, finish protocol).
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | done | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
 | S12 Carry decisions out of .plan/ | done | yes | 2026-12-20 | run-to-end decisions carried into DECISIONS.md; 21-row decision map in ledger notes |
-| SF Plan review | todo | — | — | — |
+| SF Plan review | doing | yes | 2026-12-20 | loose ends sorted; 14-issue parked set proposed; decisions confirmed; README run-to-end section |
 
 ## Stage locations
 
@@ -988,4 +988,125 @@ Artifacts check: match
 -->
 
 ### SF Plan review
-_(empty)_
+
+First pass, run unattended (`--unattended --runner local`). Clean pass: no fix added, so the decision triage, parked-work analysis, README and cold-reader steps ran.
+
+#### Coverage
+
+Read at: d7d0396
+
+- S0 — 3 loose ends found
+- S1 — 2 loose ends found
+- S2 — 2 loose ends found
+- S3 — 2 loose ends found
+- S4 — 2 loose ends found
+- S5 — 1 loose end found
+- S6 — 1 loose end found
+- S7 — 1 loose end found
+- S8 — 1 loose end found
+- S9 — 1 loose end found
+- S10 — 2 loose ends found
+- S11 — 1 loose end found
+- S12 — none
+- PLAN.md (Requirements › Out of scope, frozen decisions) — 2 loose ends found
+
+#### Loose ends and outcomes
+
+Parked entries already in `.plan/PARKED.md` from S1, S2, S3, S4, S6, S8, S9 and S11 are recorded, so they are not listed again; the analysis below reads them.
+
+- S0 — `run_to_end()` not yet wired into the driver loop — accepted, won't fix: S1 wired it (`STATUS: bad-plan-flag`).
+- S0 / S4 — the plan template's example flags line has no `run` entry — parked (SF entry *Show the run flag on the plan template's example flags line*).
+- S0 / S7 — tensei's `claude plugin validate` advice (README has no install line) and warnings (root `CLAUDE.md`, no icon) — accepted, won't fix: present at the starting state, advisory, and in another repository's own files, not this plan's.
+- S1 / S5 — `DECISIONS.md` lacked the run-to-end exceptions for blockers and partial close — accepted, won't fix: S12 carried both (D-6 entry).
+- S2 — until the allow list landed, a session could self-merge — accepted, won't fix: S3's allow list removes the merge command from run sessions.
+- S3 — Artifacts check `outside: commands/stage-run.md` — accepted, won't fix: routine; the `--moment` flag on its two adapter calls is what lets the stage's adapter queue send `on_start` and queue `on_pr`.
+- S3 — `queue_entry()` refuses items with no existing issue or PR, so closeout's parked-issue filing (D-5) has no route into the queue — parked (SF entry *File the plan's parked issues through the run's queue after the merge yes*).
+- S4 — this plan's own run used the installed 0.26.0 driver, so no real run exercised the new driver end to end — accepted, won't fix as a separate item: covered by the S8 entry (real headless closeout on a sample plan) and the S4 entry (driver tells sessions who merges).
+- S6 — Artifacts check `outside: tickets/references/adapter-contract.md` — accepted, won't fix: routine; the contract lists every field `fetch` returns and S6 added `updated_at`.
+- S8 — Artifacts check `outside: commands/plan-run-local.md` — accepted, won't fix: routine; `/plan-close` is typed-only, so the orchestrator's `plan-complete` row had to point at the final ask.
+- S9 / S7 — tensei's and claude-lab's CI run only on PRs into `main`, so Done check 8's CI part did not run on the stage PRs — accepted, won't fix: local validators passed (S0 starting state, S7, S9), and closeout's plan→main PRs run that CI before the merge ask.
+- S10 — the hard-stop rule rests on the session declaring `Touches:` honestly — accepted, won't fix: the driver's frozen-list diff check still guards every critical path at merge, whatever a session declares.
+- S10 — Artifacts check `outside: DECISIONS.md, skills/staged-rollout/references/templates/PLAN.md` — accepted, won't fix: routine; one decisions entry (the repository's rule) and one template sentence for the defaults rule.
+- S11 — this plan's scaffolded SF stage file predates the fix-round step — accepted, won't fix: this pass found nothing to fix, so the old and new rules give the same result; the cross-plan case is S11's parked entry.
+- PLAN.md D-1 / `PROGRAMME.md` — the programme's next plan, the per-unit tier ladder — parked (SF entry *Build the per-unit tier ladder (the programme's next plan)*), later plan `plan-tier-ladder`.
+- PLAN.md D-10 — cap and rework limit are defaults to revisit after real runs — accepted, won't fix: the revisit is recorded in `DECISIONS.md` (the defaults entry and the SF entry).
+- Out of scope holds no dated follow-up (no wait measured in days).
+
+Every loose end above maps to exactly one outcome, and every stage notes block has a coverage line.
+
+#### Risk evidence
+
+No stage's `## Artifacts` paths match a risk path (`references/risk-paths.md` areas, checked mechanically with `critical_paths.parse_risk_paths()` and `matches()`; `PLAN.md` has no `Risk paths:` line). No entry.
+
+#### Fixes
+
+- none
+
+#### Kept decisions
+
+Target: `DECISIONS.md` at the repository root (D-13); no ADR folder. The entries were written by S12; this pass confirmed each exists.
+
+- D-1 Programme — drop — sequencing of this programme; `PROGRAMME.md` and the SF tier-ladder entry carry it
+- D-2 Measurement — drop — only mattered while the plan ran
+- D-3 Run mode — entry — DECISIONS.md (Running stages)
+- D-4 Critical class — entry — DECISIONS.md (Running stages)
+- D-5 Outward actions — entry — DECISIONS.md (Running stages)
+- D-6 Blockers — entry — DECISIONS.md (Running stages)
+- D-7 Run review — entry — DECISIONS.md (Running stages)
+- D-8 Decision cards — entry — DECISIONS.md (Running stages)
+- D-9 Defaults and side-by-sides — entry — DECISIONS.md (Running stages)
+- D-10 Cap and limit values — entry — DECISIONS.md (defaults entry and the SF entry)
+- D-11 Review and one fix round — entry — DECISIONS.md (Planning flow, SF entry)
+- D-12 Issue batches — entry — DECISIONS.md (Planning flow)
+- D-13 Decisions record — drop — only says where this plan's decisions are recorded
+- D-14 Starting state — drop — this plan's own checks
+- D-15 Plan folder — drop — this plan's `plan-dir` flag
+- D-16 Public repo hygiene — drop — `CLAUDE.md` holds the public-repo scrub rule; the token scan is in the code and the queue and review entries
+- D-17 Whole-run handoff — entry — DECISIONS.md (Running stages)
+
+Applied unattended — merging the plan→main PR approves it.
+
+#### Parked work analysis
+
+One subagent (opus / high) on `.plan/parked-analysis.md` rewrote `## Proposed issue set`: 14 proposed issues (one parent, one tracking issue for the tier-ladder plan) over 19 entries; 1 not proposed (older plans' SF file: the fix round and `run: to-end` ship in the same release). Five Lessons lines.
+
+#### README and pointer line
+
+- `README.md`: new *Run to the end (the default for new plans)* section (creation question, critical gates, past blockers, queued posts, run review, issue batches, where the parts live and how they are tested) and one paragraph under *Try it*. `CHANGELOG.md`: one `[Unreleased]` › Changed line.
+- Pointer line: skipped — `CLAUDE.md` already carries "Decisions in force live in `DECISIONS.md`".
+
+#### Cold-reader check
+
+A fresh subagent (sonnet), told never to open `.plan/`, answered from the repository alone:
+
+1. How do I run the tests for the run-to-end driver? — `python3 -m unittest discover -s skills/staged-rollout/tests` (CONTRIBUTING.md, README) — correct.
+2. Where is the critical decision and the stage-PR merge? — `critical_paths.py` (`classify`, `check_diff`); `plan_run_local.py` merge with `--squash --match-head-commit` after the checks wait — correct.
+3. Why an allow list and no settings file? — a refused call beats a request, allow lists fail safe, `--allowedTools` adds to settings allow rules (DECISIONS.md, D-5 entry) — correct.
+4. Why does a run with blockers stay open? — closing with work undone is the person's call; partial close is explicit and attended (DECISIONS.md, D-6 entry) — correct.
+5. What does a plan made before the `run` choice do? — behaves as before, read as `run: watch` — correct.
+6. Where does the operator read the run, and how many questions? — `.plan/RUN-REVIEW.md`, copied into the final PR body; one `Merge?` per repository — correct.
+
+No misses on the first pass; nothing fixed.
+
+#### Acceptance evidence
+
+Commit: d9e4ce8 (stage branch `plan-run-to-end-sf`)
+
+- Loose ends: the list above, each with one outcome; no issue filed; `#### Fixes` none.
+- `.plan/PARKED.md` › `## Proposed issue set` rewritten by this pass (P1–P14, `### Not proposed`, `### For the closeout Lessons`).
+- Kept decisions: every entry on the list found in `DECISIONS.md` (`grep -nF`: lines 665, 680, 700, 722, 744, 747, 753, 762, 770, 81, 293).
+- README describes what the plan built; pointer line present in `CLAUDE.md`.
+- Cold-reader check: six questions, no misses.
+- Regression run on the plan branch tip (Done check 8, home part):
+
+  ```
+  python3 scripts/validate_plugin.py                         validate-plugin: OK
+  python3 -m unittest discover -s scripts/tests              Ran 7 tests — OK
+  python3 -m unittest discover -s skills/staged-rollout/tests  Ran 647 tests in 70.015s — OK
+  python3 -m unittest discover -s tickets/scripts/tests      Ran 103 tests — OK
+  python3 -m unittest discover -s tickets/tests              Ran 241 tests — OK
+  python3 scripts/check_changelog.py                         check-changelog: changelog matches the change
+  ```
+
+Actuals: 2026-12-20T01:52:32.735Z → 2026-12-20T02:00:25.146Z · 8 min · tokens in=146 out=49355 cache_read=7611953 cache_write=254724 · subagents=2
+Artifacts check: match

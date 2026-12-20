@@ -56,6 +56,50 @@ the docs, the tests, the decisions, and a blunt retro at the end.
 - **A stage that changes a running system is marked `gate: live`.** No
   unattended run fires it, and only one runs at a time.
 
+### Run to the end (the default for new plans)
+
+When you create a plan, `plan-stages` asks once: **watch each stage, or run to
+the end?** No answer means run to the end, and the plan's flags line gets
+`run: to-end` with `merge: auto`. A plan with no `run` entry, such as one
+created before this choice existed, behaves as it always has.
+
+In a plan that runs to the end, `/plan-staged-rollout:plan-run-local` turns
+one yes at the start into one review at the end and one merge question per
+repository:
+
+- **Critical work keeps its gates.** A stage marked `gate: human` or `live`,
+  or whose files touch a risk path or a pattern on a `Critical:` line (in
+  `PLAN.md`, the repo's root `CLAUDE.md` or your user-level `CLAUDE.md`), is
+  never started. The list is frozen when you say yes. After each stage, the
+  driver compares its diff with that list and merges the stage PR into the
+  plan branch only when no critical path was touched and the checks are green.
+- **The run goes past blockers.** A blocked stage is set aside with every
+  stage that depends on it, and the rest keeps going. A run that ends with
+  blockers leaves the plan open: resume it, or run `/plan-close` yourself to
+  close it partially, carrying the blocked stages over as parked work.
+- **Nothing is posted while you are away.** Stage sessions start with a fixed
+  list of allowed tools. Comments and status changes on the plan's own issues
+  and PRs are queued, and posted only after you answer
+  `merge and post as listed`.
+- **One file to read when you are back.** `.plan/RUN-REVIEW.md`, refreshed
+  and pushed after every stage, lists the blockers first, then what was
+  built, what was not verified, the defaults taken and any "I built A and B"
+  choice, each saying where to look, then the queued posts and the final
+  review's findings. The close copies it into the final PR's body. The final
+  review fixes clear defects in the run's own
+  files in one round of at most five fixes; everything else it only raises.
+
+`plan-stages` can also turn a batch of GitHub issues you wrote, each carrying
+an AI prompt, into one such plan: one stage per issue, in the order their
+"blocks" links give, with the final PR closing them.
+
+The driver is `skills/staged-rollout/scripts/plan_run_local.py`; the critical
+list, the run review and issue batches are `critical_paths.py`,
+`run_review.py` and `issue_batch.py` beside it, tested by the skill's unit
+tests ([CONTRIBUTING.md](CONTRIBUTING.md) has the command). The rules and
+their reasons are in [`DECISIONS.md`](DECISIONS.md), under *Running stages*
+(issue batches under *Planning flow*).
+
 What the progress file looks like halfway through (from the
 [example plan](examples/uptime-page/.plan/LEDGER.md); `Verified` says whether
 the acceptance check ran):
@@ -126,6 +170,11 @@ through the Atlassian tools you have connected yourself.
    writes them to `DECISIONS.md` so they outlive `.plan/`. Then run
    `/plan-staged-rollout:plan-close`; it proposes the final PR into `main`,
    and you merge it.
+
+In a plan that runs to the end, step 3 also offers
+`/plan-staged-rollout:plan-run-local`, which runs every stage and the close
+for you; you come back to the run review, in the final PR's body, and one
+merge question per repository.
 
 ## Commands and skills
 

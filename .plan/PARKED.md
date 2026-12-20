@@ -110,6 +110,18 @@ per entry:
 - **Duplicates:** Name the run-to-end driver statuses in the run-local command and reference docs
 - **Went to:**
 
+### Put the owner's critical patterns where a run reads them
+- **From:** S9 · 2026-12-20
+- **What:** A run to the end reads `Critical:` lines only from the plan's `PLAN.md`, the repository's root `CLAUDE.md` on the default branch and the owner's user-level `CLAUDE.md`. The owner's patterns were added to the `wow` plugin's `approval-policy.md` reference (claude-lab repository), which no run reads, so they do not apply to any run yet. Copy the line into the user-level `CLAUDE.md` that the `wow` payload ships (or into a repository's or plan's).
+- **Why parked:** the stage's files were the two reference docs and the changelog only.
+- **Went to:**
+
+### Name the run's final ask as an exception in the wow merge digest
+- **From:** S9 · 2026-12-20
+- **What:** The `wow` payload's user-level `CLAUDE.md` (claude-lab repository) says no `Merge?` dialog comes before the merge guard's prompt. The final ask of a run to the end is such a dialog; `git-workflow.md` § The merge ask now states the exception, the digest does not.
+- **Why parked:** the digest file was outside the stage's files.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

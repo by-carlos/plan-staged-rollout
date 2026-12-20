@@ -22,7 +22,7 @@ protocol, finish protocol).
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | done | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
-| S9 WOW critical patterns and final-ask wording | doing | 2026-12-20 | yes | claude-lab PR 437 open: `Critical:` line and the run's final-ask wording; awaits merge |
+| S9 WOW critical patterns and final-ask wording | done | yes | 2026-12-20 | claude-lab PR 437 merged: `Critical:` line and the run's final-ask wording in the wow reference docs |
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | todo | — | — | — |

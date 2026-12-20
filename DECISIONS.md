@@ -7,7 +7,7 @@ future work must respect.
 
 ## Planning flow
 
-Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`
+Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`, `skills/staged-rollout/scripts/issue_batch.py`
 
 - **The plan review runs inside `/plan-stages`, on the uncommitted scaffold,
   never as a standing stage before S1; the close-time decision triage runs in
@@ -290,10 +290,19 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   file (keeps the copy that drifts); a preflight search or script (nothing
   records the old value for it to look for). Revisit: if a stale value in a
   stage file reaches a final review again. Source: #336
+- **A batch of issues becomes one plan only from issues the maintainer
+  authored, one stage per issue ordered by their blocks links, with each AI
+  prompt copied verbatim into its stage file with a hash at the start yes; a
+  run never fetches issue text, and an issue edited since is parked. The plan
+  writes `merge: auto` and `run: to-end`, and its final merge method is
+  `final_merge.py`'s answer.** — issue text is editable by others and becomes
+  instructions to an unattended session, so only what was approved at the
+  start runs. Revisit: if batches need Jira or another author's issues.
+  Source: plan `run-to-end`, D-12
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -460,7 +469,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   stage is measured, then one more only while the 5-hour share plus the
   largest measured jump, once for each stage in flight and once for the
   next, stays within the gate's 95% ceiling. Starts are a minute apart.
-  When a stage needs a person nothing more starts, the stages in flight run
+  When a stage needs a person nothing more starts (except under
+  `run: to-end`, below), the stages in flight run
   to their end, and the `STATUS:` line names every stop.** — a plan's
   independent stages took as long one after another as the whole plan, and
   starting all of them at once would spend the window together and fail
@@ -662,7 +672,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   are refused and named, never read as off. Rejected: an opt-in flag nobody
   sets as the only route (new plans are asked at creation instead); flipping
   every plan, in-flight ones included; a launch-time choice, which records
-  nothing in the plan; one flag per behaviour. Revisit: if real runs show a
+  nothing in the plan; one flag per behaviour. A new plan is asked once at
+  creation, and running to the end is the default. Revisit: if real runs show a
   behaviour that should be switched separately. Source: plan `run-to-end`,
   D-3
 - **Under `run: to-end`, the local driver — not the stage session —
@@ -739,6 +750,29 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   asking stops an unattended run, and a card with where to look lets the
   operator decide afterwards. The cap values live only in `run_review.py`.
   Revisit: the cap, after the first real runs. Source: plan `run-to-end`
+- **Under `run: to-end`, the local driver keeps starting every stage that does
+  not depend on a blocked one, and a run with blockers left stops with the plan
+  open: nothing is closed or deleted on its own. Partial close is only an
+  explicit, attended `/plan-close`, which lists the blocked and critical rows
+  first and carries them over as parked work; `--resume` after a dead driver
+  lists each in-flight stage as a blocker.** — stopping at the first blocker
+  wastes the hours the person is away, while closing a plan with work left
+  undone is that person's call. Revisit: if real runs leave plans open that
+  should have closed. Source: plan `run-to-end`, D-6
+- **Every side-by-side in a run review says "I built A and B. You need to
+  decide which to keep.", then where to look for each (path, command or link),
+  what each changes, the recommendation and how to answer; every blocker and
+  default names where to look too. The final review's template runs a
+  cold-read check against this, and a miss is fixed at its source, never in the
+  generated `RUN-REVIEW.md`.** — the review is read cold, often on a phone,
+  and the file is regenerated. Revisit: if real reviews still need the
+  session's context to answer. Source: plan `run-to-end`, D-8
+- **In a `run: to-end` plan, the end of bootstrap and of every stage offers the
+  whole run (`/plan-run-local`), as the desktop-app card and the printed
+  command, not only the next stage; bootstrap's card starts it right away when
+  the first wave has no `human` or `live` stage.** — offering one stage at a
+  time brings back the per-stage handoff the flag removes. Revisit: if a route
+  outside the desktop app and terminal appears. Source: plan `run-to-end`, D-17
 
 ## Multi-repository plans
 

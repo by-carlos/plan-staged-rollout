@@ -84,6 +84,12 @@ elsewhere. See 0.4.0 for the split.
   there. A plan without `run: to-end` is still refused until every stage is
   done or skipped.
 
+### Changed
+
+- `DECISIONS.md` now records the run-to-end decisions still in force:
+  continuing past blockers, run review cards, the whole-run offer and issue
+  batches.
+
 ## [0.26.0] - 2026-12-19
 
 ### Added

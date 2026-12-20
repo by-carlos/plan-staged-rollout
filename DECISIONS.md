@@ -789,6 +789,24 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   time brings back the per-stage handoff the flag removes. Revisit: if a route
   outside the desktop app and terminal appears. Source: plan `run-to-end`, D-17
 
+- **When the local runner is left with only `human`, `live` or `local` stages
+  that are ready, the orchestrator offers each as a card, waits with a
+  model-free `driver watch`, and restarts the driver when a stage the person
+  ran is `done`; it never runs such a stage itself.** — the single-stage
+  command already offers cards and the whole-run command only named the
+  stages, leaving the person to retype commands and restart it. At most one
+  `live` stage has a card at a time, since two never run together. The watch
+  polls the pushed ledger (a stage's own push is the completion signal) and
+  ignores a row moving to `doing`, so a card click does not restart anything.
+  Rejected: the driver waiting at `gated` itself (breaks the one `STATUS:`
+  line on exit); a shell loop under `Monitor` inside the command (untested,
+  rewritten by the orchestrator each run); cards for gated stages while the
+  automatic ones still run (two writers on the plan branch ledger; assumed).
+  The orchestrator stays on `sonnet` at `low`: a Haiku trial is still open
+  (see the launch decision above). Revisit: if the watch's one-minute poll
+  costs noticeably, or if a Haiku trial passes the usage step and the end
+  announcement.
+
 ## Multi-repository plans
 
 Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scripts/multi_repo_close.py`, `skills/staged-rollout/scripts/plan_run_local.py`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/references/templates/PLAN.md`, `skills/staged-rollout/references/templates/LEDGER.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `commands/plan-stages.md`, `commands/stage-run.md`, `commands/plan-run-local.md`, `commands/plan-run-cloud.md`, `commands/plan-close.md`, `scripts/validate_plugin.py`, `examples/multi-repo/`

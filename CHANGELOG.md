@@ -12,6 +12,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`/plan-run-local` now guides the stages that need a person.** When the
+  automatic stages are done and only `human`, `live` or `local` stages are
+  left, it offers each as a card (one `live` stage at a time), waits while you
+  run it in its own session, and carries on once the stage is `done`. The wait
+  is a new `plan_run_local.py watch` command that polls the pushed plan with no
+  model involved. Before, the run stopped and only named the stages.
 - **A `run: to-end` run's final review now fixes clear defects once, by
   itself.** It sorts what it finds: a clear defect in the run's own files is
   fixed in one round by a cheaper model; anything older than the plan, a

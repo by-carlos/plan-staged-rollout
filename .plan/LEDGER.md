@@ -26,7 +26,7 @@ protocol, finish protocol).
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | done | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
-| S12 Carry decisions out of .plan/ | doing | yes | 2026-12-20 | run-to-end decisions carried into DECISIONS.md; 21-row decision map in ledger notes |
+| S12 Carry decisions out of .plan/ | done | yes | 2026-12-20 | run-to-end decisions carried into DECISIONS.md; 21-row decision map in ledger notes |
 | SF Plan review | todo | — | — | — |
 
 ## Stage locations

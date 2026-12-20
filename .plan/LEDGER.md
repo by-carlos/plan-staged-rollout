@@ -24,7 +24,7 @@ protocol, finish protocol).
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
 | S9 WOW critical patterns and final-ask wording | doing | 2026-12-20 | yes | claude-lab PR 437 open: `Critical:` line and the run's final-ask wording; awaits merge |
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
-| S10 Defaults files and side-by-side decision cards | doing | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
+| S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | todo | — | — | — |
 | S12 Carry decisions out of .plan/ | todo | — | — | — |
 | SF Plan review | todo | — | — | — |

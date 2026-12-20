@@ -132,6 +132,24 @@ per entry:
 - **What:** A plan scaffolded before the fix round existed has a `.plan/stage-f-review.md` without the `run: to-end` fix-round step, so its SF reads the rule only from the skill's `SKILL.md`. A small check (in preflight or at SF start) could note a stale SF stage file under `run: to-end` and point at the template step, or SF could be told to regenerate that section from the template.
 - **Why parked:** the template and `SKILL.md` carry the rule; updating in-flight plans' stage files is a separate, cross-plan concern.
 
+### Build the per-unit tier ladder (the programme's next plan)
+- **From:** SF · 2026-12-20
+- **What:** The second plan of the "run non-critical work to the end" programme (`PROGRAMME.md` at the repository root, item 2, `plan-tier-ladder`): in a run to the end, each unit first runs on the cheapest allowed model, retries against script checks, and climbs to the stage's booked tier only when the checks fail, with an outcome log recording which tier finished each unit. It builds on the local driver (`skills/staged-rollout/scripts/plan_run_local.py`) and its run-to-end launch. The S11 entry on launching the final review's fix round as driver sessions on a cheaper model belongs to the same territory.
+- **Why parked:** a separate plan by design: the programme split it out of `run-to-end` so it is released on its own.
+- **Went to:**
+
+### File the plan's parked issues through the run's queue after the merge yes
+- **From:** SF · 2026-12-20
+- **What:** In a run to the end, closeout runs headless and unattended, so it files no parked issue: the final PR body shows the proposed issue set as "proposed, not applied". The run's design meant that filing to join the run's queue of outward posts, executed only after the person's `merge and post as listed` answer. The queue cannot hold it today: `queue_entry()` in `skills/staged-rollout/scripts/plan_run_local.py` refuses any item that names no existing issue or PR number, because only the plan's own issues and PRs may be targeted. So after a complete run the proposed issues are filed by nobody unless the person runs the filing by hand. Add a queue item kind for "create the issues of the proposed set" (target: the plan's own repository, text: each proposed issue's full body, shown in the final ask), executed by `run_review.py post` after the merge, filling each entry's `Went to:` line.
+- **Why parked:** found by the final review; no stage built this route (the queue stage noted the refusal, the run-review stage built the executor for existing targets only), and it is new work, not a fix to a failing check.
+- **Went to:**
+
+### Show the run flag on the plan template's example flags line
+- **From:** SF · 2026-12-20
+- **What:** New plans run to the end unless their author chooses to watch, and bootstrap (`commands/plan-stages.md` step 5) writes `run: to-end` with `merge: auto`, or `run: watch`, first on the plan flags line. The plan template (`skills/staged-rollout/references/templates/PLAN.md`) defines the `run` flag in its flags paragraph, but its example `Plan flags:` line still reads `merge: manual` · `plan-dir: delete` · `final-merge: …` with no `run` entry. A reader of the template sees an example that contradicts the default. Put `run: to-end` · `merge: auto` on the example line (matching `plan-stages.md`'s example) and check the template tests still pass.
+- **Why parked:** the template's example line was outside the flag stage's and the handoff stage's files; both noted it.
+- **Went to:**
+
 ## Proposed issue set
 
 <!-- Written by SF on its clean pass and rewritten from scratch each time; empty

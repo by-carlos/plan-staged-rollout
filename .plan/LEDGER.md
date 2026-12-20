@@ -22,7 +22,7 @@ protocol, finish protocol).
 | S5 Partial close | done | yes | 2026-12-20 | explicit /plan-close closes a stopped run-to-end plan partially; carried rows parked |
 | S6 Issue batches become a plan | done | yes | 2026-12-20 | issue references become one run-to-end plan; maintainer-only, blocks order, prompt snapshots hashed |
 | S7 Tensei run-mode wording | done | yes | 2026-12-20 | run-mode bullet in Tensei's output style: queued actions asked once at run end; critical units still stop |
-| S9 WOW critical patterns and final-ask wording | todo | — | — | — |
+| S9 WOW critical patterns and final-ask wording | doing | 2026-12-20 | yes | claude-lab PR 437 open: `Critical:` line and the run's final-ask wording; awaits merge |
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | todo | — | — | — |
 | S11 Review and one fix round | todo | — | — | — |
@@ -38,7 +38,7 @@ stage is in flight. A stage in this repository has no row.
 | Stage | Repo | Branch | PR |
 |---|---|---|---|
 | S7 | tensei | plan-run-to-end-s7 | https://github.com/by-carlos/tensei/pull/41 |
-| S9 | claude-lab | plan-run-to-end-s9 | — |
+| S9 | claude-lab | plan-run-to-end-s9 | https://github.com/by-carlos/claude-lab/pull/437 |
 
 <!-- Keep this section only when PLAN.md has a `## Repositories` table;
 delete it from a single-repository plan. Its own `##` section, never under
@@ -647,7 +647,33 @@ Actuals: 2026-12-19T21:56:59.310Z → 2026-12-19T21:58:37.746Z · 2 min · token
 Artifacts check: match
 
 ### S9 WOW critical patterns and final-ask wording
-_(empty)_
+
+#### Acceptance
+
+claude-lab, branch `plan-run-to-end-s9`, PR https://github.com/by-carlos/claude-lab/pull/437
+
+- `python3 scripts/validate_plugins.py` — pass: `validate-plugins: OK`
+- `git diff origin/plan-run-to-end --stat` — pass, the three artifacts and no hook file:
+
+  ```
+   CHANGELOG.md                                    |  7 +++++++
+   plugins/carlos/wow/reference/approval-policy.md | 21 +++++++++++++++++++++
+   plugins/carlos/wow/reference/git-workflow.md    | 23 +++++++++++++++++++++++
+   3 files changed, 51 insertions(+)
+  ```
+
+- `grep -n "Critical:" …/approval-policy.md` — pass: line 283 is the owner's pattern line
+- `grep -n "post as listed" …/git-workflow.md` — pass: line 374
+- changelog rule — pass: `CHANGELOG.md` gains 7 lines in the diff. No PR checks ran (the workflows trigger on PRs into `main`).
+- `critical_paths.line_patterns` reads all 15 patterns from the line.
+
+Actuals: 2026-12-20T01:21:05.150Z → 2026-12-20T01:22:30.636Z · 1 min · tokens in=34 out=11034 cache_read=1643475 cache_write=122336 · subagents=0
+Artifacts check: match
+
+#### Parked
+
+- The new `Critical:` line sits in claude-lab's `approval-policy.md`, which no run reads: until it is also in the wow payload's user-level `CLAUDE.md` (or a repository's or plan's), Carlos's own patterns do not apply to a run.
+- The wow payload's `CLAUDE.md` digest says no `Merge?` dialog comes before the guard's prompt; a run's final ask is an `AskUserQuestion` (D-7), now stated in `git-workflow.md` as the exception but not in the digest.
 
 ### S8 Run review file and single final ask
 

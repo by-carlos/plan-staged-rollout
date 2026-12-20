@@ -27,7 +27,7 @@ protocol, finish protocol).
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
 | S11 Review and one fix round | done | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
 | S12 Carry decisions out of .plan/ | done | yes | 2026-12-20 | run-to-end decisions carried into DECISIONS.md; 21-row decision map in ledger notes |
-| SF Plan review | todo | — | — | — |
+| SF Plan review | doing | yes | 2026-12-20 | loose ends sorted; 14-issue parked set proposed; decisions confirmed; README run-to-end section |
 
 ## Stage locations
 
@@ -1108,5 +1108,5 @@ Commit: d9e4ce8 (stage branch `plan-run-to-end-sf`)
   python3 scripts/check_changelog.py                         check-changelog: changelog matches the change
   ```
 
-Actuals: 2026-12-20T01:52:32.735Z → 2026-12-20T01:59:21.308Z · 7 min · tokens in=132 out=42547 cache_read=6423171 cache_write=247223 · subagents=2
+Actuals: 2026-12-20T01:52:32.735Z → 2026-12-20T02:00:25.146Z · 8 min · tokens in=146 out=49355 cache_read=7611953 cache_write=254724 · subagents=2
 Artifacts check: match

@@ -126,6 +126,21 @@ and it never adds a stage — the one exception is a capped, user-approved
   a coverage line. A missing line is a failure: read that stage's notes, add
   its line, and resolve what it surfaces before moving on.
 
+- [ ] **`cold-read: decision cards`** — only when `.plan/RUN-REVIEW.md`
+  exists (a `run: to-end` plan). Run the plugin's
+  `skills/staged-rollout/scripts/run_review.py check --plan-dir .plan`, then
+  dispatch a fresh subagent given only `.plan/RUN-REVIEW.md` and this rule:
+  every side-by-side reads "I built A and B. You need to decide which to
+  keep.", then says exactly where to look for each, what each changes, the
+  recommendation and how to answer; every blocker and default says where to
+  look. It reports each card it could not act on from the text alone. Every
+  miss is a loose end, **fixed at its source** — the stage's
+  `.plan/defaults/S<N>.md`, its ledger notes or `BLOCKED.md` section, or, for
+  a fault in the generator, parked work — **never by editing
+  `RUN-REVIEW.md`**, which the driver regenerates. A rejected card that
+  touches a frozen decision, a risk path or a shared contract is not
+  reworded into a passing one: leave it rejected and raise it.
+
 ### Decision triage
 
 Runs only on a clean pass — no fix added by this run of the stage. If the

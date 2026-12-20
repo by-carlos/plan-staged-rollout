@@ -714,6 +714,15 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   the merge (a headless session cannot ask). Revisit: if the per-unit push
   noise is unwelcome on the plan branch, or `/plan-close` becomes invocable
   by a session. Source: plan `run-to-end`, D-7
+- **Under `run: to-end`, a stage may take a default on a question that touches
+  no frozen decision, risk path or shared contract, and may build two variants
+  only when the choice is decided by looking, both fit behind one switch or as
+  two previews, and the run holds fewer than `max(2, 15% of its stages)`.
+  Each stage writes `.plan/defaults/S<N>.md` once; the run review renders them
+  as decision cards and shows an incomplete or hard-stop card as rejected.** —
+  asking stops an unattended run, and a card with where to look lets the
+  operator decide afterwards. The cap values live only in `run_review.py`.
+  Revisit: the cap, after the first real runs. Source: plan `run-to-end`
 
 ## Multi-repository plans
 

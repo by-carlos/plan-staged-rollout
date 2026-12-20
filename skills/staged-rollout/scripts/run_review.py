@@ -18,9 +18,17 @@ one, then one `##` section per entry of `ORDER`, in D-7's order: blockers,
 what was built, what was not verified, defaults taken, side-by-side
 decisions, queued posts, review findings. Each section is its own function,
 registered under its key with `@section`; a key with no function is left
-out. S8 writes blockers, built, not verified and queued posts; the defaults
-and side-by-side sections (S10) and the findings section (S11) register
-their own functions without editing these.
+out. The findings section registers its own function without editing
+these.
+
+Decision cards (D-8, D-9). A stage that takes a default, or builds two
+variants, records it in `.plan/defaults/S<N>.md`, written once and never
+appended to: one `## Default: <what>` or `## Side by side: <what>` heading per
+decision, each with the one-line `- Field: value` entries of `FIELDS`. A card
+with a field missing, or one that records a default on a frozen decision, a
+risk path or a shared contract (`Touches:` other than `none`), is rejected:
+the review shows it as a rejected card, never as a decision. Side-by-sides
+are capped per run (`build_both_cap()`).
 
 The final ask (`final_asks()`): a complete run, once closeout has run with
 the plan's declared defaults, asks exactly one `Merge?` per repository --
@@ -41,6 +49,9 @@ Subcommands:
 
   asks  --state-dir D --plan .plan/PLAN.md   the final ask as JSON
   post  --state-dir D --plan .plan/PLAN.md --yes <repo> [--yes <repo>] [--confirm]
+  cap   --plan-dir .plan [--mine K]   may one more side-by-side be built? exit 3: no
+  check --plan-dir .plan              the card rule on the defaults files and
+                                      the review; exit 1 lists each miss
 """
 
 from __future__ import annotations
@@ -64,6 +75,19 @@ HOME = "home"
 ANSWERS = ("merge and post as listed", "don't merge")
 ASK_HEADER = "Merge?"
 COMMIT_MESSAGE = "chore(plan): regenerate the run review"
+# The build-both cap (D-10): max(CAP_FLOOR, CAP_PERCENT % of the run's units).
+CAP_FLOOR = 2
+CAP_PERCENT = 15
+DEFAULTS_DIR = "defaults"
+FIELDS = {
+    "default": ("Taken", "Alternatives", "Touches", "Where to look"),
+    "side": ("A", "B", "Touches", "Where to look A", "Where to look B", "A changes", "B changes",
+             "Recommendation", "How to answer", "After the pick"),
+}
+CARD_HEADING = {"default": "Default", "side": "Side by side"}
+# A question of one of these kinds is never defaulted (D-9): it stays a block.
+HARD_STOPS = ("frozen-decision", "risk-path", "shared-contract")
+REJECTED = "Rejected card"
 PUSH_TRIES = 3
 
 # D-7's order. A key with no registered function is left out of the file.
@@ -98,14 +122,15 @@ def section(key: str):
 
 def facts(*, slug: str, run: str, updated: str, stages: list[dict], ledger: dict, final: dict,
           records: list[dict], parked: list[dict], queue: list[dict], refused: list[dict],
-          resume: str) -> dict:
+          resume: str, defaults: dict | None = None) -> dict:
     """Everything the sections read, in one dict. `run` is `running` or
     `stopped:<reason>`; `stages` the index rows; `ledger` id -> row (status,
     verified, result); `final` the driver's final state; `records` the
-    stage records this run; `queue` the queue file's items."""
+    stage records this run; `queue` the queue file's items; `defaults`
+    id -> the text of that stage's defaults file."""
     return {"slug": slug, "run": run, "updated": updated, "stages": stages, "ledger": ledger,
             "final": final, "records": records, "parked": parked, "queue": queue,
-            "refused": refused, "resume": resume}
+            "refused": refused, "resume": resume, "defaults": defaults or {}}
 
 
 def name_of(f: dict, sid: str) -> str:
@@ -123,6 +148,104 @@ def last_record(f: dict, sid: str) -> dict:
         if r.get("id") == sid:
             out = r
     return out
+
+
+# --- decision cards --------------------------------------------------------------
+
+def may_default(touches: str) -> bool:
+    """A default may be taken only on a question that touches none of the hard
+    stops. Anything but `none` -- unknown words included -- is a hard stop."""
+    return touches.strip().strip("`").lower() == "none"
+
+
+def build_both_cap(units: int) -> int:
+    """How many side-by-sides a run of `units` stages may hold."""
+    return max(CAP_FLOOR, units * CAP_PERCENT // 100)
+
+
+def may_build_both(built: int, units: int) -> bool:
+    """Whether one more side-by-side fits beside the `built` ones."""
+    return built < build_both_cap(units)
+
+
+def parse_cards(text: str) -> list[dict]:
+    """The cards of one defaults file, each with `kind`, `title`, `fields`
+    and `errors` (why it is rejected; empty when it stands)."""
+    cards: list[dict] = []
+    card = None
+    for line in text.splitlines():
+        head = re.match(r"##\s+(Default|Side by side):\s*(.*)$", line)
+        if head:
+            kind = "default" if head.group(1) == "Default" else "side"
+            card = {"kind": kind, "title": head.group(2).strip(), "fields": {}, "errors": []}
+            cards.append(card)
+        elif line.startswith("## "):
+            card = {"kind": "default", "title": line[3:].strip(), "fields": {},
+                    "errors": ["its heading is neither `## Default:` nor `## Side by side:`"]}
+            cards.append(card)
+        elif card is not None:
+            field = re.match(r"-\s+([^:]+):\s*(.*)$", line)
+            if field and field.group(2).strip():
+                card["fields"][field.group(1).strip()] = field.group(2).strip()
+    for c in cards:
+        if c["errors"]:
+            continue
+        missing = [name for name in FIELDS[c["kind"]] if name not in c["fields"]]
+        if missing:
+            c["errors"].append("it lacks " + ", ".join(f"`{m}:`" for m in missing))
+        touches = c["fields"].get("Touches")
+        if touches is not None and not may_default(touches):
+            c["errors"].append(f"it touches `{touches}`, and a question on a frozen decision, a risk "
+                               "path or a shared contract is never defaulted: check the work before merging")
+    if not cards:
+        cards.append({"kind": "default", "title": "(no card)", "fields": {},
+                      "errors": ["the file holds no `## Default:` or `## Side by side:` heading"]})
+    return cards
+
+
+def stage_cards(f: dict) -> list[tuple[str, dict]]:
+    """Every card of the run, in the stage index's order."""
+    return [(s["id"], card) for s in f["stages"] if s["id"] in f["defaults"]
+            for card in parse_cards(f["defaults"][s["id"]])]
+
+
+def rejected(f: dict, sid: str, card: dict) -> list[str]:
+    return [f"- **{REJECTED}: {card['title']}** — from {name_of(f, sid)}: {'; '.join(card['errors'])}.",
+            f"  - Where to look: `.plan/{DEFAULTS_DIR}/{sid}.md`"]
+
+
+def card_errors(review: str) -> list[str]:
+    """The card rule over a rendered review: every blocker and default has a
+    where-to-look line, every side-by-side the whole card. One line per miss."""
+    needs = {
+        TITLES["blockers"]: ("Where to look",),
+        TITLES["defaults"]: ("Where to look",),
+        TITLES["side_by_side"]: ("Where to look for A", "Where to look for B", "What A changes",
+                                 "What B changes", "Recommendation", "How to answer"),
+    }
+    items: list[tuple[str, list[str]]] = []
+    section_name, open_item = "", False
+    for line in review.splitlines():
+        if line.startswith("## "):
+            section_name, open_item = line[3:].strip(), False
+        elif section_name in needs and line.startswith("- **"):
+            items.append((section_name, [line]))
+            open_item = True
+        elif open_item:
+            items[-1][1].append(line)
+    errors = []
+    for where, lines in items:
+        label = f"{where}: {lines[0][2:]}"
+        if lines[0].startswith(f"- **{REJECTED}"):
+            errors.append(label)
+            continue
+        for need in needs[where]:
+            if not any(re.match(rf"\s+- {need}\b[^:]*:\s*\S", x) for x in lines[1:]):
+                errors.append(f"{label} -- no `{need}` line")
+        if where == TITLES["side_by_side"] and not re.search(
+                r"I built .+ and .+\. You need to decide which to keep\.", lines[0]):
+            errors.append(f"{label} -- not the card sentence")
+    return errors
 
 
 # --- the sections --------------------------------------------------------------
@@ -186,6 +309,48 @@ def not_verified(f: dict) -> list[str]:
             why += f"; gate {e['gate']}, which a driver never starts"
         lines.append(f"- **{name_of(f, e['id'])}** — not run ({why}).")
     return lines or ["Every finished stage records its checks as verified."]
+
+
+@section("defaults")
+def defaults_taken(f: dict) -> list[str]:
+    lines = []
+    for sid, card in stage_cards(f):
+        if card["kind"] != "default":
+            continue
+        if card["errors"]:
+            lines += rejected(f, sid, card)
+            continue
+        v = card["fields"]
+        lines += [f"- **{card['title']}** — {name_of(f, sid)} took: {v['Taken']}",
+                  f"  - Alternatives: {v['Alternatives']}",
+                  f"  - Where to look: {v['Where to look']}"]
+    return lines or ["None."]
+
+
+@section("side_by_side")
+def side_by_side(f: dict) -> list[str]:
+    lines, built_so_far, units = [], 0, len(f["stages"])
+    for sid, card in stage_cards(f):
+        if card["kind"] != "side":
+            continue
+        if card["errors"]:
+            lines += rejected(f, sid, card)
+            continue
+        v = card["fields"]
+        over = "" if may_build_both(built_so_far, units) else (
+            f" (Over the build-both cap of {build_both_cap(units)} for a run of {units} stages.)")
+        built_so_far += 1
+        lines += [f"- **{card['title']}** — I built {v['A']} and {v['B']}. You need to decide which "
+                  f"to keep.{over}",
+                  f"  - Where to look for A ({v['A']}): {v['Where to look A']}",
+                  f"  - Where to look for B ({v['B']}): {v['Where to look B']}",
+                  f"  - What A changes: {v['A changes']}",
+                  f"  - What B changes: {v['B changes']}",
+                  f"  - Recommendation: {v['Recommendation']}",
+                  f"  - How to answer: {v['How to answer']}",
+                  f"  - After the pick: {v['After the pick']}",
+                  f"  - Recorded by: {name_of(f, sid)}"]
+    return lines or ["None."]
 
 
 @section("queued_posts")
@@ -392,6 +557,37 @@ def post_queue(state_dir: Path, plan_text: str, yes: list[str], confirm: bool,
     return results
 
 
+# --- the card checks a session runs ------------------------------------------------
+
+def read_defaults(plan_dir: Path) -> dict[str, str]:
+    folder = plan_dir / DEFAULTS_DIR
+    return {p.stem: p.read_text(encoding="utf-8") for p in sorted(folder.glob("*.md"))}
+
+
+def cap_check(plan_dir: Path, mine: int = 0) -> tuple[bool, str]:
+    """Whether one more side-by-side may be built: the ones already recorded
+    in the defaults files, plus `mine` chosen but not yet written."""
+    import plan_run_local as prl  # it imports this module, so only here
+
+    units = len(prl.parse_index((plan_dir / "PLAN.md").read_text(encoding="utf-8")))
+    built = mine + sum(1 for text in read_defaults(plan_dir).values()
+                       for c in parse_cards(text) if c["kind"] == "side" and not c["errors"])
+    ok = may_build_both(built, units)
+    return ok, (f"{'allowed' if ok else 'blocked'}: {built} side-by-side(s) so far, the cap is "
+                f"{build_both_cap(units)} for a run of {units} stages")
+
+
+def check_plan(plan_dir: Path) -> list[str]:
+    """The card rule on the sources (defaults files) and on the review."""
+    errors = [f"{DEFAULTS_DIR}/{sid}.md: {c['title']}: {why}"
+              for sid, text in read_defaults(plan_dir).items()
+              for c in parse_cards(text) for why in c["errors"]]
+    review = plan_dir / REVIEW_NAME
+    if review.is_file():
+        errors += [f"{REVIEW_NAME}: {e}" for e in card_errors(review.read_text(encoding="utf-8"))]
+    return errors
+
+
 # --- the command line -----------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
@@ -406,7 +602,24 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--yes", action="append", default=[], metavar="REPO",
                    help=f"a repository whose merge the person said yes to (`{HOME}` for this one)")
     q.add_argument("--confirm", action="store_true", help="post; without it, print what would be posted")
+    c = sub.add_parser("cap", help="may one more side-by-side be built? exit 3: no")
+    c.add_argument("--plan-dir", required=True, type=Path)
+    c.add_argument("--mine", type=int, default=0, help="side-by-sides chosen but not yet written")
+    k = sub.add_parser("check", help="the card rule on the defaults files and the review")
+    k.add_argument("--plan-dir", required=True, type=Path)
     args = p.parse_args(argv)
+    if args.cmd in ("cap", "check"):
+        try:
+            if args.cmd == "cap":
+                ok, line = cap_check(args.plan_dir, args.mine)
+                print(line)
+                return 0 if ok else 3
+            errors = check_plan(args.plan_dir)
+        except OSError as e:
+            print(f"run-review: cannot read {args.plan_dir}: {e}", file=sys.stderr)
+            return 2
+        print("\n".join(errors) if errors else "cards: every one passes")
+        return 1 if errors else 0
     try:
         plan_text = args.plan.read_text(encoding="utf-8")
     except OSError as e:

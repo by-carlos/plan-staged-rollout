@@ -2849,6 +2849,11 @@ class Driver:
         for r in refused:
             self.event(f"{sid} queue refused: {r['why']}")
 
+    def defaults(self, stages: list[dict]) -> dict[str, str]:
+        """Each stage's defaults file as pushed (D-9): its decision cards."""
+        read = ((s["id"], self.source.read(f"{rr.DEFAULTS_DIR}/{s['id']}.md")) for s in stages)
+        return {sid: text for sid, text in read if text is not None}
+
     def review(self, run: str, final: dict | None = None) -> None:
         """Regenerate `.plan/RUN-REVIEW.md` under `run: to-end` (D-7): written
         atomically in the state folder, scanned for token formats (D-16), then
@@ -2867,7 +2872,7 @@ class Driver:
                 slug=self.slug, run=run, updated=now(), stages=stages, ledger=ledger, final=final,
                 records=self.state.get("stages", []), parked=list(self.parked.values()),
                 queue=rr.load_jsonl(self.dir / QUEUE_FILE), refused=self.state.get("queue_refused", []),
-                resume=RESUME_RUN))
+                resume=RESUME_RUN, defaults=self.defaults(stages)))
         except PlanError as e:
             self.state["review"] = {"published": f"not written: {e}"}
             return

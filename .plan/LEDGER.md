@@ -874,7 +874,7 @@ check-changelog: changelog matches the change
 - **S12:** D-11 and D-10's rework limit now live in `DECISIONS.md` (the SF entry) and in `run_review.py` (`REWORK_LIMIT`); nothing in `.plan/` is the only home of the fix-round rule.
 - **SF of this plan:** this plan itself runs `run: to-end`, so its own SF follows the new template step if its stage file is regenerated from the template; the scaffolded `.plan/stage-f-review.md` predates it.
 
-Actuals: 2026-12-20T01:36:29.210Z → 2026-12-20T01:44:02.436Z · 8 min · tokens in=110 out=38850 cache_read=6890154 cache_write=174001 · subagents=0
+Actuals: 2026-12-20T01:36:29.210Z → 2026-12-20T01:44:19.784Z · 8 min · tokens in=114 out=40694 cache_read=7240503 cache_write=177080 · subagents=0
 Artifacts check: match
 
 #### Parked

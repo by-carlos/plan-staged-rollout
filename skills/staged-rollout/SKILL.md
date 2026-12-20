@@ -257,6 +257,18 @@ partly delivers it; `/plan-close` step 3 has the rule). A Jira issue always
 gets `Refs <url>`, because only GitHub closes an issue from a pull request:
 a person moves the Jira ticket to done.
 
+**Issue batches.** `/plan-stages` given only GitHub issue references builds
+a plan with one stage per issue: `scripts/issue_batch.py build` keeps the
+issues the maintainer authored (others are listed as skipped, with the
+reason), orders the stages by the issues' blocks links, classes each one with
+the critical-class rules, and snapshots each issue's AI prompt verbatim into
+its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
+and the `final-merge` word `final_merge.py decide` returns, and lives on one
+integration branch, the plan branch. A run-to-end stage session works from
+the snapshot and fetches no issue text; `issue_batch.py check --park`, run
+before a run starts or resumes, parks a stage whose issue changed since. Jira
+references are refused: batches are GitHub only.
+
 - `mode: direct` by default (state a one-line plan, implement). Use `brainstorm`
   only where the stage has real open design choices. A full brainstorm on a
   mechanical one-liner is pure ceremony.
@@ -547,14 +559,16 @@ two kinds:
 | A `gate` value that is not `auto`, `human`, `local` or `live` | refused and named | **hard stop**, never started |
 | Weight check: lighter model than recommended, or a readable effort that differs from the flag | **hard stop** — relaunch named, nothing written | **hard stop** — `blocked` + runbook |
 | Weight check: an unrecognised tier | asked which tier applies | **hard stop** — `blocked` + runbook |
-| A mid-stage question the frozen decisions don't settle | asked | **hard stop** — `blocked` + runbook |
+| A mid-stage question the frozen decisions don't settle | asked | **hard stop** — `blocked` + runbook; under `run: to-end`, a default recorded as a decision card, unless it touches a frozen decision, a risk path or a shared contract |
 | Redo of a `done` stage | confirmed first | **hard stop** — `blocked` + runbook |
 | A stage PR's merge | `merge` flag — `auto` merges it, `manual` offers it | `merge` flag — `auto` merges it, `manual` is a **hard stop** |
 | Checking out the plan branch to reach `.plan/` | offered | default: check it out when exactly one plan branch matches; two or more is a **hard stop** |
 | A stage worktree still present at closeout | offered for removal when its branch is merged and nothing is unpushed | removed on that same condition; anything else is a **hard stop** |
 | The final review stage's kept-decisions list | asked in one batch | the stage applies its own proposals, and merging the plan→main PR approves them; an ambiguous decisions target is a **hard stop** for that step only |
 | Deleting `.plan/` at closeout | asked | `plan-dir` flag |
-| Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it in any mode**, no flag, no override |
+| A partial close of a `run: to-end` plan that stopped on blocked or critical rows | asked once, the carried-over rows listed first | **hard stop** — a stopped run never closes itself |
+| Closeout of a `run: to-end` run that completed | — | the driver starts `/plan-close --unattended` itself, once, after the last review |
+| Merging the plan→main PR | the PR is proposed; you merge it | the PR is opened; you merge it — **no session merges it without a person's yes**: after a completed `run: to-end` run the orchestrator asks one `Merge?` per repository and merges only on `merge and post as listed` |
 
 Every **`blocked` + runbook** cell above means the record *Recording a block*
 defines. The weight-check and redo hard stops fire before the stage branch
@@ -564,8 +578,138 @@ plan branch through `.plan/BLOCKED.md`. The distinction matters more unattended
 than anywhere else: a runbook left on an unmerged branch with nothing on the
 plan branch pointing at it is one the next pass never reads.
 
+**The `run` flag: run to the end, or watch.** The plan flags line may carry
+`run: to-end` or `run: watch`. `to-end` opts the plan's runs in to going on
+to the end — continuing past blockers to one end-of-run review — and needs
+`merge: auto` beside it; `watch` keeps today's behaviour, where a run stops
+at the first stage that needs a person.
+**A plan with no `run` entry reads as `watch` and behaves exactly as today**,
+which is every plan scaffolded before the flag. A `run: to-end` plan without
+`merge: auto` is refused with a message naming the missing flag, and an
+unknown value is refused and named. The flag is read in one place,
+`run_to_end()` in `scripts/plan_run_local.py`; every behaviour a `to-end` run
+changes asks that function and never re-parses the line. It selects how far a
+run goes, never what a run may do: everything below still holds.
+
+**Past a blocker, a `to-end` run carries on.** When a stage ends short of
+`done` — blocked, stopped, dead, or unable to start in its repository —
+`/plan-run-local`'s driver sets it aside as a blocker, leaves unstarted every
+stage that depends on it (directly or through another stage), and keeps
+starting the rest of the runnable set. It stops only when nothing more is
+runnable or a limit or another stop is reached, and ends `run-blocked` with a
+final state naming the stages done, blocked and not run, each with what it
+waits on. **The plan is left open**: nothing is closed or deleted. If the
+driver itself dies, `driver run --resume` (bare, or naming the stages to pick
+up) first sets aside every unfinished stage whose stage branch holds commits
+— an open PR has one — rather than running over it. The start notice tells
+the operator to keep the machine awake until the run ends. The concurrency
+rules (the ramp-up, the room check, never two `live` stages) do not change.
+
+**Critical work under `run: to-end`.** A run to the end never starts a
+critical unit and never merges a stage whose diff touches a critical path.
+The class comes from the stage's `gate`: `auto` and `local` are standard,
+`live` and `human` critical, anything else unclear. The local driver freezes
+a critical list at the run's start — the plugin's risk paths, an
+agent-control class (`.claude/`, `.mcp.json`, hook folders, `CLAUDE.md` in
+any folder) and `Critical:` lines from the plan, the repository and the
+owner; [`references/risk-paths.md`](references/risk-paths.md) is the format
+and the only list. It is anchored to the default branch's commit at the start
+and rebuilt from that anchor on every check and on `--resume`, so nothing a
+stage edits mid-run changes it. A standard-gated stage whose `## Artifacts`
+name a critical path is **unclear**: the start notice names it, it defaults
+to `human` and is not started, and one found unclear mid-run is parked.
+Under `run: to-end` a stage session opens its stage PR and leaves it — **the
+driver merges, the session never does**: after the session ends, the driver
+checks the pushed branch with `git diff --no-renames --name-status
+<merge-base>..<head>` (a rename is a delete plus an add; mode and type
+changes are listed) against the frozen list. A match leaves the PR open and
+parks the stage with one result line naming the path; no match and green
+required checks, and the driver squash-merges the stage PR into the plan
+branch, pinned to the head it checked. The `done` row then follows from the
+next preflight, as for any PR merged outside a session. A stage in another
+repository is not merged this way.
+
+**A new plan runs to the end unless its author chooses to watch.**
+`/plan-stages` asks once, in its one batch of questions: *"Watch each stage,
+or run to the end (default)?"*, and writes `run: to-end` (with
+`merge: auto`) or `run: watch` on the plan flags line. In a `run: to-end`
+plan, bootstrap's end announcement and every stage's end announcement offer
+the **whole run** — `/plan-staged-rollout:plan-run-local`, as the printed
+command and, in the desktop app, as a card next to the next-stage cards —
+not only the next stage; bootstrap's whole-run card comes first and starts
+the run right away when wave 0 holds no `human` or `live` stage. A plan with
+no `run` entry, or `run: watch`, keeps today's announcement word for word.
+
+**Outward actions under `run: to-end`: allowed by list, queued, never
+posted by a session.** The local driver launches each stage session in
+`dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in
+`scripts/plan_run_local.py`: the file tools, `Skill`, `Agent`, and `git`,
+`python3` and read-only `gh` and shell commands), `--strict-mcp-config` with
+no servers, and `--setting-sources ""` with the plugin loaded by
+`--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
+rather than replacing them, so a user-level rule would otherwise let an
+issue comment through. Anything not listed is refused: no issue or PR
+comment, no `gh api`, and the PR-landing command is the driver's (above). A
+stage that needs another command is not runnable to the end as it stands.
+The session gets a run marker (`PSR_RUN_MARKER`) and a spool file
+(`PSR_QUEUE_SPOOL`); under the marker the GitHub ticket adapter queues every
+write except `pr-create` and a `--moment on_start` status write, appending
+the item to the spool and printing `QUEUED`. When the session ends, the
+driver moves each item into the run's queue file, `queue.jsonl` beside the
+status file in the clone's git directory (outside `.plan/`, so it survives
+closeout), tagged with the unit that queued it, its target and its full
+text. An item whose target is not one of the plan's own issues (stage
+`Issue:` lines) or PRs (from or into the plan branch), or that carries a
+token format, is refused and named in the events file.
+`plan_run_local.py scan <files>` runs the same token-format scan over any
+text and prints one pass/fail line. Jira writes need an MCP relay, which a
+to-end session does not load. The queue is run only after the final merge
+yes, by the executor below.
+
+**The run review and the one final ask under `run: to-end` (D-7).** The
+driver regenerates `.plan/RUN-REVIEW.md` after every unit and once as the run
+ends (`scripts/run_review.py`): written atomically (a temp file and a rename)
+in its state folder, scanned for token formats, then committed onto the plan
+branch and pushed with git plumbing, so the clone's tree is never touched and
+a stage's preflight fast-forwards over it like any sibling's commit. It opens
+with `RUN: running` or `RUN: stopped:<status>` and an `UPDATED` line, so a
+phone reader can tell a live run from a dead one, then its sections in a
+fixed order: blockers (each with where to look, then the resume command),
+what was built, what was not verified, defaults taken, side-by-side
+decisions, queued posts (in full), review findings. Each section is its own
+function registered under its key; one with no function yet is left out.
+A **stopped** run offers no merge: the review shows its blockers and the
+resume command. A **complete** run publishes the review a last time, then
+the driver runs closeout itself as one more headless session
+(`/plan-close --unattended`, at that command's launch hint, on the same
+allow list and run marker), which copies the review into the final PR body
+and opens the PRs; the `/plan-run-local` orchestrator then asks exactly one
+`Merge?` per repository — the `## Repositories` rows in order, this one
+last — with the answers `merge and post as listed` and `don't merge`, each
+showing the full text of that repository's queued posts. On a yes it merges
+that PR by its `final-merge` method and runs the queue executor
+(`run_review.py post --yes <repo> --confirm`), which posts each queued item
+once, without the run marker, and records it beside the queue; a `don't
+merge` posts nothing (`commands/plan-close.md`, *The run's final ask*).
+
+**Defaults and side-by-sides under `run: to-end` (D-8, D-9).** A question
+that touches no frozen decision, risk path or shared contract may take a
+default. Two variants are built only when the choice is decided by looking,
+both fit behind one switch or as two previews, and the run is within the
+build-both cap, `max(2, 15% of the run's stages)` (`build_both_cap()` in
+`scripts/run_review.py`). Each stage writes its choices once to
+`.plan/defaults/S<N>.md` (format: the stage template), and the run review
+shows them as decision cards: "I built A and B. You need to decide which to
+keep.", where to look for each, what each changes, the recommendation and how
+to answer. A card with a field missing, or one that defaulted a hard stop, is
+shown as rejected. After the pick a follow-up removes the other variant and
+its switch; the stage records it as parked work. The final review runs a
+cold-read check of the review against this rule and fixes misses at their
+source.
+
 **What no mode loosens.** The plan→main PR is opened by closeout and merged
-by a person, always. A `gate: human` stage is never launched unattended, and
+only on a person's yes, always: by the person, or by the orchestrator on
+their answer to the run's `Merge?` ask. A `gate: human` stage is never launched unattended, and
 neither is a `gate: live` one, nor a `gate: local` one by any runner but
 `/plan-run-local` — same refusal, different reason. A
 worktree holding real uncommitted or unpushed work is never removed, and never
@@ -842,7 +986,7 @@ outcomes, the notes of the `Fix:` stages added since, and any stage whose notes
 are missing from the first pass's coverage record or changed since the commit
 it records (`git diff` of the ledger against it). Crucially, **it
 catalogs; it never implements, and it never adds a stage** — bar one capped
-exception below. It also lists every stage whose `## Artifacts` name a risk
+exception below, and the one fix round of a `run: to-end` plan. It also lists every stage whose `## Artifacts` name a risk
 path ([`risk-paths.md`](references/risk-paths.md)) and checks that its ledger
 evidence includes a command and output aimed at that risk; a stage with none is
 a loose end, read on a redo by the same rule as above. Each finding becomes
@@ -867,10 +1011,28 @@ exactly one outcome:
   it, and `SF`'s row set back to `todo` — so the catalogue of loose ends is
   kept. The fix runs as an ordinary stage, then `SF` re-runs from the top as a
   redo. Unattended, `SF` stops and asks: it records a block through *Recording a
-  block* instead of adding the fix.
+  block* instead of adding the fix — except in a `run: to-end` plan, below.
+- **Under `run: to-end` — one fix round.** A plan whose flags line carries
+  `run: to-end` replaces the `Fix:` exception with one fix round, unattended
+  included. `SF` reviews the whole diff and writes each finding to
+  `.plan/findings.md`; `run_review.py fix-round` sorts them: **fixable** (a
+  clear defect inside the run's own files) or **raise-only** (anything
+  predating the plan, design or taste, a changed default, a critical area, a
+  file the run did not change). The fixable ones go to one round by a cheaper
+  model; more of them than the rework limit (5) means no fix at all and a
+  "needs rework" raise. After the round, `run_review.py fix-check` voids it —
+  revert it and raise "needs rework" — when its diff touches a file outside
+  the run or a frozen critical path. A second review then reads the fixes and
+  the code they touch while the scripts re-run every check; it only raises, and
+  `run_review.py second-review` refuses it if it changed anything but
+  `.plan/findings.md`. Each finding ends with an `Outcome:` line, `fixed` or
+  `raised`, and the run review's findings section lists them. Cold-read misses
+  `SF` finds in the run review are fixes in this same round, counted against
+  the same limit. No `Fix:` stage is added, and a plan without `run: to-end` is
+  unchanged.
 
 Its acceptance check: every loose end in the notes has exactly one of these
-outcomes.
+outcomes (a finding fixed in the round counts as resolved).
 
 **It also owns what outlives `.plan/`.** Closeout deletes the plan, so `SF`
 decides what survives it:
@@ -897,9 +1059,11 @@ decides what survives it:
   plan, and fix what they could not follow.
 
 All four are written **only on a clean pass**: a run that adds a fix writes none
-of them, and the redo does. These are documentation writes, not product code, so
-"catalogs, never implements" still holds. `SF` stays `gate: auto` by default,
-though an unattended run stops and asks when it finds a fix.
+of them, and the redo does. The `run: to-end` fix round adds no stage, so its
+pass writes them after the second review. These are documentation writes, not product code, so
+"catalogs, never implements" still holds, bar the `run: to-end` fix round. `SF`
+stays `gate: auto` by default, though an unattended run stops and asks when it
+finds a fix, unless the plan runs to the end.
 
 ## Closeout
 
@@ -916,6 +1080,20 @@ final PR body so the *why* and the as-built story survive on `main`; deletes
 history remains in git; `plan-dir: keep` instead moves it to `docs/plans/<slug>/`,
 for a plan that doubles as documentation); and proposes the PR from `plan-<slug>` to
 `main` for the human to review and merge.
+
+**Partial close (`run: to-end` only).** A run to the end that stops on blocked
+or critical rows leaves the plan open: the local driver's status file records
+that only an explicit `/plan-close` closes it, and nothing starts closeout by
+itself. That explicit, attended `/plan-close` may close the plan partially.
+Its gate (`plan_run_local.py close-gate`) carries over each `blocked` row or
+`.plan/BLOCKED.md` section, each `human`, `live` or unknown gate, and every
+stage that waits on one: listed first, each becomes a `PARKED.md` entry
+through `parked.py append` and its row is recorded `skipped` with a Result
+starting `carried over`. The final review then runs over the done subset,
+and closeout goes on as above, naming the plan partially closed and the
+carried-over rows first. A stage still runnable or in flight is refused, and
+a plan without `run: to-end` keeps the refusal above (`commands/plan-close.md`,
+step 2).
 
 When the plan belongs to a programme, closeout also removes the plan's own line
 from `PROGRAMME.md` (the last plan removes the file), so the final PR carries

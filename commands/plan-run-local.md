@@ -241,7 +241,7 @@ only. Work through these steps **in order**:
 
    | Status | What to do |
    |---|---|
-   | `plan-complete` | Step 8. |
+   | `plan-complete` | Without `run: to-end`, step 8. Under `run: to-end` the driver has already run closeout itself (`/plan-close --unattended`), which opened the final PRs; the message says how it ended. When it finished, ask the run's final ask exactly as `plan-close.md` › *The run's final ask* says: one `Merge?` per repository, nothing else, queued posts only after that repository's yes. When it did not finish, report the message and point at `/plan-staged-rollout:plan-close`. Then step 8. |
    | `gated` | Name each gated stage with its gate and `/stage-run <N>`: `human` needs a person present, `live` changes a running system and a person chooses when, an unknown value means the index needs fixing. Step 8. |
    | `waiting` | Nothing is runnable; name the `doing` and `blocked` rows the rest waits on. Step 8. |
    | `stage-blocked` | Tell the user which stage blocked and the first line of its runbook (in the message); the full runbook is the stage's `.plan/BLOCKED.md` section or its ledger notes. **If the block is a merge the stage could not make** (a permission ask rule on `gh pr merge` denies it in a headless session), handle it as a merge below. A blocked `SF` describing a fix is the final review asking: the user runs `/stage-run SF` attended. Otherwise step 8. |

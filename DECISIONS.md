@@ -7,7 +7,7 @@ future work must respect.
 
 ## Planning flow
 
-Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`
+Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`, `skills/staged-rollout/scripts/issue_batch.py`
 
 - **The plan review runs inside `/plan-stages`, on the uncommitted scaffold,
   never as a standing stage before S1; the close-time decision triage runs in
@@ -78,10 +78,22 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   repairs a named requirement, failing Done check or regression — made with
   the user present, at most 3 per plan (a fourth is a hard stop), after which
   SF re-runs from the top; SF writes its documentation only on a clean
-  pass.** — found work leaves the plan as an issue or a later plan, as in
+  pass — except under `run: to-end`, where one fix round replaces the `Fix:`
+  stage.** — found work leaves the plan as an issue or a later plan, as in
   Scrum, PRINCE2 and AWS AI-DLC (whose loop-back is capped at 3); a strict
   no-exception rule would let a plan close on a failing Done check.
-  Revisit: if a real plan hits the cap. Source: #227
+  (amended 2026-12-20, plan `run-to-end` D-11) In a plan whose flags carry `run: to-end`, SF
+  instead runs one fix round, unattended included, and adds no stage: it
+  sorts its findings into fixable (a clear defect inside the run's own
+  files) and raise-only (anything predating the plan, design or taste, a
+  changed default, a critical area); one cheaper-model round fixes the
+  fixable ones, none at all when they number more than the rework limit
+  (5) or the round's diff leaves the run's files or touches the frozen
+  critical list ("needs rework"); a second review only raises. Cold-read
+  misses in the run review are fixes in that round. The sort, the limit and
+  the checks are `run_review.py`'s. A plan without the flag is unchanged.
+  Revisit: if a real plan hits the cap, or the rework limit after the first
+  real runs. Source: #227; plan `run-to-end`, D-11
 - **A programme's `PROGRAMME.md` on `main` lists its plans as ordered pointers
   with no state column; each `/plan-close` removes its own line, and the last
   removes the file.** — a state column would copy what each plan's ledger and
@@ -278,10 +290,19 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   file (keeps the copy that drifts); a preflight search or script (nothing
   records the old value for it to look for). Revisit: if a stale value in a
   stage file reaches a final review again. Source: #336
+- **A batch of issues becomes one plan only from issues the maintainer
+  authored, one stage per issue ordered by their blocks links, with each AI
+  prompt copied verbatim into its stage file with a hash at the start yes; a
+  run never fetches issue text, and an issue edited since is parked. The plan
+  writes `merge: auto` and `run: to-end`, and its final merge method is
+  `final_merge.py`'s answer.** — issue text is editable by others and becomes
+  instructions to an unattended session, so only what was approved at the
+  start runs. Revisit: if batches need Jira or another author's issues.
+  Source: plan `run-to-end`, D-12
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -411,9 +432,13 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   gives scripts a usage command. Source: #305, #375
 - **The local runner keeps its status file and logs in the clone's git
   directory (`plan-run-local/<slug>/`), never in `.plan/`, and stops at plan
-  completion instead of running closeout.** — nothing to commit or ignore,
+  completion instead of running closeout — except under `run: to-end`,
+  below.** — nothing to commit or ignore,
   and closeout opens the PR into `main`, a moment the user should be present
-  for. Revisit: if users ask for a hands-off closeout. Source: #266
+  for. (amended 2026-12-20, plan `run-to-end` D-7) A completed `run: to-end`
+  run is the hands-off closeout: the driver runs it, and the person is
+  present for the merge ask instead. Revisit: if users ask for a hands-off
+  closeout of a plan without the flag. Source: #266
 - **A stopped or dead local stage's halt text carries the stage session's
   last words; the orchestrator relays them and still never opens a stage's
   log or transcript.** — the driver already keeps the final message, capped
@@ -459,7 +484,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   stage is measured, then one more only while the 5-hour share plus the
   largest measured jump, once for each stage in flight and once for the
   next, stays within the gate's 95% ceiling. Starts are a minute apart.
-  When a stage needs a person nothing more starts, the stages in flight run
+  When a stage needs a person nothing more starts (except under
+  `run: to-end`, below), the stages in flight run
   to their end, and the `STATUS:` line names every stop.** — a plan's
   independent stages took as long one after another as the whole plan, and
   starting all of them at once would spend the window together and fail
@@ -506,9 +532,13 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   preflight's live-sibling signature rather than a new lock. Revisit: if a
   plan needs two `live` stages on unrelated systems. Source: #227
 - **An unattended session never adds a stage, whichever command or runner
-  fired it: the work is noted for the final review instead.** — the scope referee's
-  "different plan" verdict needs a person to choose. Revisit: if the referee
-  gains a declared default. Source: #229
+  fired it: the work is noted for the final review instead — and under
+  `run: to-end` the final review fixes in place, in its one fix round.** — the scope referee's
+  "different plan" verdict needs a person to choose. (amended
+  2026-12-20, plan `run-to-end` D-11) An unattended final review in a `run: to-end` plan still adds
+  no stage, but makes its one fix round's fixes in place, under the SF entry
+  above; every other unattended session is unchanged. Revisit: if the
+  referee gains a declared default. Source: #229; plan `run-to-end`, D-11
 - **Stage actuals come from the session's own transcript, and usage is
   reported in tokens only — no dollar cost, no share of a usage limit. One
   exception: a runner may read the account's limit share, as Claude Code
@@ -647,6 +677,117 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   through `gh` (absent in the cloud). Revisit: if a permission rule must
   gate these pushes, or a stage's evidence ever reaches the plan branch
   without its PR. Source: #430
+- **A plan opts in to running to the end with `run: to-end` on its plan flags
+  line, which needs `merge: auto`; `run: watch`, or no `run` entry, is today's
+  behaviour. One function, `run_to_end()` in `plan_run_local.py`, reads the
+  flag; every behaviour it switches asks that function.** — the plugin is
+  published and plans are in flight, so a plan that never set the flag must
+  run exactly as before; one reader keeps later behaviours from parsing the
+  line differently. A `to-end` plan without `merge: auto` and an unknown value
+  are refused and named, never read as off. Rejected: an opt-in flag nobody
+  sets as the only route (new plans are asked at creation instead); flipping
+  every plan, in-flight ones included; a launch-time choice, which records
+  nothing in the plan; one flag per behaviour. A new plan is asked once at
+  creation, and running to the end is the default. Revisit: if real runs show a
+  behaviour that should be switched separately. Source: plan `run-to-end`,
+  D-3
+- **Under `run: to-end`, the local driver — not the stage session —
+  squash-merges a stage PR into the plan branch, and only after the pushed
+  diff passes the frozen critical-list check and the PR's required checks
+  are green. This lifts the driver's "never opens or merges a pull request"
+  line for stage PRs into the plan branch under `run: to-end` only; it still
+  opens none, and never touches the plan→main PR.** — a run to the end must
+  not merge a stage that touched a critical path, and a session cannot be
+  trusted to check its own diff; a script can, pinned to the head it checked
+  (`--match-head-commit`). The list (`critical_paths.py`) is the plugin's
+  risk paths, the agent-control class and `Critical:` lines, frozen at the
+  run's start against the default branch's commit and rebuilt from that
+  anchor on every check and on `--resume`; a match leaves the PR open and
+  parks the stage. The class reuses the `gate` field: `auto`/`local`
+  standard, `live`/`human` critical, anything else — or a standard gate whose
+  `## Artifacts` name a critical path — unclear, left for a person. Rejected:
+  a new tag for the class (the `gate` field already says it); the session
+  merging after a self-check (the session is what the check guards against);
+  a list read live from the default branch (a mid-run edit would move it).
+  Revisit: if real runs park stages for paths that were never risky, or a
+  stage in another repository needs the same merge. Source: plan
+  `run-to-end`, D-4
+- **Under `run: to-end`, a stage session is launched on an allow list and
+  posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
+  file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,
+  empty MCP configuration. Under the run marker the ticket adapters queue
+  every write but `pr-create` and the `on_start` status write; the driver
+  moves them into a queue file outside `.plan/`, tagged with their unit, and
+  refuses any target but the plan's own issues and PRs, and any token
+  format.** — an instruction not to post is a request, a refused tool call
+  is not, and an allow list fails safe when a new way to post appears where
+  a deny list does not. `--allowedTools` adds to the settings files' allow
+  rules: in the denied-post check a user-level `gh issue comment` rule let
+  the comment run until no settings file was loaded. The queue lives beside
+  the driver's status file so it survives closeout, and the driver writes it
+  from the session's spool so a session cannot tag another unit's items.
+  Rejected: a deny list over an auto-mode session (a blocklist misses what
+  it does not name); hooks (nothing a run session loads may change them);
+  the session writing the queue itself. Not closed: a listed interpreter
+  (`python3`) can still start any program, which is why the adapters queue
+  under the marker rather than relying on the list alone. Revisit: if
+  Claude Code gains a mode where `--allowedTools` replaces every other allow
+  rule, or a stage needs a command the list lacks. Source: plan
+  `run-to-end`, D-5
+- **Under `run: to-end`, the driver keeps `.plan/RUN-REVIEW.md` current and a
+  completed run ends in one `Merge?` per repository: the driver regenerates
+  the review after every unit (atomic temp file and rename in its state
+  folder, token scan, then a plumbing commit onto `origin/<plan branch>`
+  and a push, retried on a rejected push), publishes it a last time, runs
+  closeout itself as one headless `/plan-close --unattended` session on the
+  allow list, and the orchestrator asks `merge and post as listed` / `don't
+  merge` per repository, `## Repositories` rows first and home last. The
+  queue is posted by `run_review.py post` only for a repository whose PR
+  merged on that yes, once per item (`posted.jsonl`). A stopped run starts no
+  closeout and asks nothing.** — a person away for hours comes back to one
+  page and one decision per repository; a commit made without the working
+  tree cannot collide with a stage session editing the clone, and a review
+  the driver writes cannot be forged by a session. `/plan-close` is a typed
+  command, so the orchestrator cannot invoke it, and a headless closeout
+  cannot ask; the driver runs it and the attended orchestrator asks.
+  Rejected: committing the review from the clone's working tree (a sibling's
+  uncommitted edit there blocks or joins the commit); the review written by
+  closeout alone (nothing readable while the run is going); closeout asking
+  the merge (a headless session cannot ask). Revisit: if the per-unit push
+  noise is unwelcome on the plan branch, or `/plan-close` becomes invocable
+  by a session. Source: plan `run-to-end`, D-7
+- **Under `run: to-end`, a stage may take a default on a question that touches
+  no frozen decision, risk path or shared contract, and may build two variants
+  only when the choice is decided by looking, both fit behind one switch or as
+  two previews, and the run holds fewer than `max(2, 15% of its stages)`.
+  Each stage writes `.plan/defaults/S<N>.md` once; the run review renders them
+  as decision cards and shows an incomplete or hard-stop card as rejected.** —
+  asking stops an unattended run, and a card with where to look lets the
+  operator decide afterwards. The cap values live only in `run_review.py`.
+  Revisit: the cap, after the first real runs. Source: plan `run-to-end`
+- **Under `run: to-end`, the local driver keeps starting every stage that does
+  not depend on a blocked one, and a run with blockers left stops with the plan
+  open: nothing is closed or deleted on its own. Partial close is only an
+  explicit, attended `/plan-close`, which lists the blocked and critical rows
+  first and carries them over as parked work; `--resume` after a dead driver
+  lists each in-flight stage as a blocker.** — stopping at the first blocker
+  wastes the hours the person is away, while closing a plan with work left
+  undone is that person's call. Revisit: if real runs leave plans open that
+  should have closed. Source: plan `run-to-end`, D-6
+- **Every side-by-side in a run review says "I built A and B. You need to
+  decide which to keep.", then where to look for each (path, command or link),
+  what each changes, the recommendation and how to answer; every blocker and
+  default names where to look too. The final review's template runs a
+  cold-read check against this, and a miss is fixed at its source, never in the
+  generated `RUN-REVIEW.md`.** — the review is read cold, often on a phone,
+  and the file is regenerated. Revisit: if real reviews still need the
+  session's context to answer. Source: plan `run-to-end`, D-8
+- **In a `run: to-end` plan, the end of bootstrap and of every stage offers the
+  whole run (`/plan-run-local`), as the desktop-app card and the printed
+  command, not only the next stage; bootstrap's card starts it right away when
+  the first wave has no `human` or `live` stage.** — offering one stage at a
+  time brings back the per-stage handoff the flag removes. Revisit: if a route
+  outside the desktop app and terminal appears. Source: plan `run-to-end`, D-17
 
 ## Multi-repository plans
 

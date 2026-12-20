@@ -62,6 +62,13 @@ siblings not posted yet as `batch_pending`. `create`, `update`, `link` and
 repo's label list, in one invocation and writes them to one markdown file, so
 drafting subagents ground on that file instead of re-reading GitHub.
 
+Run marker (staged-rollout `run: to-end`, D-5): when `PSR_RUN_MARKER` is set,
+every write except `pr-create` and a `--moment on_start` status write is
+queued instead of sent: the adapter appends one JSON line (its op, target,
+full text, arguments and the files they name) to the file `PSR_QUEUE_SPOOL`
+names, prints `status: QUEUED` and exits 0, posting nothing. The local driver
+moves those lines into the run's queue after the session ends.
+
 `pr-create` opens a pull request the same body-safe way: the adapter reads the
 body file as UTF-8, posts ASCII-escaped JSON, then reads the pull request back
 and compares title, base, head and body. Without `--confirm` it prints the
@@ -176,6 +183,64 @@ def write_guard(args) -> None:
     if not getattr(args, "confirm", False):
         raise fail(EXIT_INVALID, "This operation writes to GitHub and needs --confirm, "
                                   "which is passed only after the user's explicit yes.")
+    queue_write(args)
+
+
+RUN_MARKER_VAR = "PSR_RUN_MARKER"    # set by the staged-rollout local driver in a `run: to-end` session
+QUEUE_SPOOL_VAR = "PSR_QUEUE_SPOOL"  # the file this session's queued writes are appended to
+QUEUE_FILE_ARGS = ("payload", "body_file", "template", "draft", "comment_file")
+
+
+def queue_item(args) -> dict:
+    """One write as the run's queue holds it: op, target, the full text a
+    person reads before it is posted, and what is needed to post it later."""
+    files = {}
+    for name in QUEUE_FILE_ARGS:
+        path = getattr(args, name, None)
+        if path:
+            try:
+                files[name] = Path(path).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                raise fail(EXIT_INVALID, f"{path}: cannot read as UTF-8 ({exc}); nothing was queued")
+    payload = {}
+    if "payload" in files:
+        try:
+            payload = json.loads(files["payload"])
+        except json.JSONDecodeError:
+            payload = {}
+    if args.op == "comment":
+        text = files.get("body_file", "")
+    elif args.op == "set-fields":
+        values = (payload.get("board") or {}).get("values") or {}
+        text = "Board fields: " + ", ".join(f"{k} = {v}" for k, v in values.items())
+    else:
+        issue = payload.get("issue") or {}
+        text = (f"{issue.get('title', '')}\n\n{issue.get('body', '')}".strip() if issue
+                else files.get("draft") or json.dumps(payload, ensure_ascii=False))
+    return {"op": args.op, "repo": getattr(args, "repo", None) or payload.get("repo"),
+            "number": getattr(args, "number", None), "moment": getattr(args, "moment", None),
+            "unit": os.environ.get(RUN_MARKER_VAR, "").strip(), "text": text,
+            "argv": list(getattr(args, "argv", None) or []), "files": files}
+
+
+def queue_write(args) -> None:
+    """Under the run marker (D-5), queue this write instead of sending it:
+    every write but `pr-create` and a `--moment on_start` status write."""
+    if not os.environ.get(RUN_MARKER_VAR, "").strip():
+        return
+    if getattr(args, "op", "") == "pr-create" or getattr(args, "moment", None) == "on_start":
+        return
+    spool = os.environ.get(QUEUE_SPOOL_VAR, "").strip()
+    if not spool:
+        raise fail(EXIT_DENIED, f"{RUN_MARKER_VAR} is set but {QUEUE_SPOOL_VAR} is not: this write "
+                                "can be neither sent nor queued. Nothing was posted.")
+    item = queue_item(args)
+    with open(spool, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(item, ensure_ascii=True) + "\n")
+    raise AdapterExit(EXIT_OK, {"ok": True, "status": "QUEUED", "op": args.op, "repo": item["repo"],
+                                "number": item["number"],
+                                "message": "Queued, not posted: this run posts its outward writes only "
+                                           "after the final merge yes."})
 
 
 # --------------------------------------------------------------------------
@@ -1073,7 +1138,7 @@ def parse_sections(body: str, level: int) -> dict[str, str]:
     return sections
 
 
-BASE_FIELDS = "number,title,author,body,state,labels,assignees,comments,url"
+BASE_FIELDS = "number,title,author,body,state,labels,assignees,comments,url,updatedAt"
 EXTRA_FIELDS = ",issueType,blockedBy,blocking,parent"
 
 
@@ -1150,6 +1215,7 @@ def op_fetch(args) -> int:
         "assignee": assignees[0].get("login") if assignees else None,
         "author": (data.get("author") or {}).get("login"),
         "author_is_bot": by_bot(data.get("author")),
+        "updated_at": data.get("updatedAt"),
         "thread": [{"author": (c.get("author") or {}).get("login"), "author_is_bot": by_bot(c.get("author")),
                     "created_at": c.get("createdAt"),
                     "body": (c.get("body") or "").replace("\r\n", "\n")}
@@ -1372,10 +1438,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source-ref")
     add("create", op_create, payload=True, confirm=True)
     add("update", op_update, payload=True, number=True, confirm=True)
-    add("set-fields", op_set_fields, payload=True, number=True, confirm=True)
+    p = add("set-fields", op_set_fields, payload=True, number=True, confirm=True)
+    p.add_argument("--moment", choices=("on_start", "on_pr"),
+                   help="a stage's status moment; under the run marker only on_start is sent")
     add("link", op_link, payload=True, number=True, confirm=True)
     p = add("comment", op_comment, repo=True, number=True, confirm=True)
     p.add_argument("--body-file", required=True, help="UTF-8 text file; the adapter reads it, not gh")
+    p.add_argument("--moment", choices=("on_start", "on_pr"),
+                   help="a stage's status moment; under the run marker only on_start is sent")
     p = add("pr-create", op_pr_create, repo=True, confirm=True)
     p.add_argument("--base", required=True, help="branch the pull request merges into")
     p.add_argument("--head", required=True, help="branch carrying the change")
@@ -1415,6 +1485,7 @@ def main(argv: list[str] | None = None) -> int:
         except AttributeError:
             pass
     args = build_parser().parse_args(argv)
+    args.argv = list(sys.argv[1:] if argv is None else argv)
     try:
         return args.func(args)
     except AdapterExit as exc:

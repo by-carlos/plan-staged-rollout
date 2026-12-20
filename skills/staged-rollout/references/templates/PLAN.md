@@ -154,8 +154,8 @@ Plan estimate: summed <lo>–<hi>h · elapsed <lo>–<hi>h
 
 This table is the **single authoritative home** for every stage's `depends` /
 `mode` / `exec` / `model` / `effort` / `gate` / `estimate`, and the **plan
-flags** line under it is the home of the plan-level `merge`, `plan-dir` and
-`final-merge` flags. The **plan estimate** line is computed from the `estimate` column by
+flags** line under it is the home of the plan-level `run`, `merge`, `plan-dir`
+and `final-merge` flags. The **plan estimate** line is computed from the `estimate` column by
 the `staged-rollout` skill's `scripts/estimates.py plan`, never added up by
 hand, and recomputed whenever a row's estimate or `depends` changes. Stage
 files never restate them (a copy is what drifts), and the tooling reads them
@@ -204,7 +204,13 @@ step 0.5's live-sibling signature), and the session-start hook only notes it);
 at the stage's own session time, leaving out waits and blockers; the method
 is the skill's `references/estimates.md`);
 `merge` = `manual` \| `auto` (does the session merge its own stage PR into the plan
-branch once checks are green, or offer it for your OK?); `plan-dir` =
+branch once checks are green, or offer it for your OK?); `run` = `to-end` \|
+`watch` (does a run go on to the end — continuing past blockers to one
+end-of-run review — or stop at the first stage that needs a person? `to-end`
+needs `merge: auto`, and a plan with `to-end` and any other `merge` is
+refused; an unknown value is refused and named; **absent reads as `watch`,
+today's behaviour**, so a plan scaffolded before the flag runs exactly as it
+always has); `plan-dir` =
 `delete` \| `keep` (at closeout, is `.plan/` removed as the last commit on the
 plan branch, or moved to `docs/plans/<slug>/` because the plan doubles as
 documentation?);
@@ -622,6 +628,9 @@ with the changes in *A stage in another repository*, below. Every other stage
    that differs from the flag, or an unrecognised tier marks the row `blocked` with the mismatch as the runbook, commits it
    per *Recording a block* below — this step runs before step 4, so that is a
    direct commit on the plan branch — and stops.
+   One exception to "no third option", only when the plan flags line reads
+   `run: to-end`: a later question these decisions do not settle may take a
+   default under the stage file's *Defaults and side-by-sides* section.
 3. **Dependency gate:** for every `depends` stage, confirm it is `done` or
    `skipped` in `LEDGER.md` **AND its stage branch/PR is merged into the plan
    branch** (`git fetch` first — the merge may be remote and not yet local).

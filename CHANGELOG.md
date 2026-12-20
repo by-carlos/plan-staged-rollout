@@ -10,8 +10,88 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A `run: to-end` run's final review now fixes clear defects once, by
+  itself.** It sorts what it finds: a clear defect in the run's own files is
+  fixed in one round by a cheaper model; anything older than the plan, a
+  matter of design or taste, a changed default or a critical area is only
+  raised. More than five fixes, or a fix that strays outside the run or onto a
+  critical path, means no fix and a "needs rework" note. A second review then
+  checks the fixes and only raises. The run review lists what was fixed and
+  what was raised. Plans without `run: to-end` are unchanged.
+- **A `run: to-end` run can take a default instead of stopping, and reports it
+  as a decision card.** A stage records its choice, the alternatives and where
+  to look; when a choice is best made by looking, it may build both variants,
+  up to a cap per run. The run review shows each with where to look and how to
+  answer. Questions on a frozen decision, a risk path or a shared contract
+  still stop the stage.
+- **A `run: to-end` run now keeps one review page current and ends in one
+  question per repository.** After every stage the local driver rewrites
+  `.plan/RUN-REVIEW.md` on the plan branch: whether the run is still going,
+  then the blockers with where to look and how to resume, what was built,
+  what was not verified, and every queued post in full. When every stage is
+  done, the driver runs closeout itself, which copies the review into the
+  final PR, and `/plan-run-local` asks one `Merge?` per repository: `merge and
+  post as listed` or `don't merge`. Queued comments are posted only after
+  that yes, once each. A run that stops short asks nothing and shows the
+  blockers instead.
+- **A batch of GitHub issues can now become one plan.** Give `/plan-stages`
+  issue references instead of an idea: each issue you authored becomes one
+  stage, ordered by the issues' blocks links, with its AI prompt copied in
+  verbatim at the start; others are listed as skipped. The plan runs to the
+  end on one integration branch, its final PR closes the issues, and an issue
+  edited after the start is parked instead of worked. Jira issues are refused.
+- **A plan can now say how far a run goes: `run: to-end` or `run: watch` on
+  its plan flags line.** The local driver reads it in one place; `to-end`
+  needs `merge: auto` and is refused without it, and an unknown value is
+  refused and named. A plan with no `run` entry, which is every plan made
+  before this, behaves exactly as before. The behaviours `to-end` switches on
+  arrive in later changes.
+- **A `run: to-end` run now carries on past a blocked stage.** The local
+  driver sets the stage aside, skips every stage that depends on it, keeps
+  running the rest, and ends with the stages done, blocked and not run listed
+  and the plan left open. After a driver crash, `driver run --resume` sets
+  aside any stage left half-done instead of running over it. Plans without
+  the flag stop at the first blocker as before.
+- **A `run: to-end` run keeps critical work out.** The local driver freezes a
+  critical list at the start (the plugin's risk paths, the files that steer
+  the agent, and `Critical:` lines from the plan, the repository and the
+  owner), never starts a stage that is critical or unclear, and checks each
+  stage's diff before it merges the stage PR into the plan branch itself; a
+  diff touching the list leaves the PR open and the stage parked. Plans
+  without `run: to-end` are unchanged.
+- **New plans run to the end by default, and every handoff offers the whole
+  run.** `/plan-staged-rollout:plan-stages` asks once whether to watch each
+  stage or run to the end (the default) and writes the answer on the plan
+  flags line. In a `run: to-end` plan, the end of bootstrap and the end of
+  every stage offer `/plan-staged-rollout:plan-run-local` — printed, and as a
+  desktop-app card beside the next-stage cards — not only the next stage.
+  Plans with no `run` entry keep today's wording.
+- **A `run: to-end` run cannot post anywhere by itself.** Its stage sessions
+  start with an allow list: commands that are not listed are refused, no
+  settings file adds rules of its own, and no MCP server loads. Issue comments
+  and status changes the ticket adapter would post are queued instead, in a
+  file the driver keeps outside `.plan/`, tagged with the stage that asked;
+  only the plan's own issues and pull requests can be targeted, and text that
+  looks like a token is refused. The ticket move at a stage's start still
+  goes out. Plans without `run: to-end` launch exactly as before.
+- **A `run: to-end` plan that stopped on blocked or critical stages can be
+  closed partially, but only when you ask.** The run never closes itself: it
+  leaves the plan open and says so. An explicit `/plan-close` then carries
+  the unfinished stages over, listed first, each as a parked-work entry, so
+  the final review runs over what was finished and the closeout goes on from
+  there. A plan without `run: to-end` is still refused until every stage is
+  done or skipped.
+
 ### Changed
 
+- The README now explains running a plan to the end: the creation question,
+  what keeps critical work gated, how the run goes past blockers, the queued
+  posts and the run review, and turning a batch of issues into a plan.
+- `DECISIONS.md` now records the run-to-end decisions still in force:
+  continuing past blockers, run review cards, the whole-run offer and issue
+  batches.
 - **A stopped local stage now tells you what it said last.** When a stage run
   by `/plan-run-local` stops short of done, or dies, the driver's status line
   now carries the stage session's final message (up to 500 characters), and

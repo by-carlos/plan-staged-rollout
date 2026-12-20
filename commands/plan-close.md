@@ -24,6 +24,12 @@ gate and offer below works exactly as it always has. **In neither mode does
 this command merge the plan→main PR**; that gate survives every mode and has
 no flag.
 
+**At the end of a `run: to-end` run** the local driver starts this command
+itself, with `--unattended`, once every stage is `done` or `skipped` (D-7):
+it opens the final PRs and stops, as below. The merge is then asked by the
+`/plan-run-local` orchestrator, which follows *The run's final ask* (step 5):
+one `Merge?` per repository, and nothing else.
+
 ## Launch hint
 
 Closeout is not a stage, so it has no row in any stage index. Its recommended
@@ -73,7 +79,46 @@ Work through these steps **in order**:
    resolve the `blocked` runbook first. Stop there — do not proceed to
    distillation or cleanup. This gate is a **hard stop in both modes** —
    unattended, it has no default to fall back on, so report the same way and
-   end.
+   end. The one exception is a partial close, below.
+
+   **Partial close (a `run: to-end` plan that stopped).** Read the gate's
+   verdict with one call from the clone:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/plan_run_local.py" close-gate --repo .`
+   (exit 0 `close` or `partial`, 1 `refused`, 2 a failure). It prints JSON:
+   `verdict`, `partial`, `carried` (each row's `id`, `name` and `why`) and
+   `pending`. `refused` is the refusal above, `pending` naming each stage;
+   that is every plan without `run: to-end`, and a `run: to-end` plan with a
+   stage still runnable or in flight. `close` goes on with this step's other
+   gates. **`partial`** means the run stopped on blocked or critical rows (a
+   `blocked` row or a `.plan/BLOCKED.md` section; a `human`, `live` or
+   unknown gate): those rows and every stage that waits on them can be carried
+   over, and closeout goes on over the finished stages.
+
+   - **Only an explicit, attended `/plan-close` closes partially.** A stopped
+     run never starts closeout by itself, and `--unattended` is a **hard stop**
+     here: report the `carried` list and end.
+   - **Ask once, the carried-over rows first.** List every `carried` row with
+     its `why`, blocked and critical rows before the ones waiting on them,
+     and ask whether to close the finished stages and carry those over. On no,
+     stop as for a refusal.
+   - **On yes, carry them over with one call:** the same command with
+     `--apply`. It adds one parked-work entry per carried row through
+     `parked.py append` (never by hand; when it refuses, nothing is written)
+     and then records each row `skipped`, unverified, with a Result starting
+     `carried over`. Commit `.plan/LEDGER.md` and `.plan/PARKED.md` on the
+     plan branch (`chore(plan): carry over S<N>, … (partial close)`) and push.
+     A carried row's `.plan/BLOCKED.md` section, its open stage PR and its
+     unmerged stage branch no longer fail this gate: name each in the report,
+     leave them as they are, and the parked entry points at them. Its stage
+     worktree still fails it while it holds anything unpushed, a stash or a
+     modified tracked file, since that work is not in git.
+   - **Then the final review runs over the done subset.** With every other
+     row settled, the final review stage (`SF`) is runnable: stop and give
+     its command (`/plan-staged-rollout:stage-run f`). Run `/plan-close`
+     again once it is `done`; the gate then reads `close` with `partial`
+     true, and every later step names the plan **partially closed**, the
+     carried-over rows listed first — in the final PR body, the end
+     announcement and the parked-work set.
 
    **`.plan/BLOCKED.md` is part of this gate too.** A stage can reach `done`
    in `LEDGER.md` with its PR merged, and still leave behind a `### S<N>`
@@ -86,7 +131,8 @@ Work through these steps **in order**:
    satisfied the stage is genuinely resolved. **Never delete the section
    yourself** — clearing it is a deliberate human act by design (*Recording a
    block*), and unattended closeout has nobody watching to catch a wrong
-   deletion.
+   deletion. A section of a row a partial close carried over (Result starting
+   `carried over`) is the exception: it is named, not a gate failure.
 
    **Stage worktrees are part of this gate — one rule, two modes.**
    `git worktree list` must show only the clone plus worktrees whose branch
@@ -106,7 +152,9 @@ Work through these steps **in order**:
      unmerged branch, a stash, or a modified tracked file means the worktree
      may hold work git cannot recover. Report each path and exactly what is
      in it, say what would clear it, and refuse to close. Never `--force`,
-     and never `git worktree prune` to tidy up.
+     and never `git worktree prune` to tidy up. A carried-over row's worktree
+     whose branch is unmerged but fully pushed is left in place and named,
+     not a gate failure (*Partial close*, above).
 
    Untracked files alone do not decide this either way: they are reported as
    part of "what it holds", so a genuine leftover surfaces rather than
@@ -262,6 +310,20 @@ Work through these steps **in order**:
      script refuse; the section then says in one line that the plan carried
      no estimates.
 
+   **The run review goes in as it stands.** When `.plan/RUN-REVIEW.md`
+   exists (a `run: to-end` plan, D-7), run the token scan over it first —
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/plan_run_local.py" scan .plan/RUN-REVIEW.md`
+   — and on a `fail` line stop and name the formats, in every mode (D-16).
+   On `pass`, copy the file into the body yourself, after the subagent's
+   text, under a `## Run review` heading, verbatim and in the file's own
+   order: blockers, what was built, what was not verified, defaults taken,
+   side-by-side decisions, queued posts, review findings. The subagent never
+   summarizes it. A plan **partially closed** (step 2) opens the body, before
+   everything else, with a `## Partially closed` section: one line per
+   carried-over row — blocked rows first, then critical, then not run — each
+   with the reason its Result cell gives and where to look (its parked
+   entry, its open PR or its `.plan/BLOCKED.md` section).
+
    The subagent returns **PR body text only** — it must not write files, run
    git, or call `gh`. Every write stays here in the parent: the `.plan/`
    cleanup commit (step 4), the branch push and the final PR proposal
@@ -361,6 +423,40 @@ Work through these steps **in order**:
    merging it is the human gate that survives every mode, and no flag,
    argument or runner may take it. Print the PR URL in the end announcement
    so an unattended runner's notification carries it.
+
+   **The run's final ask (a `run: to-end` run that completed).** This is
+   asked by the `/plan-run-local` orchestrator after the closeout the driver
+   started has opened the PRs — never by a closeout session, which stops
+   above. Read the asks:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/run_review.py" asks --state-dir <state folder> --plan <PLAN.md>`
+   — the state folder is the driver's status-file folder,
+   `<git dir>/plan-run-local/<slug>/`, and `<PLAN.md>` is the copy the driver
+   saved there before closeout, `<state folder>/PLAN.md`, since closeout may
+   have removed `.plan/`. It prints one ask per
+   repository — the `## Repositories` rows in order, this repository (`home`)
+   last — each with its `final_merge` method and the **full text** of every
+   queued post for it; a stopped run prints none, and then nothing is asked.
+   Ask in that order, **one `AskUserQuestion` per repository**, header
+   `Merge?`, with exactly two answers: `merge and post as listed` and `don't
+   merge`. Before each dialog, in its own text turn, show that repository's
+   PR URL (`gh pr list --head plan-<slug> --state open`, with `--repo` for
+   another repository), the PR's change description, the sentence
+   `final_merge.py line` prints for its method, and every queued post in
+   full (op, target, text), or "no queued posts". Nothing else is asked at
+   the end of a run.
+   - **`merge and post as listed`:** merge that PR by its method — a normal
+     merge (`--merge --delete-branch`) for `merge` and `unchecked`, a squash
+     (`--squash --delete-branch`) for `squash` and `squash-rule` — as its own
+     command, where the person's own rules may prompt again. Only once it has
+     merged, run the queue executor for that repository:
+     `run_review.py post --state-dir <state folder> --plan <PLAN.md> --yes <repo>`
+     shows what it will post; the same with `--confirm` posts each item
+     once, without the run marker, and records it in `posted.jsonl`. A
+     failed item is reported with its reason, never retried; a refused merge
+     posts nothing for that repository.
+   - **`don't merge`:** merge nothing and post nothing for that repository.
+     Its queue stays in the state folder, outside `.plan/`, for a later
+     `post` after a later merge.
 
    **Other repositories (a multi-repository plan).** One plan→default-branch
    PR per touched repository, in the `repos` order step 2's script printed —

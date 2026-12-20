@@ -38,6 +38,7 @@ stage is in flight. A stage in this repository has no row.
 | Stage | Repo | Branch | PR |
 |---|---|---|---|
 | S7 | tensei | plan-run-to-end-s7 | https://github.com/by-carlos/tensei/pull/41 |
+| S9 | claude-lab | plan-run-to-end-s9 | — |
 
 <!-- Keep this section only when PLAN.md has a `## Repositories` table;
 delete it from a single-repository plan. Its own `##` section, never under

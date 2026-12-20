@@ -25,7 +25,7 @@ protocol, finish protocol).
 | S9 WOW critical patterns and final-ask wording | done | yes | 2026-12-20 | claude-lab PR 437 merged: `Critical:` line and the run's final-ask wording in the wow reference docs |
 | S8 Run review file and single final ask | done | yes | 2026-12-20 | run review regenerated per unit; driver runs closeout; one Merge? per repository; queue after yes |
 | S10 Defaults files and side-by-side decision cards | done | yes | 2026-12-20 | defaults files and side-by-side decision cards in the run review; build-both cap; cold-read SF step |
-| S11 Review and one fix round | todo | — | — | — |
+| S11 Review and one fix round | doing | yes | 2026-12-20 | findings sorted; one fix round capped at 5; second review raises only; SF texts scoped to run: to-end |
 | S12 Carry decisions out of .plan/ | todo | — | — | — |
 | SF Plan review | todo | — | — | — |
 
@@ -804,7 +804,83 @@ Actuals: 2026-12-20T01:22:06.301Z → 2026-12-20T01:27:30.736Z · 5 min · token
 Artifacts check: outside: DECISIONS.md, skills/staged-rollout/references/templates/PLAN.md
 
 ### S11 Review and one fix round
-_(empty)_
+
+#### Acceptance evidence
+
+`python3 -m unittest discover -s skills/staged-rollout/tests -p 'test_fix_round*.py' -v`
+
+```
+test_fix_check_refuses_a_frozen_path_and_a_file_outside_the_run ... ok
+test_fix_round_at_and_above_the_limit ... ok
+test_fix_round_puts_a_pre_existing_issue_under_raise ... ok
+test_fix_round_without_the_flag_is_refused ... ok
+test_the_second_review_never_edits ... ok
+test_a_fix_outside_the_run_voids_the_round ... ok
+test_a_fix_touching_a_frozen_path_is_refused ... ok
+test_above_the_limit_no_fix_is_made_and_needs_rework_is_raised ... ok
+test_at_the_limit_every_fix_goes_to_the_round ... ok
+test_raise_only_findings_do_not_count_against_the_limit ... ok
+test_the_limit_is_d10s_value ... ok
+test_only_the_findings_file_may_change ... ok
+test_no_findings_file_says_so ... ok
+test_the_review_lists_fixed_then_raised ... ok
+test_a_clear_defect_in_the_runs_own_file_is_fixable ... ok
+test_a_file_outside_the_run_and_a_critical_area_are_raise_only ... ok
+test_a_pre_existing_issue_is_raise_only ... ok
+test_an_incomplete_finding_and_a_second_review_finding_are_raise_only ... ok
+test_design_taste_and_defaults_are_raise_only ... ok
+test_a_plan_without_run_to_end_keeps_todays_refusal ... ok
+Ran 20 tests
+OK
+```
+
+Rework-limit tests: `test_at_the_limit_every_fix_goes_to_the_round` (5 fixes → round runs), `test_above_the_limit_no_fix_is_made_and_needs_rework_is_raised` (6 → none, "needs rework"), and the same pair through the command (`test_fix_round_at_and_above_the_limit`).
+
+`grep -n "unattended" DECISIONS.md` (the amended lines)
+
+```
+86:  instead runs one fix round, unattended included, and adds no stage: it
+509:- **An unattended session never adds a stage, whichever command or runner
+513:  2026-12-20, plan `run-to-end` D-11) An unattended final review in a `run: to-end` plan still adds
+515:  above; every other unattended session is unchanged. Revisit: if the
+```
+
+`git diff -- skills/staged-rollout/SKILL.md`: the final review section gains the *Under `run: to-end` — one fix round* bullet, and its "stops and asks", "never implements" and clean-pass lines are scoped to plans without `run: to-end`.
+
+`python3 -m unittest discover -s skills/staged-rollout/tests`
+
+```
+Ran 647 tests in 71.926s
+OK
+```
+
+`python3 scripts/validate_plugin.py` / `python3 scripts/check_changelog.py`
+
+```
+validate-plugin: OK
+check-changelog: changelog matches the change
+```
+
+#### As built
+
+- `run_review.py`: `parse_findings()` reads `.plan/findings.md` (`## Finding:` + `Kind`, `Paths`, `Introduced`, `Where to look`, optional `Round: second`, `Outcome:`). `sort_finding()` is D-11's sort; `plan_fix_round()` returns `fix` / `none` / `rework` (over `REWORK_LIMIT` = 5, D-10) / `refused` (no `run: to-end`); `check_fix_diff()` voids the round on a path outside the run's files or on the frozen list; `second_review_edits()` refuses any change but the findings file. Subcommands `fix-round`, `fix-check --since`, `second-review --since` (JSON, exit 3 = no fix may stand). The frozen list is rebuilt from the driver's anchor (`PSR_CRITICAL_FILE`, or `--critical`), else anchored now. The `findings` section renders Fixed then Raised, each with a where-to-look line.
+- `plan_run_local.py`: a to-end session gets `PSR_CRITICAL_FILE` (the run's `critical.json`); `review()` passes `.plan/findings.md` into the facts.
+- `SKILL.md` and `stage-f-review.md`: the fix round as SF's step under `run: to-end` (findings → sort → one cheaper-model subagent round → fix-check → second review → outcomes); cold-read misses are findings in that round; no `Fix:` stage is added, and the documentation steps run in the same pass. A plan without the flag keeps the `Fix:` rule and the unattended stop.
+- `DECISIONS.md`: the SF `Fix:` entry and the unattended stage-adding entry amended for `run: to-end` (dated, D-11).
+- One pre-existing lint point in the side-by-side section (implicit string concatenation in a list) was wrapped in parentheses; no behaviour change.
+
+#### Handoff notes for later stages
+
+- **S12:** D-11 and D-10's rework limit now live in `DECISIONS.md` (the SF entry) and in `run_review.py` (`REWORK_LIMIT`); nothing in `.plan/` is the only home of the fix-round rule.
+- **SF of this plan:** this plan itself runs `run: to-end`, so its own SF follows the new template step if its stage file is regenerated from the template; the scaffolded `.plan/stage-f-review.md` predates it.
+
+Actuals: 2026-12-20T01:36:29.210Z → 2026-12-20T01:44:02.436Z · 8 min · tokens in=110 out=38850 cache_read=6890154 cache_write=174001 · subagents=0
+Artifacts check: match
+
+#### Parked
+
+- The fix round is driven by SF's own session (one subagent round, one second-review subagent); the driver does not launch it as separate sessions, so the "cheaper model" is whatever SF's subagent is given. A driver-launched fix session would enforce the tier mechanically.
+- `.plan/stage-f-review.md` of a plan scaffolded before this change has no fix-round step; such a plan's SF under `run: to-end` reads the rule only from `SKILL.md`.
 
 ### S12 Carry decisions out of .plan/
 _(empty)_

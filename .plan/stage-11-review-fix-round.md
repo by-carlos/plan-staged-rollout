@@ -20,24 +20,24 @@ unattended fixes today, and its findings are sections in S8's review.
 
 ## Steps
 
-- [ ] Specify the findings sort as D-11 states it: fixable (a clear defect
+- [x] Specify the findings sort as D-11 states it: fixable (a clear defect
   inside the run's own files) versus raise-only; write it as a function the
   tests can call.
-- [ ] Add the fix round: one round by the cheaper model; each fix classed
+- [x] Add the fix round: one round by the cheaper model; each fix classed
   against the frozen list from S2; more than the limit in D-10, or any file
   outside the run, means no fixes and a "needs rework" raise.
-- [ ] Add the second review: it reads the fixes plus the code they touch while
+- [x] Add the second review: it reads the fixes plus the code they touch while
   scripts re-run every check, and it only raises; it never fixes.
-- [ ] Add the findings section to the run review (fixed and raised).
-- [ ] Amend the plugin texts D-11 names: the `DECISIONS.md` entries on
+- [x] Add the findings section to the run review (fixed and raised).
+- [x] Amend the plugin texts D-11 names: the `DECISIONS.md` entries on
   unattended stage adding and on SF fixes, and the SF section of `SKILL.md` and
   its template, scoped to `run: to-end` so a plan without it is unchanged;
   cold-read misses found by SF are classed as fixes under D-11.
-- [ ] Add unit tests: the sort puts a pre-existing issue under raise-only; a
+- [x] Add unit tests: the sort puts a pre-existing issue under raise-only; a
   fix touching a frozen path is refused; the rework limit stops the round (one
   test at the limit and one above it); the second review never edits; a plan
   without the flag keeps today's refusal.
-- [ ] Add a `CHANGELOG.md` line under `## [Unreleased]`.
+- [x] Add a `CHANGELOG.md` line under `## [Unreleased]`.
 
 ## Acceptance
 

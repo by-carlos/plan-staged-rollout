@@ -986,7 +986,7 @@ outcomes, the notes of the `Fix:` stages added since, and any stage whose notes
 are missing from the first pass's coverage record or changed since the commit
 it records (`git diff` of the ledger against it). Crucially, **it
 catalogs; it never implements, and it never adds a stage** — bar one capped
-exception below. It also lists every stage whose `## Artifacts` name a risk
+exception below, and the one fix round of a `run: to-end` plan. It also lists every stage whose `## Artifacts` name a risk
 path ([`risk-paths.md`](references/risk-paths.md)) and checks that its ledger
 evidence includes a command and output aimed at that risk; a stage with none is
 a loose end, read on a redo by the same rule as above. Each finding becomes
@@ -1011,10 +1011,28 @@ exactly one outcome:
   it, and `SF`'s row set back to `todo` — so the catalogue of loose ends is
   kept. The fix runs as an ordinary stage, then `SF` re-runs from the top as a
   redo. Unattended, `SF` stops and asks: it records a block through *Recording a
-  block* instead of adding the fix.
+  block* instead of adding the fix — except in a `run: to-end` plan, below.
+- **Under `run: to-end` — one fix round.** A plan whose flags line carries
+  `run: to-end` replaces the `Fix:` exception with one fix round, unattended
+  included. `SF` reviews the whole diff and writes each finding to
+  `.plan/findings.md`; `run_review.py fix-round` sorts them: **fixable** (a
+  clear defect inside the run's own files) or **raise-only** (anything
+  predating the plan, design or taste, a changed default, a critical area, a
+  file the run did not change). The fixable ones go to one round by a cheaper
+  model; more of them than the rework limit (5) means no fix at all and a
+  "needs rework" raise. After the round, `run_review.py fix-check` voids it —
+  revert it and raise "needs rework" — when its diff touches a file outside
+  the run or a frozen critical path. A second review then reads the fixes and
+  the code they touch while the scripts re-run every check; it only raises, and
+  `run_review.py second-review` refuses it if it changed anything but
+  `.plan/findings.md`. Each finding ends with an `Outcome:` line, `fixed` or
+  `raised`, and the run review's findings section lists them. Cold-read misses
+  `SF` finds in the run review are fixes in this same round, counted against
+  the same limit. No `Fix:` stage is added, and a plan without `run: to-end` is
+  unchanged.
 
 Its acceptance check: every loose end in the notes has exactly one of these
-outcomes.
+outcomes (a finding fixed in the round counts as resolved).
 
 **It also owns what outlives `.plan/`.** Closeout deletes the plan, so `SF`
 decides what survives it:
@@ -1041,9 +1059,11 @@ decides what survives it:
   plan, and fix what they could not follow.
 
 All four are written **only on a clean pass**: a run that adds a fix writes none
-of them, and the redo does. These are documentation writes, not product code, so
-"catalogs, never implements" still holds. `SF` stays `gate: auto` by default,
-though an unattended run stops and asks when it finds a fix.
+of them, and the redo does. The `run: to-end` fix round adds no stage, so its
+pass writes them after the second review. These are documentation writes, not product code, so
+"catalogs, never implements" still holds, bar the `run: to-end` fix round. `SF`
+stays `gate: auto` by default, though an unattended run stops and asks when it
+finds a fix, unless the plan runs to the end.
 
 ## Closeout
 

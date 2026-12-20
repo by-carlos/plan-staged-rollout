@@ -12,6 +12,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **A `run: to-end` run's final review now fixes clear defects once, by
+  itself.** It sorts what it finds: a clear defect in the run's own files is
+  fixed in one round by a cheaper model; anything older than the plan, a
+  matter of design or taste, a changed default or a critical area is only
+  raised. More than five fixes, or a fix that strays outside the run or onto a
+  critical path, means no fix and a "needs rework" note. A second review then
+  checks the fixes and only raises. The run review lists what was fixed and
+  what was raised. Plans without `run: to-end` are unchanged.
 - **A `run: to-end` run can take a default instead of stopping, and reports it
   as a decision card.** A stage records its choice, the alternatives and where
   to look; when a choice is best made by looking, it may build both variants,

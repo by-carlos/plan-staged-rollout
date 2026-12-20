@@ -78,10 +78,22 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   repairs a named requirement, failing Done check or regression — made with
   the user present, at most 3 per plan (a fourth is a hard stop), after which
   SF re-runs from the top; SF writes its documentation only on a clean
-  pass.** — found work leaves the plan as an issue or a later plan, as in
+  pass — except under `run: to-end`, where one fix round replaces the `Fix:`
+  stage.** — found work leaves the plan as an issue or a later plan, as in
   Scrum, PRINCE2 and AWS AI-DLC (whose loop-back is capped at 3); a strict
   no-exception rule would let a plan close on a failing Done check.
-  Revisit: if a real plan hits the cap. Source: #227
+  (amended 2026-12-20, plan `run-to-end` D-11) In a plan whose flags carry `run: to-end`, SF
+  instead runs one fix round, unattended included, and adds no stage: it
+  sorts its findings into fixable (a clear defect inside the run's own
+  files) and raise-only (anything predating the plan, design or taste, a
+  changed default, a critical area); one cheaper-model round fixes the
+  fixable ones, none at all when they number more than the rework limit
+  (5) or the round's diff leaves the run's files or touches the frozen
+  critical list ("needs rework"); a second review only raises. Cold-read
+  misses in the run review are fixes in that round. The sort, the limit and
+  the checks are `run_review.py`'s. A plan without the flag is unchanged.
+  Revisit: if a real plan hits the cap, or the rework limit after the first
+  real runs. Source: #227; plan `run-to-end`, D-11
 - **A programme's `PROGRAMME.md` on `main` lists its plans as ordered pointers
   with no state column; each `/plan-close` removes its own line, and the last
   removes the file.** — a state column would copy what each plan's ledger and
@@ -495,9 +507,13 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   preflight's live-sibling signature rather than a new lock. Revisit: if a
   plan needs two `live` stages on unrelated systems. Source: #227
 - **An unattended session never adds a stage, whichever command or runner
-  fired it: the work is noted for the final review instead.** — the scope referee's
-  "different plan" verdict needs a person to choose. Revisit: if the referee
-  gains a declared default. Source: #229
+  fired it: the work is noted for the final review instead — and under
+  `run: to-end` the final review fixes in place, in its one fix round.** — the scope referee's
+  "different plan" verdict needs a person to choose. (amended
+  2026-12-20, plan `run-to-end` D-11) An unattended final review in a `run: to-end` plan still adds
+  no stage, but makes its one fix round's fixes in place, under the SF entry
+  above; every other unattended session is unchanged. Revisit: if the
+  referee gains a declared default. Source: #229; plan `run-to-end`, D-11
 - **Stage actuals come from the session's own transcript, and usage is
   reported in tokens only — no dollar cost, no share of a usage limit. One
   exception: a runner may read the account's limit share, as Claude Code

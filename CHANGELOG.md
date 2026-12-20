@@ -8,7 +8,7 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
-## [0.27.0] - 2026-12-20
+## [Unreleased]
 
 ### Added
 
@@ -18,6 +18,11 @@ elsewhere. See 0.4.0 for the split.
   run it in its own session, and carries on once the stage is `done`. The wait
   is a new `plan_run_local.py watch` command that polls the pushed plan with no
   model involved. Before, the run stopped and only named the stages.
+
+## [0.27.0] - 2026-12-20
+
+### Added
+
 - **A `run: to-end` run's final review now fixes clear defects once, by
   itself.** It sorts what it finds: a clear defect in the run's own files is
   fixed in one round by a cheaper model; anything older than the plan, a

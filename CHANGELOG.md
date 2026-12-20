@@ -86,6 +86,9 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- The README now explains running a plan to the end: the creation question,
+  what keeps critical work gated, how the run goes past blockers, the queued
+  posts and the run review, and turning a batch of issues into a plan.
 - `DECISIONS.md` now records the run-to-end decisions still in force:
   continuing past blockers, run review cards, the whole-run offer and issue
   batches.

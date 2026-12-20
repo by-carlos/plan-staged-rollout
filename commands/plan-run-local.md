@@ -11,7 +11,9 @@ remaining stage** of the plan, several side by side where `depends` allows,
 each as its own fresh headless Claude Code session on this machine — not in
 this session. This
 session is the **orchestrator**: it starts a driver script in the background,
-passes on its progress pings, and acts when the driver needs a person. To run
+passes on its progress pings, and acts when the driver needs a person: it
+offers each stage that needs one as a card, waits while they run it, and
+carries on once the stage is done. To run
 one stage yourself,
 in this session, use **`/stage-run <N>`**; to run them in the cloud instead,
 **`/plan-run-cloud`**.
@@ -45,8 +47,11 @@ can run. Then show this notice and stop for a yes/no answer:
 > it does.
 >
 > - **What it runs.** Stages whose `gate` is `auto`, absent or `local`, each
->   at the model and effort its stage index row books. It skips `human`,
->   `live` and unknown gates and names them for you. A plan with
+>   at the model and effort its stage index row books. A `human` or `live`
+>   stage is never run by this session: once the automatic stages are done,
+>   it offers each as a card (one `live` stage at a time) for you to run in
+>   its own session, waits while you do, and carries on with whatever that
+>   unlocks. A stage with an unknown gate is named, with no card. A plan with
 >   `merge: manual` stops at every stage's merge; `merge: auto` runs
 >   hands-off.
 > - **Side by side.** Stages that do not depend on each other run at the
@@ -242,7 +247,7 @@ only. Work through these steps **in order**:
    | Status | What to do |
    |---|---|
    | `plan-complete` | Without `run: to-end`, step 8. Under `run: to-end` the driver has already run closeout itself (`/plan-close --unattended`), which opened the final PRs; the message says how it ended. When it finished, ask the run's final ask exactly as `plan-close.md` › *The run's final ask* says: one `Merge?` per repository, nothing else, queued posts only after that repository's yes. When it did not finish, report the message and point at `/plan-staged-rollout:plan-close`. Then step 8. |
-   | `gated` | Name each gated stage with its gate and `/stage-run <N>`: `human` needs a person present, `live` changes a running system and a person chooses when, an unknown value means the index needs fixing. Step 8. |
+   | `gated` | Name each gated stage with its gate: `human` needs a person present, `live` changes a running system and a person chooses when, an unknown value means the index needs fixing. Then offer the cards and watch, as *Gated stages* below says. Step 8 only when no card is offered or the watch ends otherwise. |
    | `waiting` | Nothing is runnable; name the `doing` and `blocked` rows the rest waits on. Step 8. |
    | `stage-blocked` | Tell the user which stage blocked and the first line of its runbook (in the message); the full runbook is the stage's `.plan/BLOCKED.md` section or its ledger notes. **If the block is a merge the stage could not make** (a permission ask rule on `gh pr merge` denies it in a headless session), handle it as a merge below. A blocked `SF` describing a fix is the final review asking: the user runs `/stage-run SF` attended. Otherwise step 8. |
    | `stage-stopped` | The stage stopped short of `done` with no block, its row `doing` or its stage branch pushed: most often a `merge: auto` merge that GitHub or a permission rule refused, or a `merge: manual` stage stopping at its merge question with nobody to answer. Quote the stage's last words from the message, then handle it as a merge below, which decides from evidence whether merging or resuming comes first; with no open PR, offer the resume card below and step 8. |
@@ -308,6 +313,39 @@ only. Work through these steps **in order**:
    available, give that typed command for a new session instead. Never
    start the driver for that stage while the card's session may run.
 
+   **Gated stages: cards, then watch.** When `gated` leaves stages for a
+   person, this session guides them rather than only naming them. Take the
+   gated rows whose gate is `human`, `live` or `local` and whose `depends`
+   are all `done` or `skipped` (`driver next` lists them under `gated`; a
+   stage still waiting on another has no card yet). Offer one card for each,
+   plus **at most one** `live` stage, the first in index order: two `live`
+   stages never run together, and the next one gets its card when this one
+   is done. A row with an unknown gate gets no card. Propose each with
+   `start_session` as `stage-run.md`'s *Desktop-app chips* describe for a
+   `start_session` card, with title `Run stage <N> of plan-<slug>`, prompt
+   `/plan-staged-rollout:stage-run <N>` (no `--unattended`), and the stage's
+   model and effort from its stage index row. Say in one line which card is
+   which and that clicking one starts that stage in its own session, where
+   the user watches it and answers its questions. Where `start_session` is
+   not available, print the typed command for each instead.
+
+   Then start `driver watch` (the clone's `--repo`) with the Bash tool,
+   `run_in_background: true`, and end the turn: it polls the pushed plan
+   every minute with no model involved, and its one line wakes this session.
+   Never start `driver run` while it waits. Read only its last line,
+   `WATCH: <reason> · <message>`:
+
+   | Reason | What to do |
+   |---|---|
+   | `done` | A stage the user ran is `done` or `skipped`. Say so in one line, then go back to step 4 with a fresh usage reading: `driver next` shows what that unlocked, `driver run` runs it, and the next gated stages get their cards when the driver reports `gated` again. |
+   | `blocked` | A stage the user ran ended blocked. Handle it as `stage-blocked` above. Step 8. |
+   | `timeout` | Nothing ended in the watch's time limit. Start `driver watch` again, once; after a second `timeout` in a row, say the plan is waiting on the user and go to step 8. |
+   | `complete` or `nothing-to-watch` | Run `driver next` and handle what it shows: `complete` is step 8; with only blocked stages left, say so and go to step 8. |
+
+   If the user says to stop while the watch runs, stop it (`TaskStop`) and go
+   to step 8. A card the user never clicked stays a card; it is not started
+   by this session.
+
    **Several stages stopped at a merge.** Stage PRs merge into the plan
    branch one at a time (the `staged-rollout` skill's *Parallel stages*):
    whoever merges second first syncs the plan branch into its stage branch
@@ -334,9 +372,9 @@ only. Work through these steps **in order**:
    it as the no-`STATUS:` row in step 6. Never tell the user the run is
    still going.
 
-8. **End announcement.** State every stage this run finished and its outcome,
-   every stage left and why (gated, blocked, waiting, or not reached), and
-   the exact command for each: `/stage-run <N>` for one stage, a fresh
+8. **End announcement.** State every stage this run finished and its outcome
+   (the ones the user ran from a card included), every stage left and why
+   (gated, blocked, waiting, or not reached), and the exact command for each: `/stage-run <N>` for one stage, a fresh
    `/plan-run-local` to carry on. When every stage is `done` or `skipped`,
    say so and point at closeout — the typed command
    **`/plan-staged-rollout:plan-close`** — with the launch hint `plan-close.md`

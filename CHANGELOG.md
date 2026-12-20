@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **`/plan-run-local` now guides the stages that need a person.** When the
+  automatic stages are done and only `human`, `live` or `local` stages are
+  left, it offers each as a card (one `live` stage at a time), waits while you
+  run it in its own session, and carries on once the stage is `done`. The wait
+  is a new `plan_run_local.py watch` command that polls the pushed plan with no
+  model involved. Before, the run stopped and only named the stages.
+
 ## [0.27.0] - 2026-12-20
 
 ### Added

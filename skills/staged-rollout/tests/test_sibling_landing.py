@@ -31,6 +31,12 @@ BRANCH = f"plan-{HUB}-s0"
 # S0's session: commits FAKE_FILES in its worktree, pushes its branch, records
 # its PR (FAKE_PR) at home as `multi_repo.py record-pr` would, and leaves the
 # merge to the driver. Every other stage is the shared fake's.
+PUSH = 'subprocess.run(["git", "push", "-q", "origin", "HEAD"], check=True)'
+# As a real session does when the driver published its review in between.
+REPLAYED_PUSH = ('while subprocess.run(["git", "push", "-q", "origin", "HEAD"]).returncode: '
+                 'subprocess.run(["git", "fetch", "-q", "origin"], check=True); '
+                 'subprocess.run(["git", "rebase", "-q", "origin/plan-notify-hub"], check=True)')
+assert MULTI_FAKE.count(PUSH) == 1
 PR_FAKE = textwrap.dedent('''\
     import json, os, subprocess, sys
     args = sys.argv[1:]
@@ -65,8 +71,8 @@ PR_FAKE = textwrap.dedent('''\
                           "result": "PR open", "session_id": "fake-S0"}), flush=True)
         raise SystemExit
     # A real session's preflight fast-forwards the clone first: the driver has published by now.
-    subprocess.run(["git", "pull", "-q", "--ff-only", "origin", "plan-notify-hub"], check=True)
-''') + MULTI_FAKE
+    subprocess.run(["git", "merge", "-q", "--ff-only", "origin/plan-notify-hub"], check=True)
+''') + MULTI_FAKE.replace(PUSH, REPLAYED_PUSH)
 
 
 class SiblingGh:

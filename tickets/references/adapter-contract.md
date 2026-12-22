@@ -361,7 +361,8 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   writes them with `POST repos/{owner}/{repo}/issues/{number}/issue-field-values`
   and reads them back, before it touches the board, because they need no
   `project` scope. A repo whose owner is not `routing.owner` gets the values
-  as proposals only. With `[issue_fields]` declared, a routed issue joins its
+  as proposals only, and `fetch` does not read its issue fields. With
+  `[issue_fields]` declared, a routed issue joins its
   board even when no board field has a value.
 - **Schema cache.** Field and option ids are cached on disk under
   `~/.claude/cache/tickets/` (or `TICKETS_CACHE_DIR`). A miss re-reads the

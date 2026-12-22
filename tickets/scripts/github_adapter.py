@@ -172,12 +172,12 @@ def is_denied(err: GhError) -> bool:
     return bool(DENIED_RE.search(text)) and "rate limit" not in text.lower()
 
 
-def denied(err: GhError, payload_path: str | None) -> AdapterExit:
+def denied(err: GhError, payload_path: str | None, done: str = "Nothing was posted.") -> AdapterExit:
     reason = (err.stderr.strip().splitlines() or ["permission"])[0][:200]
     where = payload_path or "the payload file you passed"
     return AdapterExit(EXIT_DENIED, {
         "ok": False,
-        "message": (f"Writes to GitHub are blocked in this session ({reason}). Nothing was posted. "
+        "message": (f"Writes to GitHub are blocked in this session ({reason}). {done} "
                     f"The validated payload is saved at {where}. Post it from a session where "
                     f"writes are allowed, or paste it in by hand."),
     })
@@ -601,6 +601,13 @@ def routing_board(routing: dict, repo: str, override: int | None) -> tuple[dict 
     return None, "the repo has no routing entry"
 
 
+def foreign_repo(routing: dict, repo: str) -> bool:
+    """Whether the repo belongs to someone other than `routing.owner`, whose
+    issue fields these are not."""
+    owner = routing.get("owner")
+    return bool(owner) and repo.split("/", 1)[0].lower() != owner.lower()
+
+
 def board_value(source: str, t: dict, d: dict) -> tuple[object, str]:
     """The value a board field takes from the draft, and why it is withheld
     (empty reason means settable)."""
@@ -687,7 +694,7 @@ def op_build(args) -> int:
     board_fields = routing.get("board_fields") or {}
     declared = t.get("issue_fields") or {}
     owner = routing.get("owner")
-    foreign = bool(owner) and repo.split("/", 1)[0].lower() != owner.lower()
+    foreign = foreign_repo(routing, repo)
     issue_values: dict = {}
     issue_ids: dict = {}
     values: dict = {}
@@ -961,11 +968,13 @@ def op_set_fields(args) -> int:
     problems: list[str] = []
     missing: list[str] = []
     fields: list[dict] = []
+    done = "Nothing was posted."
     try:
         # Issue fields first: they need no `project` scope, so they are set
         # even where the board cannot be reached.
         if issue_values:
             set_issue_fields(repo, args.number, issue_values, declared["ids"])
+            done = f"The issue fields of #{args.number} were set; the board fields were not all set."
             fields += compare_issue_fields(issue_values, read_issue_fields(repo, args.number))
         if on_board:
             problems, missing = set_board_fields(board, url, board["values"])
@@ -976,7 +985,7 @@ def op_set_fields(args) -> int:
                 fields += compare_board(wanted, read_board_fields(repo, args.number, board_number(board)))
     except GhError as exc:
         if is_denied(exc):
-            raise denied(exc, args.payload)
+            raise denied(exc, args.payload, done)
         raise fail(EXIT_TRACKER, f"Setting fields failed: {exc.stderr.strip()[:300]}")
     status = "FAILED" if problems else verdict(fields, False)
     kind = "Fields" if declared is not None else "Board fields"
@@ -1331,7 +1340,8 @@ def op_fetch(args) -> int:
             ticket["board"] = None
             ticket["board_error"] = exc.stderr.strip()[:200]
     declared = t.get("issue_fields") or {}
-    if declared:
+    # Another owner's fields may share these names and mean something else.
+    if declared and not foreign_repo(t.get("routing") or {}, args.repo):
         add_issue_fields(ticket, declared, args.repo, args.number)
     emit(ticket)
     return EXIT_OK

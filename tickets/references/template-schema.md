@@ -390,7 +390,7 @@ source = "priority"                  # "priority", "size" or a [fields] key
 - A field listed here belongs out of `[routing].board_fields`: the issue holds
   the value, and the board keeps what only the board has, such as status.
 - With `routing.owner` set, a repo of another owner gets the values as
-  proposals only.
+  proposals only, and `fetch` does not read its issue fields.
 
 ## `[review]` — extra gap-review rules
 

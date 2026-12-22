@@ -495,6 +495,14 @@ class IssueFieldTests(AdapterCase):
         self.assertEqual({f["name"] for f in out["fields"]},
                          {"issue_field.Priority", "issue_field.Size", "issue_field.Effort"})
 
+    def test_a_denied_board_says_the_issue_fields_were_set(self):
+        self.field_routes()
+        self.fake.on("project ", rc=1, err="gh: Resource not accessible by integration (HTTP 403)")
+        code, out = self.run_op("set-fields", "--payload", self.payload(), "--number", 42, "--confirm")
+        self.assertEqual(code, 3, out)
+        self.assertIn("The issue fields of #42 were set", out["message"])
+        self.assertNotIn("Nothing was posted", out["message"])
+
     def test_a_repo_with_no_board_still_gets_its_issue_fields(self):
         self.field_routes()
         path = self.payload(board=None)
@@ -523,6 +531,15 @@ class IssueFieldTests(AdapterCase):
         self.assertFalse({"Priority", "Size", "Effort"} & set(out["board"]))
         resolved = json.loads(Path(template).read_text(encoding="utf-8"))["template"]
         self.assertEqual(work_core.effort_hint(out, resolved), ("opus-high", "the issue's Effort field"))
+
+    def test_fetch_leaves_another_owners_issue_fields_alone(self):
+        self.fake.on("issue view 42", fixture("issue-view.json"))
+        self.field_routes(self.values(Priority="Urgent", Effort="High"))
+        code, out = self.run_op("fetch", "--repo", "other-org/widgets", "--number", 42,
+                                "--template", self.routed_template())
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("issue_fields", out)
+        self.assertEqual(self.fake.seen("issue-field-values"), [])
 
     def test_fetch_reports_fields_it_cannot_read(self):
         self.fake.on("issue view 42", fixture("issue-view.json"))

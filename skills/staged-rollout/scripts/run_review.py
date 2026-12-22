@@ -418,7 +418,8 @@ def blockers(f: dict) -> list[str]:
     parked = {p["id"]: p for p in f["parked"]}
     for b in final["blocked"]:
         sid = b["id"]
-        where = parked.get(sid, {}).get("pr") or last_record(f, sid).get("pr") or ""
+        unit = parked.get(sid, {})
+        where = unit.get("pr") or unit.get("where") or last_record(f, sid).get("pr") or ""
         look = where or f"`.plan/LEDGER.md` › notes of {sid}, and `.plan/BLOCKED.md` › {sid} if present"
         lines.append(f"- **{name_of(f, sid)}** — {b['outcome']}: {b['message']}")
         lines.append(f"  - Where to look: {look}")
@@ -587,7 +588,8 @@ def _git(repo: Path, *args: str, env: dict | None = None, stdin: str | None = No
                           encoding="utf-8", errors="replace", env=env, timeout=timeout)
 
 
-def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME}") -> str:
+def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME}",
+            message: str = COMMIT_MESSAGE) -> str:
     """Commit `text` at `path` onto `origin/<branch>` and push it, without
     touching the clone's working tree, index or branches. Returns
     `pushed <sha>`, `unchanged`, or why it was not pushed."""
@@ -608,7 +610,7 @@ def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME
                 if _git(repo, *step, env=env).returncode != 0:
                     return f"not pushed: git {step[0]} failed"
             tree = _git(repo, "write-tree", env=env).stdout.strip()
-        r = _git(repo, "commit-tree", tree, "-p", base, "-m", COMMIT_MESSAGE)
+        r = _git(repo, "commit-tree", tree, "-p", base, "-m", message)
         sha = r.stdout.strip()
         if r.returncode != 0 or not sha:
             return f"not pushed: git commit-tree failed: {r.stderr.strip()[:200]}"

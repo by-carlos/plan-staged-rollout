@@ -265,9 +265,12 @@ the critical-class rules, and snapshots each issue's AI prompt verbatim into
 its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
 and the `final-merge` word `final_merge.py decide` returns, and lives on one
 integration branch, the plan branch. A run-to-end stage session works from
-the snapshot and fetches no issue text; `issue_batch.py check --park`, run
-before a run starts or resumes, parks a stage whose issue changed since. Jira
-references are refused: batches are GitHub only.
+the snapshot and fetches no issue text. The local driver compares every
+unfinished stage's snapshot with its issue before the first stage and on
+`--resume`, and parks a stage whose issue changed since; when an issue cannot
+be read, it starts nothing. Other ways of running a batch's stages call
+`issue_batch.py check --park` first. Jira references are refused: batches are
+GitHub only.
 
 - `mode: direct` by default (state a one-line plan, implement). Use `brainstorm`
   only where the stage has real open design choices. A full brainstorm on a

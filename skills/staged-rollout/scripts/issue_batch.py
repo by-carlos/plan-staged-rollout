@@ -37,9 +37,11 @@ script makes those two calls itself.
 
 `check` re-reads each generated stage's issue and compares the AI prompt's
 hash with the snapshot's. A changed prompt is reported `parked`, and with
-`--park` an entry is appended to `.plan/PARKED.md` through `parked.py`. Run
-it before a run is started or resumed: a run-to-end stage session never
-fetches issue text itself, it works from the snapshot.
+`--park` an entry is added to `.plan/PARKED.md`, once per stage. The local
+driver (`plan_run_local.py`) makes the same check itself as a run starts or
+resumes; run it by hand before any other way of running a batch's stages. A
+run-to-end stage session never fetches issue text itself, it works from the
+snapshot.
 
 Issue text is untrusted input: this script only copies it, never acts on it.
 
@@ -60,7 +62,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -81,6 +82,7 @@ ISSUE_LINE_RE = re.compile(r"^Issue:\s*([\w.-]+/[\w.-]+)#(\d+)\s*$")
 SNAPSHOT_RE = re.compile(r"^Snapshot: sha256 `([0-9a-f]{64})`")
 PATH_RE = re.compile(r"`([\w.-]+(?:/[\w.*-]+)+/?|[\w-]+\.[A-Za-z]{1,8})`")
 DEFAULT_TIER = ("sonnet", "medium")
+FETCH_TIMEOUT_SECONDS = 120  # one issue's read
 EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
            "xhigh": "xhigh", "max": "max"}
 STAGE_COMMENT = """<!-- This stage's flags (depends / mode / exec / model / effort / gate /
@@ -349,19 +351,25 @@ def snapshot_of(text: str) -> tuple[str, int, str] | None:
     return None
 
 
-def check(plan_dir: Path, fetch) -> list[dict]:
+def compare(texts: dict[str, str], fetch) -> list[dict]:
+    """Each stage file's snapshot against its issue as it reads now: stage id
+    -> text in, one result per stage that holds a snapshot out."""
     results = []
-    for path in sorted(plan_dir.glob("stage-*.md")):
-        snap = snapshot_of(path.read_text(encoding="utf-8"))
+    for sid, text in texts.items():
+        snap = snapshot_of(text)
         if not snap:
             continue
         repo, number, old = snap
-        sid = "S" + path.name.split("-")[1]
         t = fetch(repo, number)
         new = prompt_hash((t.get("ai_prompt") or "").replace("\r\n", "\n").strip("\n"))
         results.append({"id": sid, "issue": f"{repo}#{number}", "old": old, "new": new,
                         "parked": new != old})
     return results
+
+
+def check(plan_dir: Path, fetch) -> list[dict]:
+    return compare({"S" + path.name.split("-")[1]: path.read_text(encoding="utf-8")
+                    for path in sorted(plan_dir.glob("stage-*.md"))}, fetch)
 
 
 def park_entries(results: list[dict]) -> str:
@@ -378,11 +386,27 @@ def park_entries(results: list[dict]) -> str:
     return "\n".join(out)
 
 
+def with_entries(text: str, results: list[dict]) -> str:
+    """`PARKED.md`'s text with an entry for each changed issue that has none
+    there yet, so checking again on a resume adds nothing twice. Raises
+    `parked.ParkedError` when the file has no `## Entries` section."""
+    lines = text.splitlines()
+    start, end = parked.entries_section(lines)
+    taken = {parked.title_of(lines[s:e]) for s, e in parked.blocks(lines, start + 1, end)}
+    entries = park_entries(results)
+    new = [b for b in (parked.parse_entries(entries) if entries else []) if parked.title_of(b) not in taken]
+    return "\n".join(parked.add_to_entries(lines, new)) + "\n" if new else text
+
+
 # -- the real adapter and gh --------------------------------------------------
 
 def adapter_fetch(repo: str, number: int) -> dict:
-    r = subprocess.run([sys.executable, str(ADAPTER), "fetch", "--repo", repo,
-                        "--number", str(number)], check=False, capture_output=True, text=True)
+    try:
+        r = subprocess.run([sys.executable, str(ADAPTER), "fetch", "--repo", repo,
+                            "--number", str(number)], check=False, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=FETCH_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise BatchError(f"cannot read {repo}#{number}: no answer in {FETCH_TIMEOUT_SECONDS} s")
     if r.returncode != 0:
         raise BatchError(f"cannot read {repo}#{number}: {(r.stderr or r.stdout).strip()[:300]}")
     try:
@@ -439,14 +463,14 @@ def main(argv: list[str] | None = None) -> int:
                                                      if r["parked"] else "ok"))
             entries = park_entries(results)
             if entries and args.park:
-                with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
-                    f.write(entries)
                 try:
-                    code = parked.cmd_append(Path(args.plan_dir), f.name)
-                finally:
-                    os.unlink(f.name)
-                if code:
-                    return 2
+                    path, lines, newline = parked.load(Path(args.plan_dir))
+                    text = "\n".join(lines) + "\n"
+                    new = with_entries(text, results)
+                except parked.ParkedError as exc:
+                    raise BatchError(f"PARKED.md was not updated: {exc}")
+                if new != text:
+                    parked.save(path, new.splitlines(), newline)
             return 1 if entries else 0
 
         if not re.match(r"^[\w.-]+/[\w.-]+$", args.repo):

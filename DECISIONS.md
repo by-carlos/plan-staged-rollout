@@ -292,8 +292,10 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   stage file reaches a final review again. Source: #336
 - **A batch of issues becomes one plan only from issues the maintainer
   authored, one stage per issue ordered by their blocks links, with each AI
-  prompt copied verbatim into its stage file with a hash at the start yes; a
-  run never fetches issue text, and an issue edited since is parked. The plan
+  prompt copied verbatim into its stage file with a hash at the start yes; no
+  stage session fetches issue text, and an issue edited since is parked: the
+  local driver compares each snapshot with its issue as a run starts or
+  resumes, and starts nothing when one cannot be read (#474). The plan
   writes `merge: auto` and `run: to-end`, and its final merge method is
   `final_merge.py`'s answer.** — issue text is editable by others and becomes
   instructions to an unattended session, so only what was approved at the

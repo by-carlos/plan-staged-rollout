@@ -107,7 +107,11 @@ class StartTests(StartCase):
         self.assertIn("stop now: none", out)
         self.assertIn("before branching: none", out)
         self.assertIn("claim (section 4 step 1): gh-adapter set-fields --payload", out)
-        self.assertIn('"<type>/42-restore-monthly-sales-report-load" origin/develop', out)
+        self.assertIn(f'gh issue develop 42 --repo {REPO} --name '
+                      '"<type>/42-restore-monthly-sales-report-load" --base "develop"', out)
+        self.assertNotIn("--branch-repo", out)
+        self.assertIn('--track "origin/<type>/42-restore-monthly-sales-report-load"', out)
+        self.assertIn('"<type>/42-restore-monthly-sales-report-load" origin/develop', out)  # the fallback
         self.assertIn("thread: 1 comments, read whole (below)", out)
         for name in ("template.json", "ticket.json", "assess.json", "status.json", "digest.md"):
             self.assertTrue((self.run_dir / name).is_file(), name)
@@ -156,6 +160,7 @@ class StartTests(StartCase):
         _, out = self.start("--repo", "example-org/other", "--base", "main", "--brief")
         self.assertIn("mode act", out)
         self.assertIn("before branching: none", out)
+        self.assertIn(f"gh issue develop 42 --repo {REPO} --branch-repo example-org/other --name", out)
         self.assertNotIn("Since the last release.", out)
         self.assertNotIn("Seen it too.", out)
         self.assertIn("The report is slow.", out)  # plain terms are always echoed
@@ -165,6 +170,7 @@ class StartTests(StartCase):
         _, out = self.start()
         self.assertIn("is not a plain branch name", out)
         self.assertNotIn("switch -c", out)
+        self.assertNotIn("issue develop", out)
 
     def test_closed_stops_first(self):
         self.gh_routes(view(state="CLOSED"))
@@ -254,6 +260,12 @@ class StartTests(StartCase):
         code, out = self.start()
         self.assertNotEqual(code, 0)
         self.assertIn("Cannot read", json.loads(out)["error"])
+
+
+class BranchCommandTests(StartCase):
+    def test_a_jira_ticket_branches_in_the_clone_only(self):
+        out = wc.branch_commands({"tracker": "jira", "key": "WID-120"}, REPO, "/c", "<type>/WID-120-x", "main")
+        self.assertEqual(out, 'git -C "/c" fetch origin && git -C "/c" switch -c "<type>/WID-120-x" origin/main')
 
 
 class BodyWithoutTests(StartCase):

@@ -12,6 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`work-issue` links its branch to the GitHub issue.** The branch is now
+  created with `gh issue develop`, so the issue shows it before a pull request
+  exists. This puts an empty branch on GitHub when the work starts; commits
+  still wait for the `Push?` yes. When the link cannot be made, the run says so
+  and branches in the clone as before. Jira tickets are unchanged.
 - **The run-to-the-end pages match the driver.** `/plan-run-local` now names
   the stages a `run: to-end` plan leaves for a person, with the reason, before
   it asks to start, and it handles the `run-blocked` and `bad-plan-flag`

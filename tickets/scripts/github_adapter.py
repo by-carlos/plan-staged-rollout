@@ -44,6 +44,10 @@ first and stops if one is missing.
 and links are left alone), reads the result back, and makes one repair like
 `create`. It refuses a pull request.
 
+Issue fields are the account's own fields, stored on the issue, read and
+written over REST. A template's `[issue_fields]` table names them with their
+ids; `set-fields` writes them, then does the board's fields.
+
 `post` is the whole write sequence for one new ticket in one call: `detect`,
 `build` (saved as payload.json beside the draft), `create`, `set-fields`,
 `link` when the draft has links or a parent, and `comment` when
@@ -211,8 +215,12 @@ def queue_item(args) -> dict:
     if args.op == "comment":
         text = files.get("body_file", "")
     elif args.op == "set-fields":
-        values = (payload.get("board") or {}).get("values") or {}
-        text = "Board fields: " + ", ".join(f"{k} = {v}" for k, v in values.items())
+        parts = []
+        for label, key in (("Issue fields", "issue_fields"), ("Board fields", "board")):
+            values = (payload.get(key) or {}).get("values") or {}
+            if values:
+                parts.append(f"{label}: " + ", ".join(f"{k} = {v}" for k, v in values.items()))
+        text = "; ".join(parts)
     else:
         issue = payload.get("issue") or {}
         text = (f"{issue.get('title', '')}\n\n{issue.get('body', '')}".strip() if issue
@@ -308,6 +316,12 @@ def compare_board(values: dict, actual_board: dict | None) -> list[dict]:
             for name, value in values.items()]
 
 
+def compare_issue_fields(values: dict, actual_values: dict | None) -> list[dict]:
+    actual_values = actual_values or {}
+    return [field_result(f"issue_field.{name}", value, actual_values.get(name))
+            for name, value in values.items()]
+
+
 def verdict(fields: list[dict], repaired: bool) -> str:
     if all(f["ok"] for f in fields):
         return "REPAIRED" if repaired else "VERIFIED"
@@ -383,8 +397,34 @@ def read_board_fields(repo: str, number: int | str, board_number: int | None = N
     return out
 
 
+# --------------------------------------------------------------------------
+# issue fields
+# --------------------------------------------------------------------------
+
+def read_issue_fields(repo: str, number: int | str) -> dict:
+    """The issue's single-select issue fields, option name by field name. REST,
+    so it needs no `project` scope and no GraphQL."""
+    data = gh_api(f"repos/{repo}/issues/{number}/issue-field-values")
+    if not isinstance(data, list):
+        raise GhError(0, "unexpected response while reading issue fields")
+    out: dict = {}
+    for item in data:
+        option = (item or {}).get("single_select_option") or {}
+        if item.get("issue_field_name") and option.get("name"):
+            out[item["issue_field_name"]] = option["name"]
+    return out
+
+
+def set_issue_fields(repo: str, number: int | str, values: dict, ids: dict) -> None:
+    """Write the named issue fields; fields not named are left as they are."""
+    gh_api(f"repos/{repo}/issues/{number}/issue-field-values", method="POST", payload={
+        "issue_field_values": [{"field_id": ids[name], "value": value} for name, value in values.items()]})
+
+
 def readback(repo: str, number, payload: dict) -> dict:
     actual = actual_from_issue(gh_api(f"repos/{repo}/issues/{number}"))
+    if (payload.get("issue_fields") or {}).get("values"):
+        actual["issue_fields"] = read_issue_fields(repo, number)
     board = payload.get("board")
     if board and board.get("values"):
         actual["board"] = read_board_fields(repo, number, board.get("number"))
@@ -645,8 +685,25 @@ def op_build(args) -> int:
     routing = t.get("routing") or {}
     board, why_board = routing_board(routing, repo, args.board)
     board_fields = routing.get("board_fields") or {}
+    declared = t.get("issue_fields") or {}
+    owner = routing.get("owner")
+    foreign = bool(owner) and repo.split("/", 1)[0].lower() != owner.lower()
+    issue_values: dict = {}
+    issue_ids: dict = {}
     values: dict = {}
     unset: list[dict] = []
+    for field_name, spec in declared.items():
+        value, withheld = board_value(spec["source"], t, d)
+        if value is None:
+            unset.append({"what": field_name, "reason": "the draft has no value for it"})
+        elif foreign:
+            proposal.append({"what": field_name, "value": value,
+                             "reason": f"the issue fields belong to {owner}'s repos"})
+        elif withheld:
+            proposal.append({"what": field_name, "value": value, "reason": withheld})
+        else:
+            issue_values[field_name] = value
+            issue_ids[field_name] = spec["id"]
     for field_name, source in board_fields.items():
         value, withheld = board_value(source, t, d)
         if value is None:
@@ -658,17 +715,22 @@ def op_build(args) -> int:
             proposal.append({"what": field_name, "value": value, "reason": withheld})
         else:
             values[field_name] = value
-    if board is None:
+    if board is None and not declared:
         for what, value in (("priority", d.get("priority")),
                             ("estimate", (d.get("estimate") or {}).get("value"))):
             if value is not None and not any(p["what"] == what for p in proposal) and not board_fields:
                 proposal.append({"what": what, "value": value, "reason": f"no board: {why_board}"})
 
+    sources = [*board_fields.values(), *(spec["source"] for spec in declared.values())]
     settle = max([(t.get("fields", {}).get(src, {}).get("repair") or {}).get("after_seconds", 0)
-                  for src in board_fields.values()] or [0])
+                  for src in sources] or [0])
     payload = {
         "tracker": "github", "repo": repo, "issue": issue,
-        "board": ({**board, "values": values} if board else None),
+        # `add`: with fields kept on the issue, a routed issue joins its board
+        # even when no board field has a value.
+        "board": ({**board, "values": values, **({"add": True} if declared else {})}
+                  if board else None),
+        **({"issue_fields": {"values": issue_values, "ids": issue_ids}} if declared else {}),
         "links": d.get("links") or [], "parent": d.get("parent"),
         "settle_seconds": settle, "proposal_only": proposal, "unset": unset,
     }
@@ -886,30 +948,45 @@ def op_set_fields(args) -> int:
     payload = load_payload(args.payload)
     board = payload.get("board")
     repo = payload["repo"]
+    declared = payload.get("issue_fields")
+    issue_values = (declared or {}).get("values") or {}
+    on_board = bool(board) and bool(board.get("values") or board.get("add"))
     left = {"proposal_only": payload.get("proposal_only", []), "unset": payload.get("unset", [])}
-    if not board or not board.get("values"):
+    if not issue_values and not on_board:
         emit(result("VERIFIED", args.number, None, [], "Nothing to set on a board; "
                     "priority and estimate stay proposals: " + json.dumps(payload.get("proposal_only", [])),
                     **left))
         return EXIT_OK
     url = f"https://github.com/{repo}/issues/{args.number}"
+    problems: list[str] = []
+    missing: list[str] = []
+    fields: list[dict] = []
     try:
-        problems, missing = set_board_fields(board, url, board["values"])
-        actual = read_board_fields(repo, args.number, board_number(board))
+        # Issue fields first: they need no `project` scope, so they are set
+        # even where the board cannot be reached.
+        if issue_values:
+            set_issue_fields(repo, args.number, issue_values, declared["ids"])
+            fields += compare_issue_fields(issue_values, read_issue_fields(repo, args.number))
+        if on_board:
+            problems, missing = set_board_fields(board, url, board["values"])
+            # A field the board lacks is left blank, not failed: comparing it would
+            # fail the step and stop `post` before its link and comment steps.
+            wanted = {k: v for k, v in board["values"].items() if k not in missing}
+            if wanted:
+                fields += compare_board(wanted, read_board_fields(repo, args.number, board_number(board)))
     except GhError as exc:
         if is_denied(exc):
             raise denied(exc, args.payload)
-        raise fail(EXIT_TRACKER, f"Setting board fields failed: {exc.stderr.strip()[:300]}")
-    # A field the board lacks is left blank, not failed: comparing it would
-    # fail the step and stop `post` before its link and comment steps.
-    fields = compare_board({k: v for k, v in board["values"].items() if k not in missing}, actual)
-    status = verdict(fields, False)
-    message = "Board fields set and read back." if status == "VERIFIED" else (
+        raise fail(EXIT_TRACKER, f"Setting fields failed: {exc.stderr.strip()[:300]}")
+    status = "FAILED" if problems else verdict(fields, False)
+    kind = "Fields" if declared is not None else "Board fields"
+    message = f"{kind} set and read back." if status == "VERIFIED" else (
         "; ".join(problems) or failed_message(fields))
     blank = [x["what"] for x in left["unset"] + left["proposal_only"] if x["what"] != "type"]
     blank += [f"{name} (the board has no such field)" for name in missing]
     if blank:
-        message += " Left blank on the board: " + ", ".join(blank) + "."
+        where = "" if declared is not None else " on the board"
+        message += f" Left blank{where}: " + ", ".join(blank) + "."
     warnings = [f"board has no field {name!r}: left blank" for name in missing]
     return finish(result(status, args.number, url, fields, message, **left,
                          **({"warnings": warnings} if warnings else {})))
@@ -1172,6 +1249,30 @@ def link_target(issue: dict, repo: str) -> str:
     return f"{other}#{number}" if other and other.lower() != repo.lower() else number
 
 
+def add_issue_fields(ticket: dict, declared: dict, repo: str, number) -> None:
+    """Put the issue's field values where the Ticket holds them. A board column
+    of the same name is dropped: the issue's field is the current value."""
+    for name in declared:
+        (ticket.get("board") or {}).pop(name, None)
+    try:
+        values = read_issue_fields(repo, number)
+    except GhError as exc:
+        ticket["issue_fields"] = None
+        ticket["issue_fields_error"] = exc.stderr.strip()[:200]
+        return
+    ticket["issue_fields"] = values
+    for name, spec in declared.items():
+        value, source = values.get(name), spec["source"]
+        if value is None:
+            continue
+        if source == "priority":
+            ticket["priority"] = value
+        elif source in ("size", "estimate"):
+            ticket["estimate"] = {"kind": "size", "value": value}
+        else:
+            ticket["fields"][source] = value
+
+
 def op_fetch(args) -> int:
     try:
         try:
@@ -1229,6 +1330,9 @@ def op_fetch(args) -> int:
         except GhError as exc:
             ticket["board"] = None
             ticket["board_error"] = exc.stderr.strip()[:200]
+    declared = t.get("issue_fields") or {}
+    if declared:
+        add_issue_fields(ticket, declared, args.repo, args.number)
     emit(ticket)
     return EXIT_OK
 
@@ -1366,6 +1470,9 @@ def diff_all(payload: dict, actual: dict) -> list[dict]:
     board = payload.get("board")
     if board and board.get("values"):
         fields += compare_board(board["values"], actual.get("board"))
+    issue_values = (payload.get("issue_fields") or {}).get("values")
+    if issue_values:
+        fields += compare_issue_fields(issue_values, actual.get("issue_fields"))
     return fields
 
 
@@ -1397,6 +1504,11 @@ def op_repair(args) -> int:
         if stale:
             # Its (problems, missing) answer is not needed: the read-back below judges.
             set_board_fields(board, f"https://github.com/{repo}/issues/{number}", stale)
+        declared = payload.get("issue_fields") or {}
+        stale = {name: value for name, value in (declared.get("values") or {}).items()
+                 if any(f["name"] == f"issue_field.{name}" for f in bad)}
+        if stale:
+            set_issue_fields(repo, number, stale, declared["ids"])
         fields = diff_all(payload, readback(repo, number, payload))
     except GhError as exc:
         if is_denied(exc):

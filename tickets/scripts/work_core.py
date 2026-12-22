@@ -190,9 +190,13 @@ def ai_prompt_of(ticket: dict) -> tuple[str | None, str | None]:
 
 
 def effort_hint(ticket: dict, template: dict, prompt: str | None = None) -> tuple[str | None, str | None]:
-    """(tier, where it came from): a board field mapped to `effort` (GitHub,
-    fetched with --with-board), a `fields.effort` value, or, failing both, the
-    AI prompt's opening `Proposed model/effort:` line."""
+    """(tier, where it came from): the issue field or board field mapped to
+    `effort` (GitHub; the board needs --with-board), a `fields.effort` value,
+    or, failing those, the AI prompt's opening `Proposed model/effort:` line."""
+    values = ticket.get("issue_fields") or {}
+    for name, spec in (template.get("issue_fields") or {}).items():
+        if spec.get("source") == "effort" and values.get(name):
+            return values[name], "the issue's Effort field"
     mapping = (template.get("routing") or {}).get("board_fields") or {}
     board = ticket.get("board") or {}
     for name, source in mapping.items():
@@ -1032,6 +1036,8 @@ def start(args) -> tuple[int, str | dict]:
         head.append(f"board status: {board_status}")
     if ticket.get("board_error"):
         head.append(f"board not read: {one_line(ticket['board_error'])}")
+    if ticket.get("issue_fields_error"):
+        head.append(f"issue fields not read: {one_line(ticket['issue_fields_error'])}")
     if ticket.get("links"):
         head.append("links: " + ", ".join(
             (f"{'blocks' if x.get('direction') == 'outward' else 'blocked by'} {x.get('target')}"

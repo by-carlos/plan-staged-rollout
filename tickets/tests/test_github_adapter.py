@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 HOOKS = ROOT.parent / "hooks"  # the plugin's hooks sit at its root, beside tickets/
 
 import github_adapter as ga
+import work_core
 import ticket_template
 
 # Keep the user's own plan-staged-rollout.toml (which may turn the write guard on) out of these tests.
@@ -426,6 +427,126 @@ class BoardTests(AdapterCase):
                                 "--number", 7, "--confirm")
         self.assertEqual((code, out["status"]), (0, "VERIFIED"))
         self.assertEqual(self.fake.seen("project"), [])
+
+
+class IssueFieldTests(AdapterCase):
+    """Priority, Size and Effort as issue fields; the board keeps the rest."""
+
+    DECLARED = {"Priority": {"id": 11, "source": "priority"}, "Size": {"id": 12, "source": "size"},
+                "Effort": {"id": 13, "source": "effort"}}
+
+    def routed_template(self, board_fields=None) -> str:
+        path = super().routed_template()
+        resolved = json.loads(Path(path).read_text(encoding="utf-8"))
+        resolved["template"]["issue_fields"] = self.DECLARED
+        resolved["template"]["routing"]["board_fields"] = board_fields or {}
+        return self.write("template-fields.json", resolved)
+
+    @staticmethod
+    def values(**named):
+        return [{"issue_field_name": k, "single_select_option": {"name": v}} for k, v in named.items()]
+
+    def field_routes(self, read=None):
+        read = self.values(Priority="P1", Size="S", Effort="low") if read is None else read
+
+        def answer(args, body):
+            return [] if "--method" in args else read
+
+        self.fake.on("issues/42/issue-field-values", answer)
+
+    def test_build_puts_the_values_on_the_issue_and_still_adds_the_board(self):
+        code, built = self.build()
+        self.assertEqual(code, 0, built)
+        self.assertEqual(built["issue_fields"], {"values": {"Priority": "P1", "Size": "S", "Effort": "low"},
+                                                 "ids": {"Priority": 11, "Size": 12, "Effort": 13}})
+        self.assertEqual(built["board"]["values"], {})
+        self.assertTrue(built["board"]["add"])
+
+    def test_uninvestigated_work_only_proposes_size(self):
+        draft = fixture("draft-routed.json")
+        draft["draft_notes"]["investigated"] = False
+        code, built = self.build(draft)
+        self.assertEqual(code, 0, built)
+        self.assertEqual(built["issue_fields"]["values"], {"Priority": "P1", "Effort": "low"})
+        self.assertIn("Size", [p["what"] for p in built["proposal_only"]])
+
+    def test_another_owners_repo_gets_no_issue_fields(self):
+        self.fake.on("repos/other-org/widgets/issue-types", [])
+        draft = fixture("draft-routed.json")
+        draft["target"]["repo"] = "other-org/widgets"
+        code, built = self.build(draft, None, "--board", 7)
+        self.assertEqual(code, 0, built)
+        self.assertEqual(built["issue_fields"]["values"], {})
+        self.assertEqual({p["what"] for p in built["proposal_only"] if p["what"] != "type"},
+                         {"Priority", "Size", "Effort"})
+
+    def test_set_fields_writes_over_rest_then_adds_the_issue_to_its_board(self):
+        self.field_routes()
+        self.fake.on("project field-list", fixture("project-field-list.json"))
+        self.fake.on("project view", {"id": "PVT_placeholder"})
+        self.fake.on("project item-add", {"id": "ITEM1"})
+        code, out = self.run_op("set-fields", "--payload", self.payload(), "--number", 42, "--confirm")
+        self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+        posted = [body for args, body in self.fake.seen("issue-field-values") if "POST" in args]
+        self.assertEqual(json.loads(posted[0])["issue_field_values"][0], {"field_id": 11, "value": "P1"})
+        self.assertEqual(len(self.fake.seen("project item-add")), 1)
+        self.assertEqual(self.fake.seen("project item-edit"), [])
+        self.assertEqual(self.fake.seen("api graphql"), [])
+        self.assertEqual({f["name"] for f in out["fields"]},
+                         {"issue_field.Priority", "issue_field.Size", "issue_field.Effort"})
+
+    def test_a_repo_with_no_board_still_gets_its_issue_fields(self):
+        self.field_routes()
+        path = self.payload(board=None)
+        code, out = self.run_op("set-fields", "--payload", path, "--number", 42, "--confirm")
+        self.assertEqual((code, out["status"]), (0, "VERIFIED"), out)
+        self.assertEqual(self.fake.seen("project "), [])
+
+    def test_a_value_that_did_not_stick_fails_the_read_back(self):
+        self.field_routes(self.values(Priority="P1", Size="S"))
+        path = self.payload(board=None)
+        code, out = self.run_op("set-fields", "--payload", path, "--number", 42, "--confirm")
+        self.assertEqual((code, out["status"]), (2, "FAILED"), out)
+        self.assertIn("issue_field.Effort", out["message"])
+
+    def test_fetch_takes_the_issue_field_over_the_board_column(self):
+        self.fake.on("issue view 42", fixture("issue-view.json"))
+        self.fake.on("api graphql", fixture("graphql-board.json"))
+        self.field_routes(self.values(Priority="P3", Size="L", Effort="opus-high"))
+        template = self.routed_template()
+        code, out = self.run_op("fetch", "--repo", REPO, "--number", 42,
+                                "--template", template, "--with-board")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out["issue_fields"], {"Priority": "P3", "Size": "L", "Effort": "opus-high"})
+        self.assertEqual((out["priority"], out["estimate"], out["fields"]["effort"]),
+                         ("P3", {"kind": "size", "value": "L"}, "opus-high"))
+        self.assertFalse({"Priority", "Size", "Effort"} & set(out["board"]))
+        resolved = json.loads(Path(template).read_text(encoding="utf-8"))["template"]
+        self.assertEqual(work_core.effort_hint(out, resolved), ("opus-high", "the issue's Effort field"))
+
+    def test_fetch_reports_fields_it_cannot_read(self):
+        self.fake.on("issue view 42", fixture("issue-view.json"))
+        self.fake.on("issue-field-values", "", rc=1, err="HTTP 404: Not Found")
+        code, out = self.run_op("fetch", "--repo", REPO, "--number", 42,
+                                "--template", self.routed_template())
+        self.assertEqual(code, 0, out)
+        self.assertIsNone(out["issue_fields"])
+        self.assertIn("404", out["issue_fields_error"])
+
+    def test_a_declared_field_needs_an_id_and_a_known_source(self):
+        errors = self.template_errors('[issue_fields.Priority]\nsource = "nope"\n')
+        self.assertIn("issue_fields.Priority.id: required", errors)
+        self.assertTrue(any(e.startswith("issue_fields.Priority.source:") for e in errors), errors)
+
+    def template_errors(self, extra: str) -> str:
+        path = self.tmp / "bad.toml"
+        path.write_text('schema = 1\nname = "bad"\ntracker = "github"\nextends = "default"\n' + extra,
+                        encoding="utf-8")
+        try:
+            ticket_template.resolve("github", self.tmp, None, str(path))
+        except ticket_template.TemplateError as exc:
+            return exc.errors
+        return []
 
 
 class ReadTests(AdapterCase):

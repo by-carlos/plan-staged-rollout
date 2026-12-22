@@ -10,6 +10,16 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Changed
+
+- **`work-issue` sets a run up in one call.** The new `work_core.py start`
+  fetches the ticket, assesses it, checks the model and effort, builds the
+  claim, searches for an open pull request, checks the clone and names the
+  branch, then prints one digest with the AI prompt in full once. The claim is
+  still its own confirmed write, and every stop is unchanged. It replaces about
+  nine separate calls, each of which re-read the whole session. The older
+  subcommands still work.
+
 ### Fixed
 
 - **Ticket evidence markers work with any line ending.** A body or comment with

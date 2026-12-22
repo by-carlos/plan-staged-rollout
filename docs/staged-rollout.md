@@ -458,7 +458,9 @@ issues link (a parent with its children, or related), and which clusters are a
 plan's worth of work, filed as a tracking issue for a later plan. Findings are
 not issues: a hundred entries may become two issues or two hundred. Closeout
 shows you that set once and files it in one batch after your yes; unattended,
-nothing is filed and the final PR shows the set as proposed.
+nothing is filed and the final PR shows the set as proposed. After a run to the
+end, the final `Merge?` question lists the new issues in full, and answering
+`merge and post as listed` files them.
 
 **One exception: a fix.** Never a feature. When SF finds a requirement, a Done
 check or a regression that fails, it can add a `Fix: …` stage before itself,

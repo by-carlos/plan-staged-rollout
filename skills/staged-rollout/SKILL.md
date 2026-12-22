@@ -986,8 +986,9 @@ proposed issue set) in the same plan-branch commit that records it `done`,
 never editing another stage's entry (a suspected duplicate is a new entry marked
 `Duplicates:`), so stages running side by side never conflict. The final
 review proposes the issue set from the whole list, and closeout files it in
-one batch after a person's yes. The template `PLAN.md`'s *Scope discipline*
-and finish step 5 define the mechanics; a plan scaffolded before
+one batch after a person's yes. A `run: to-end` run queues that set for
+its final ask, and the merge yes files it (above). The template `PLAN.md`'s
+*Scope discipline* and finish step 5 define the mechanics; a plan scaffolded before
 `PARKED.md` keeps follow-ups in its notes blocks, as before.
 
 ## The final review stage

@@ -110,7 +110,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   its own declared model and effort rewrite the proposed issue set from
   scratch; `/plan-close` presents it once and files it in one `create-issue`
   batch after a person's yes, recording where each entry went before the PR
-  body is written. Unattended runs file nothing.** — a real plan run filed
+  body is written. Unattended runs file nothing before the merge yes.** — a real plan run filed
   100+ separate, unlinked issues, many of which belonged together or were a
   plan of their own; findings are not issues. Rejected: closeout runs the
   analysis (judgement work in a gates-and-cleanup step on Sonnet/medium,
@@ -748,15 +748,18 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   every write but `pr-create` and the `on_start` status write; the driver
   moves them into a queue file outside `.plan/`, tagged with their unit, and
   refuses any target but the plan's own issues and PRs, and any token
-  format.** — an instruction not to post is a request, a refused tool call
+  format. New issues are the driver's alone (#469): before closeout it queues
+  the proposed set of `PARKED.md` as one `create-issues` item, for the plan's
+  own repository only, and the merge yes files it.** — an instruction not to post is a request, a refused tool call
   is not, and an allow list fails safe when a new way to post appears where
   a deny list does not. `--allowedTools` adds to the settings files' allow
   rules: in the denied-post check a user-level `gh issue comment` rule let
   the comment run until no settings file was loaded. The queue lives beside
   the driver's status file so it survives closeout, and the driver writes it
   from the session's spool so a session cannot tag another unit's items.
-  Rejected: a deny list over an auto-mode session (a blocklist misses what
-  it does not name); hooks (nothing a run session loads may change them);
+  Rejected: filing the proposed set from the headless closeout (nothing is
+  posted before the yes); a deny list over an auto-mode session (a blocklist
+  misses what it does not name); hooks (nothing a run session loads may change them);
   the session writing the queue itself. Not closed: a listed interpreter
   (`python3`) can still start any program, which is why the adapters queue
   under the marker rather than relying on the list alone. Revisit: if

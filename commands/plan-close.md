@@ -224,7 +224,9 @@ Work through these steps **in order**:
      filled is never filed again, so a re-run after a stop picks up only the
      rest.
    - **Unattended:** file nothing and write no `Went to:` line. The PR body
-     shows the set as *proposed, not applied*.
+     shows the set as *proposed, not applied*. In a `run: to-end` plan the
+     driver has already queued the set for this repository, and the merge yes
+     files it (*The run's final ask*, below): say so under that heading.
    - **No analysis to present.** A plan whose `## Proposed issue set` is
      empty, or that has no `PARKED.md` (scaffolded before it existed; its
      items sit under `SF`'s `closeout will list` heading), is walked flat:
@@ -457,6 +459,14 @@ Work through these steps **in order**:
      once, without the run marker, and records it in `posted.jsonl`. A
      failed item is reported with its reason, never retried; a refused merge
      posts nothing for that repository.
+     The `create-issues` item is the plan's proposed issue set, for this
+     repository only: the ask shows each new issue's title and body as they
+     will be filed, and the executor files them, links them and fills each
+     entry's `Went to:` line in `<state folder>/PARKED.md`. Report every
+     result with its link. Running the same command again files only what is
+     left, never one twice. Nothing is filed while the person's
+     `guard_tracker_creates` setting is on; file the set with `create-issue`
+     then, as for an issue the review says belongs to another repository.
    - **`don't merge`:** merge nothing and post nothing for that repository.
      Its queue stays in the state folder, outside `.plan/`, for a later
      `post` after a later merge.

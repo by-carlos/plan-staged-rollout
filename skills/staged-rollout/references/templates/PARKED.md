@@ -17,7 +17,9 @@ one, the final review (SF) included.
   (`.plan/parked-analysis.md`).
 - `/plan-close` presents that set, files it in one batch after a person's
   yes, and fills each entry's `Went to:` line before the final PR body is
-  written, so a re-run never files twice. Unattended, it files nothing.
+  written, so a re-run never files twice. Unattended, it files nothing. After
+  a `run: to-end` run the set is part of the final ask instead, and the merge
+  yes files it.
 
 Findings are not issues: 100 entries may become 2 issues or 200. -->
 

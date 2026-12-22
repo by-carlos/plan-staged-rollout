@@ -35,6 +35,10 @@ from pathlib import Path
 ENTRIES = "## Entries"
 PROPOSED = "## Proposed issue set"
 REQUIRED = ("From", "What", "Why parked")
+# SF's block per proposed issue (`parked-analysis.md`) and its closing subsections.
+PROPOSED_RE = re.compile(r"^### (P\d+)\s*[\u2014\u2013:-]+\s*(\S.*)$")
+PROPOSED_FIELDS = ("Kind", "Repository", "Absorbs", "Shared cause", "Links", "Body", "Plan outcome")
+CLOSING = ("Not proposed", "For the closeout Lessons")
 
 
 class ParkedError(Exception):
@@ -170,6 +174,109 @@ def misplaced(lines: list[str]) -> list[tuple[int, int]]:
         for s, e in blocks(lines, span[0] + 1, span[1])
         if any(has_field(lines[s:e], field) is not None for field in ("From", "Why parked"))
     ]
+
+
+def went_to(block: list[str]) -> str:
+    """What an entry's `Went to:` line says, '' while it is not filled."""
+    i = has_field(block, "Went to")
+    value = block[i].split(":**", 1)[1].strip() if i is not None else ""
+    return "" if value.startswith("<") else value
+
+
+def fields_of(block: list[str], names: tuple[str, ...]) -> dict[str, str]:
+    """A block's `- **<name>:**` fields, each with the lines under it."""
+    found: dict[str, list[str]] = {}
+    name = ""
+    for line in block[1:]:
+        m = re.match(r"- \*\*([^*]+):\*\*\s*(.*)$", line)
+        if m and m.group(1) in names:
+            name = m.group(1)
+            if name in found:
+                raise ParkedError(f"{title_of(block)!r} has two `{name}:` lines")
+            found[name] = [m.group(2)]
+        elif name:
+            found[name].append(line)
+    out = {}
+    for name, (first, *rest) in found.items():
+        margin = min((len(x) - len(x.lstrip()) for x in rest if x.strip()), default=0)
+        out[name] = "\n".join([first, *(x[margin:].rstrip() for x in rest)]).strip()
+    return out
+
+
+def proposed_issues(lines: list[str]) -> list[dict]:
+    """SF's proposed issue set: one dict per `### P<n>` block, in the order
+    written, with `id`, `title`, `kind`, `repository` ('' = the plan's own),
+    `parent` and `relates` (other ids, or existing issue references), `body`
+    (as it is filed) and `absorbs` (the entry titles it covers). Raises
+    ParkedError on a block that cannot be read whole: filing part of a set
+    would be a silent loss."""
+    span = section(lines, PROPOSED)
+    if span is None:
+        return []
+    start, end = entries_section(lines)
+    # Longest first, so a title inside a longer one is not found there too.
+    titles = sorted((title_of(lines[s:e]) for s, e in blocks(lines, start + 1, end)), key=len, reverse=True)
+    out = []
+    for s, e in blocks(lines, span[0] + 1, span[1]):
+        block = trimmed(lines[s:e])
+        if title_of(block) in CLOSING:
+            continue
+        m = PROPOSED_RE.match(block[0])
+        if not m:
+            raise ParkedError(f"{block[0]!r} is not a proposed issue (`### P<n> \u2014 <title>`)")
+        got = fields_of(block, PROPOSED_FIELDS)
+        if not got.get("Body"):
+            raise ParkedError(f"{m.group(1)} has no `- **Body:**` text")
+        if any(m.group(1) == other["id"] for other in out):
+            raise ParkedError(f"{m.group(1)} appears twice")
+        text, absorbs = got.get("Absorbs", ""), []
+        for title in titles:
+            if title in text:
+                absorbs.append(title)
+                text = text.replace(title, "\0")
+        links = got.get("Links", "")
+        parent = re.search(r"sub-issue of (P\d+)", links)
+        body = got["Body"]
+        if got.get("Plan outcome"):
+            body += f"\n\n**Plan outcome:** {got['Plan outcome']}"
+        repository = got.get("Repository", "").strip("` ")
+        out.append({"id": m.group(1), "title": m.group(2).strip(), "kind": got.get("Kind", "issue"),
+                    "repository": "" if repository.startswith("<") else repository,
+                    "parent": parent.group(1) if parent else "",
+                    "relates": re.findall(r"relates to `?(P\d+|(?:[\w.-]+/[\w.-]+)?#\d+|https://\S+/issues/\d+)", links),
+                    "body": body, "absorbs": absorbs})
+    ids = {p["id"] for p in out}
+    for p in out:
+        for other in [p["parent"], *p["relates"]]:
+            if re.fullmatch(r"P\d+", other) and (other not in ids or other == p["id"]):
+                raise ParkedError(f"{p['id']} links to {other}, which is not another proposed issue")
+    return out
+
+
+def unfiled(lines: list[str], issues: list[dict]) -> list[dict]:
+    """The proposed issues with something left to file: one whose every
+    absorbed entry says where it `Went to:` was dealt with already."""
+    start, end = entries_section(lines)
+    gone = {title_of(lines[s:e]) for s, e in blocks(lines, start + 1, end) if went_to(lines[s:e])}
+    return [p for p in issues if not p["absorbs"] or not gone.issuperset(p["absorbs"])]
+
+
+def fill_went_to(lines: list[str], where: dict[str, list[str]]) -> list[str]:
+    """The file with each named entry's `Went to:` line filled with its links.
+    A line that already says something else keeps it."""
+    out = list(lines)
+    start, end = entries_section(lines)
+    for s, e in reversed(blocks(lines, start + 1, end)):
+        block = trimmed(out[s:e])
+        links = where.get(title_of(block))
+        old = went_to(block)
+        if not links or (old and not all(x in links for x in old.split(", "))):
+            continue
+        line = f"- **Went to:** {', '.join(links)}"
+        i = has_field(block, "Went to")
+        block = [*block, line] if i is None else [*block[:i], line, *block[i + 1:]]
+        out[s:e] = [*block, *lines[s + len(trimmed(lines[s:e])):e]]
+    return out
 
 
 def cmd_append(plan_dir: Path, file: str) -> int:

@@ -26,6 +26,7 @@ be filed (a parent before its children):
 ```markdown
 ### P<n> — <issue title, plain words>
 - **Kind:** issue | parent | tracking issue for a later plan
+- **Repository:** <only for work in another repository: its `owner/name`>
 - **Absorbs:** <the title of every entry it covers>
 - **Shared cause:** <why this work piled up: the one cause the absorbed
   entries share, or the entry's own cause when it stands alone>
@@ -42,6 +43,11 @@ be filed (a parent before its children):
   `tracking issue for a later plan`. Add a line
   `- **Plan outcome:** <the outcome line, as it would be given to /plan-stages>`.
   It is filed like any other issue, not only printed.
+- **Work in another repository** gets its own block with a **Repository:**
+  line. A run to the end files issues in the plan's own repository only, so
+  that block stays in the set for a person to file.
+- **The body is filed as you write it** after a run to the end, with no layout
+  added and nobody editing it on the way: write the whole issue there.
 - **A dated entry** (a wait measured in days) keeps its date, exact check,
   pass condition and action on failure, word for word, in the **Body** of the
   issue that absorbs it.

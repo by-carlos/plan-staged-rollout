@@ -65,7 +65,8 @@ and no `[work]` key can switch one off.
   (`Post it?`), the push (`Push?`, one yes for the push, the pull request it
   opens and the ticket comment linking it), and the merge (`Merge?`, always
   its own yes). The explicit request naming the ticket is the authority for
-  the template's status writes and the `--after` dependency link only.
+  the template's status writes, the empty linked branch of section 5 and the
+  `--after` dependency link only; no commit leaves the clone before `Push?`.
   Watching the pull request's checks writes nothing and is never asked.
 - **The merge ask is always a dialog, and a run never arms keep-alive.**
   This skill never invokes a keep-alive skill (`tensei:keep-alive`), and
@@ -343,7 +344,18 @@ The digest's `before branching` lines are this section's checks, already run.
    AI prompt asks for a branch arrangement `start` does not read (an
    integration branch, a stacked branch), ask before branching.
 4. **Branch.** Run the digest's `branch` commands with `<type>` replaced by
-   one of `feat|fix|docs|refactor|test|chore|perf|build|ci`.
+   one of `feat|fix|docs|refactor|test|chore|perf|build|ci`. For a GitHub
+   issue, `gh issue develop` first creates the branch on GitHub, with no
+   commits of its own, so the issue shows it before a pull request exists.
+   Run the steps one at a time, since the count picks the last one:
+   - **0 commits:** switch to the linked branch, even when the link command
+     reported an error after creating it.
+   - **More than 0:** an earlier run's work is there. Ask `Resume?` as in
+     step 2; "Start fresh" needs another branch name.
+   - **No such remote branch:** the link failed (no write access, an older
+     host). Say so in one line with the error, branch in the clone only, and
+     carry on; the link command is not retried. If the fetch itself failed,
+     stop instead: nothing is known about the remote.
 
 ## 6. Resume (`--resume`)
 
@@ -416,8 +428,8 @@ Fix what the gap check finds, or name it in the merge ask.
    7's checks found. Then ask, header `Push?`, options
    "Push and open the PR (Recommended)" / "Not yet". When the effort will be
    lowered (below), the question says so: "the session's effort drops to low
-   for the closing steps and stays low until new work starts". On "Not yet", the branch
-   stays local; go to section 9's no-merge ending.
+   for the closing steps and stays low until new work starts". On "Not yet", the commits
+   stay local; go to section 9's no-merge ending.
 2. **Lower the effort for the close**, in the desktop app only, since what is
    left is mechanical. Load
    `select:mcp__ccd_session_mgmt__set_session_effort` with `ToolSearch`, note
@@ -731,6 +743,7 @@ plan is the whole answer.
 | Working directory is not a clone of the target repo | Ask for the clone's path. Never clone or add a worktree unasked. |
 | Dirty working tree | Stop and list it. Never stash. |
 | Open pull request already exists | `Resume?` question. Never a second branch on top. |
+| `gh issue develop` fails | Fetch and look: use the branch if it was created, else branch in the clone only and say so in one line. |
 | `--resume` finds nothing | Say so, then `How?`: work it fresh, or stop. |
 | Status write `skip`, or not `VERIFIED` | One line; the work continues. |
 | Unrouted repo and the template says to stop | One question for the board number, then `status --board N`. |

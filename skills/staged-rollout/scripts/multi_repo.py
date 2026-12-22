@@ -45,6 +45,10 @@ NO_VALUE = {"", "—", "-", "–"}
 STAGE_RE = re.compile(r"^(S\d+[a-z]?|SF)\b")
 # scp-style git URL: user@host:path (no scheme).
 SCP_RE = re.compile(r"^(?P<user>[^@/:]+)@(?P<rest>[^/:]+:.*)$")
+# The same without its user: host:path. Two letters at least before the colon,
+# so a Windows path (`C:/work`) is not one, and no `//` after it, so neither
+# is any URL with a scheme.
+SCP_HOST_RE = re.compile(r"^(?P<host>[A-Za-z0-9][A-Za-z0-9.-]+):(?!//)/?(?P<path>[^\\]+)$")
 
 
 class PlanFormatError(ValueError):
@@ -96,6 +100,15 @@ def strip_userinfo(url):
         return urlunsplit((parts.scheme, host, parts.path, parts.query, parts.fragment))
     m = SCP_RE.match(url)
     return m.group("rest") if m else url
+
+
+def https_form(url):
+    """`url` without userinfo, an scp-style one (`[user@]host:owner/repo`)
+    rewritten to the `https://host/owner/repo` it names; any other form as it
+    is. For comparing only: the plan and git keep the URL as written."""
+    url = strip_userinfo(url)
+    m = SCP_HOST_RE.match(url)
+    return f"https://{m.group('host')}/{m.group('path')}" if m else url
 
 
 def check_name(name):
@@ -257,9 +270,10 @@ def parse_records(ledger_text):
 
 
 def repo_slug(url):
-    """(host, owner, repo) of a hosted https URL, lower-cased, `.git` dropped;
-    None when the URL names no such repository (a local path, say)."""
-    parts = urlsplit(strip_userinfo(url))
+    """(host, owner, repo) of a hosted https or scp-style URL, lower-cased,
+    `.git` dropped; None when the URL names no such repository (a local path,
+    say)."""
+    parts = urlsplit(https_form(url))
     bits = [b for b in parts.path.split("/") if b]
     if parts.scheme not in ("https", "http") or not parts.netloc or len(bits) != 2:
         return None
@@ -331,9 +345,10 @@ def find_branch(clone, slug, sid, run=subprocess.run):
 
 def same_remote(a, b):
     """True when two remote URLs name the same repository: userinfo, case of
-    scheme and host, a trailing `/` and `.git` ignored; local paths resolved."""
+    scheme and host, a trailing `/` and `.git` ignored; an scp-style URL is
+    the https one it names; local paths resolved."""
     def norm(url):
-        url = strip_userinfo(url).rstrip("/")
+        url = https_form(url).rstrip("/")
         url = url.removesuffix(".git")
         parts = urlsplit(url)
         if parts.scheme and parts.netloc:

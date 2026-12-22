@@ -301,6 +301,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
 import artifacts_check as ac  # noqa: E402
 import critical_paths as cp  # noqa: E402
 import multi_repo as mr  # noqa: E402
+import parked as pk  # noqa: E402
 import run_review as rr  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
@@ -1370,14 +1371,24 @@ def read_spool(path: Path) -> list:
     return items
 
 
-def queue_entry(item, unit: str, own: set[tuple[str, int]]) -> tuple[dict | None, str | None]:
+def queue_entry(item, unit: str, own: set[tuple[str, int]], home: str = "") -> tuple[dict | None, str | None]:
     """One queued write as the driver records it, or why it is refused. Only
     the plan's own issues and PRs can be targeted, and an item carrying a
     token format is never queued (D-16). The unit is the driver's, never the
-    session's own claim."""
+    session's own claim. New issues (`create-issues`, #469) come from the
+    driver alone (`queue_issues`), into `home`, the plan's own repository."""
     if not isinstance(item, dict):
         return None, "an unreadable queue line"
     op = str(item.get("op") or "write")
+    if op == rr.CREATE_ISSUES:
+        repo = str(item.get("repo") or "").lower()
+        if not home or repo != home:
+            return None, f"{op} in {repo or 'no named repository'}: new issues go into the plan's own repository only"
+        text = rr.issues_text(item["issues"])
+        hits = token_hits(text)
+        if hits:
+            return None, f"{op} in {repo}: carries a token format ({', '.join(hits)})"
+        return {"unit": unit, "target": repo, "op": op, "text": text, "issues": item["issues"], "queued": now()}, None
     repo, number = str(item.get("repo") or "").lower(), item.get("number")
     try:
         number = int(number) if number is not None else None
@@ -3024,10 +3035,57 @@ class Driver:
                 self.park(sid, f"found unclear mid-run: {c['why']}; not started")
         return kept
 
+    def home_name(self) -> str:
+        """The plan's own repository as `owner/name`, '' when `gh` cannot say."""
+        r = self.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
+        return (r.stdout or "").strip().lower() if r.returncode == 0 else ""
+
+    def queue_issues(self) -> None:
+        """Queue the final review's proposed issue set as one `create-issues`
+        item (#469), before closeout: the final ask shows each issue in full,
+        and `run_review.py post` files them after the merge yes. An issue for
+        another repository stays in the proposed set for a person to file. The
+        copy of `PARKED.md` kept here is the one whose `Went to:` lines are
+        filled, since closeout may remove `.plan/`."""
+        text = self.source.read(rr.PARKED_FILE) if self.source is not None else None
+        path = self.dir / QUEUE_FILE
+        waiting = rr.load_jsonl(path)
+        kept = [i for i in waiting if i.get("op") != rr.CREATE_ISSUES]
+        if len(kept) != len(waiting):  # an earlier settling's copy: the set may have been rewritten since
+            path.unlink()
+            append_queue(path, kept)
+        if text is None:
+            return
+        self.step("queuing the proposed issues")
+        lines, refused, entry = text.splitlines(), [], None
+        try:
+            issues = pk.unfiled(lines, pk.proposed_issues(lines))
+        except pk.ParkedError as e:
+            issues, refused = [], [f"the proposed issue set could not be read, so none of it is queued: {e}"]
+        home = self.home_name() if issues else ""
+        filed = rr.filed_issues(rr.load_jsonl(self.dir / rr.POSTED_FILE))
+        away = [i for i in issues if i["repository"] and i["repository"].lower() not in (home, rr.HOME)]
+        refused += [f"new issue {i['id']} ({i['title']}) is for {i['repository']}: it stays in the proposed "
+                    "set for a person to file" for i in away]
+        mine = [i for i in issues if i not in away]
+        if rr.left_to_file({"target": home, "issues": mine}, filed):
+            gone = {i["id"] for i in away}  # nothing here can link to an issue that is not filed
+            mine = [{**i, "parent": "" if i["parent"] in gone else i["parent"],
+                     "relates": [r for r in i["relates"] if r not in gone]} for i in mine]
+            entry, why = queue_entry({"op": rr.CREATE_ISSUES, "repo": home, "issues": mine}, "closeout", set(), home)
+            refused += [why] if why else []
+        if entry:
+            append_queue(path, [entry])
+            rr.write_atomic(self.dir / rr.PARKED_FILE, text)
+            self.state["queue_file"] = str(path)
+            self.event(f"queued {len(mine)} proposed issue{'s' if len(mine) > 1 else ''} for the final ask")
+        self.state.setdefault("queue_refused", []).extend({"unit": "closeout", "why": w} for w in refused)
+        for w in refused:
+            self.event(f"queue refused: {w}")
+
     def own_targets(self, source: PlanSource) -> set[tuple[str, int]]:
         """The plan's own issues (stage `Issue:` lines) and PRs, as (repo, number)."""
-        r = self.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
-        repo = (r.stdout or "").strip().lower() if r.returncode == 0 else ""
+        repo = self.home_name()
         own: set[tuple[str, int]] = set()
         for name in index_files(source.read("PLAN.md") or "").values():
             target = stage_issue_target(source.read(name) or "", repo)
@@ -3289,6 +3347,7 @@ class Driver:
             done += "parked " + "; ".join(f"{p['id']} ({p['why']})" for p in self.parked.values()) + "; "
         if pick["complete"] and self.to_end:  # closeout runs by itself, then one Merge? per repository (D-7)
             repos = [r["repo"] for r in rr.repositories(self.source.read("PLAN.md") or "")]
+            self.queue_issues()
             # The final review is published before closeout, which copies it into the PR body.
             self.review("stopped:plan-complete", final_state(*self.view, self.blockers) if self.view else None)
             self.reviewed = True

@@ -38,6 +38,13 @@ elsewhere. See 0.4.0 for the split.
   request carries the `Closes` lines of its own repository's issues, where one
   body used to hold them all. Before, a batch refused any issue of another
   repository.
+- **A run to the end files its proposed issues after the merge yes.** The final
+  `Merge?` question for the plan's own repository now lists the issues the
+  final review proposed, each with its full title and body, and `merge and post
+  as listed` files them, links them and records where each piece of parked work
+  went. Running the step again files nothing twice, and an issue for another
+  repository stays in the proposed set for a person. Before, nothing filed them
+  unless someone remembered.
 
 ### Fixed
 

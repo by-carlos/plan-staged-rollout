@@ -122,14 +122,6 @@ def _gh_json(row, cmd, run):
         raise mr.StageStop(f"repo {row['name']}: `{' '.join(cmd)}` gave no JSON") from None
 
 
-def gh_repo(row):
-    """`host/owner/name` for `gh --repo`, from the row URL."""
-    slug = mr.repo_slug(row["url"])
-    if slug is None:
-        raise mr.StageStop(f"repo {row['name']}: cannot tell a PR's repository from url {row['url']!r}")
-    return "/".join(slug)
-
-
 def default_branch(row, clone, run=subprocess.run):
     """The default branch of the clone's `origin`: `origin/HEAD` when set,
     else asked of the remote. Raises StageStop when neither answers."""
@@ -190,7 +182,7 @@ def stage_blockers(home, plan_text, ledger_text, slug, repos, run=subprocess.run
         if not st["merged"]:
             out.append(f"{sid}: its PR {rec['pr']} in repo {rec['repo']} is {st['state'].lower()}, not merged")
     for row in repos:
-        listed = _gh_json(row, ["gh", "pr", "list", "--repo", gh_repo(row), "--base", f"plan-{slug}",
+        listed = _gh_json(row, ["gh", "pr", "list", "--repo", mr.gh_repo(row), "--base", f"plan-{slug}",
                                 "--state", "open", "--json", "url,headRefName"], run) or []
         for pr in listed:
             out.append(f"repo {row['name']}: stage PR {pr.get('url')} ({pr.get('headRefName')}) "
@@ -214,7 +206,7 @@ def repo_action(row, clone, slug, recorded, run=subprocess.run):
                            f"{CLOSE_HEADING} row to open a new one")
     n = ahead(row, clone, slug, default, run=run)
     item["ahead"] = n
-    listed = _gh_json(row, ["gh", "pr", "list", "--repo", gh_repo(row), "--head", f"plan-{slug}",
+    listed = _gh_json(row, ["gh", "pr", "list", "--repo", mr.gh_repo(row), "--head", f"plan-{slug}",
                             "--base", default, "--state", "all", "--json", "url,state,mergedAt"], run) or []
     open_ = [p for p in listed if str(p.get("state", "")).upper() == "OPEN"]
     merged = [p for p in listed if str(p.get("state", "")).upper() == "MERGED" or p.get("mergedAt")]

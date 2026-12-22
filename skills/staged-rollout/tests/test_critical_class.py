@@ -439,11 +439,11 @@ class DriverCritical(DriverBase):
         self.assertEqual(self.launch_env(), {"S0": None})
         self.assertEqual(self.gh.merged, [])
 
-    def test_the_driver_lands_home_stages_of_a_to_end_run_only(self):
+    def test_the_driver_lands_every_stage_of_a_to_end_run_only(self):
         home, other = {"id": "S0"}, {"id": "S1", "repo": "client"}
         self.assertTrue(prl.driver_lands(home, True))
         self.assertFalse(prl.driver_lands(home, False))
-        self.assertFalse(prl.driver_lands(other, True))  # `land` reads the home repository only
+        self.assertTrue(prl.driver_lands(other, True))  # in its own repository (test_sibling_landing.py)
         self.assertFalse(prl.driver_lands(other, False))
 
     def branch_with(self, name, rel):

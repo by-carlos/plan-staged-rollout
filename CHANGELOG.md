@@ -23,6 +23,13 @@ elsewhere. See 0.4.0 for the split.
   files another stage of the same plan lists in its `## Artifacts`, are no
   longer named as `outside`, so a note there means something unexpected. A
   stage's edit to a file another stage owns is not named either.
+- **A run to the end lands stages in every repository of the plan.** The local
+  driver checks a stage in another repository against that repository's own
+  critical list, frozen at the run's start like home's, and merges its stage
+  pull request there. A stage that touches a critical path is parked with its
+  pull request open. When the repository's list cannot be read, the stage is
+  not started and is listed as a blocker (`critical-unread`). Before, every
+  such stage was set aside for a person.
 
 ### Fixed
 

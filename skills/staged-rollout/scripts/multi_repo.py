@@ -281,6 +281,14 @@ def repo_slug(url):
     return parts.netloc.lower(), bits[0].lower(), name.lower()
 
 
+def gh_repo(row):
+    """`host/owner/name` for `gh --repo`, from the row URL."""
+    slug = repo_slug(row["url"])
+    if slug is None:
+        raise StageStop(f"repo {row['name']}: cannot tell a PR's repository from url {row['url']!r}")
+    return "/".join(slug)
+
+
 def check_pr_link(row, pr_url):
     """Raise StageStop unless `pr_url` is a pull request of the row's repo."""
     m = PR_RE.fullmatch(pr_url)

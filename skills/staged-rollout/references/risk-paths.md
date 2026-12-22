@@ -78,6 +78,13 @@ and the owner's sources, and builds the list again from that record on every
 check and on `--resume`. A `Critical:` line edited after the start, or a
 default branch that moves, changes nothing until the next fresh run.
 
+**One list per repository.** In a plan with a `## Repositories` table, a stage
+is held to the list of the repository it changes: the plugin's, the plan's and
+the owner's lines, and the root `CLAUDE.md` of that repository on its own
+default branch. The home repository's `CLAUDE.md` never applies to another
+one, because the paths differ. A repository whose list cannot be read has its
+stages set aside as blockers, and nothing of theirs is merged.
+
 **Classing a unit.** A unit's `gate` decides first: `live` or `human` is
 critical; `auto` or `local` is standard unless a path its `## Artifacts`
 names matches the list; anything else is unclear. An unclear unit defaults to

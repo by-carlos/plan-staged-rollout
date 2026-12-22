@@ -45,6 +45,12 @@ elsewhere. See 0.4.0 for the split.
   went. Running the step again files nothing twice, and an issue for another
   repository stays in the proposed set for a person. Before, nothing filed them
   unless someone remembered.
+- **Planning asks for a real check where a design assumes how a tool behaves.**
+  When a frozen decision rests on unverified behaviour of an outside tool or
+  service, `/plan-stages` gives the stage that builds on it an acceptance check
+  that runs the real thing, or has the stage say why that is impossible and who
+  verifies it. The plan review looks for a missing one. Plans already running
+  are unchanged.
 
 ### Fixed
 

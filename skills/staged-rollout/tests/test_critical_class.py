@@ -18,6 +18,7 @@ Run from the repo root:
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -267,7 +268,7 @@ FAKE = textwrap.dedent('''\
                       "permissionMode": args[args.index("--permission-mode") + 1],
                       "model": "claude-" + model + "-5-5"}), flush=True)
     files = json.loads(os.environ.get("FAKE_FILES", "{}")).get(stage, {"notes/" + stage + ".txt": "x"})
-    branch = "plan-crit-s" + stage[1:].lower()
+    branch = "plan-crit-s" + stage[1:].lower() + json.loads(os.environ.get("FAKE_REDO", "{}")).get(stage, "")
     tree = tempfile.mkdtemp()
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run(git + ["worktree", "add", "-q", "-b", branch, tree, "plan-crit"], check=True)
@@ -301,7 +302,8 @@ class FakeGh:
             branch = cmd[cmd.index("--head") + 1]
             tip = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", branch],
                                  check=False, capture_output=True, text=True).stdout.strip()
-            number = int(branch.rsplit("-s", 1)[1]) + 100 if branch[-1].isdigit() else 199
+            named = re.search(r"-s(\d+)(?:-redo-(\d+))?$", branch)  # S0 -> 100, its redo 2 -> 2100
+            number = int(named[1]) + 100 + 1000 * int(named[2] or 0) if named else 199
             return ok(json.dumps([{"number": number, "url": f"https://example.invalid/pull/{number}",
                                    "headRefOid": tip}] if tip else []))
         if cmd[:3] == ["gh", "pr", "view"]:
@@ -340,10 +342,10 @@ class DriverBase(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def drive(self, files=None, resume=None, gh_state="CLEAN"):
+    def drive(self, files=None, resume=None, gh_state="CLEAN", redo=None):
         env = {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "", "CLAUDE_CONFIG_DIR": str(self.config),
                "CLAUDE_STAGE_MAX_PARALLEL": "1", "FAKE_STARTED": str(self.started),
-               "FAKE_FILES": json.dumps(files or {})}
+               "FAKE_FILES": json.dumps(files or {}), "FAKE_REDO": json.dumps(redo or {})}
         with mock.patch.dict(os.environ, env):
             driver = prl.Driver(self.repo, dict(os.environ), launcher_argv=[sys.executable, str(self.fake)],
                                 grace_seconds=0)
@@ -443,6 +445,38 @@ class DriverCritical(DriverBase):
         self.assertFalse(prl.driver_lands(home, False))
         self.assertFalse(prl.driver_lands(other, True))  # `land` reads the home repository only
         self.assertFalse(prl.driver_lands(other, False))
+
+    def branch_with(self, name, rel):
+        """A stage branch left by an earlier attempt, changing one file."""
+        run_git(self.repo, "checkout", "-q", "-b", name)
+        path = self.repo / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("old\n", encoding="utf-8")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", name)
+        run_git(self.repo, "checkout", "-q", "plan-crit")
+
+    def test_a_redone_stage_lands_from_its_newest_redo_branch(self):
+        # The earlier attempts touch a critical path: checking one would park the stage.
+        for name in ("plan-crit-s0", "plan-crit-s0-redo-2", "plan-crit-s0-redo-9"):
+            self.branch_with(name, "billing/old.py")
+        _, state = self.drive(files={"S0": {"app.py": "redone\n"}}, redo={"S0": "-redo-10"})
+        self.assertEqual(self.gh.merged, [10100])  # redo 10, not redo 9 or the first branch
+        listed = [c[c.index("--head") + 1] for c in self.gh.calls if c[:3] == ["gh", "pr", "list"] and "--head" in c]
+        self.assertEqual(listed, ["plan-crit-s0-redo-10"])
+        merge = next(c for c in self.gh.calls if c[:3] == ["gh", "pr", "merge"])
+        tip = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "plan-crit-s0-redo-10"], check=True,
+                             capture_output=True, text=True).stdout.strip()
+        self.assertEqual(merge[merge.index("--match-head-commit") + 1], tip)
+        s0 = next(s for s in state["stages"] if s["id"] == "S0")
+        self.assertEqual(s0["outcome"], "merged")
+        self.assertNotIn("parked", state)
+
+    def test_a_redo_touching_a_critical_path_is_parked_though_the_first_branch_was_clean(self):
+        self.branch_with("plan-crit-s0", "notes/old.txt")
+        _, state = self.drive(files={"S0": {"billing/charge.py": "y\n"}}, redo={"S0": "-redo-1"})
+        self.assertEqual(self.gh.merged, [])
+        self.assertEqual([p["id"] for p in state["parked"]], ["S0"])
 
     def test_red_checks_leave_the_pr_unmerged(self):
         line, state = self.drive(gh_state="DIRTY")

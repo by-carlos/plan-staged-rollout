@@ -53,7 +53,8 @@ names every unclear unit: a stage whose `gate` is not one the driver knows,
 or a standard gate whose `## Artifacts` name a critical path. Unclear units
 are left for a person as `gate: human` and never started; one found unclear
 mid-run is parked. A stage session opens its stage PR and leaves it; once
-it ends, the driver checks the pushed branch with `git diff --no-renames
+it ends, the driver checks the pushed branch (the newest `-redo-<K>` one when
+the stage was done again) with `git diff --no-renames
 --name-status <merge-base>..<head>` against the frozen list. A match leaves
 the PR open and parks the stage with one result line naming the path; no
 match and green required checks, and the driver squash-merges the PR into
@@ -1432,6 +1433,13 @@ def stage_heads(repo: Path, plan_branch: str, stage_id: str) -> dict[str, str]:
         r = git(repo, "for-each-ref", "--format=%(objectname)\t%(refname)", "refs/heads")
     heads = (line.split("\t", 1) for line in r.stdout.splitlines() if "\t" in line)
     return {ref.strip(): sha for sha, ref in heads if want.match(ref.strip())}
+
+
+def landing_branch(heads: dict[str, str], first: str) -> str:
+    """The stage branch to land: the newest redo (`-redo-<K>`, highest K) among
+    `stage_heads`, else `first`, the stage's own `<plan>-s<N>`."""
+    redos = [(int(m.group(1)), ref) for ref in heads if (m := re.search(r"-redo-(\d+)$", ref))]
+    return max(redos)[1].removeprefix("refs/heads/") if redos else first
 
 
 def stage_clone(repo: Path, plan_branch: str, stage_id: str, plan_text: str | None,
@@ -3039,9 +3047,11 @@ class Driver:
     def land(self, sid: str, record: dict) -> str:
         """Check a stage's pushed branch against the frozen list, then
         squash-merge its stage PR into the plan branch when the check passes
-        and its required checks are green. `merged`, `parked`, or why neither."""
-        branch = f"{self.branch}-s{stage_arg(sid).lower()}"
+        and its required checks are green. A stage done again lands from its
+        newest redo branch. `merged`, `parked`, or why neither."""
         self.step(f"finding {sid}'s stage PR")
+        branch = landing_branch(stage_heads(self.repo, self.branch, sid),
+                                f"{self.branch}-s{stage_arg(sid).lower()}")
         r = self.gh("pr", "list", "--head", branch, "--base", self.branch, "--state", "open",
                     "--json", "number,url,headRefOid", "--limit", "5")
         try:

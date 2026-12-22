@@ -501,8 +501,12 @@ EVIDENCE_PLACEHOLDER = "[untrusted evidence block removed]"
 
 
 def strip_evidence(text: str) -> tuple[str, int, bool]:
-    """(text without its evidence blocks, block count, unterminated flag)."""
-    text = text or ""
+    """(text without its evidence blocks, block count, unterminated flag).
+
+    The returned text has LF line endings: `$` in the marker patterns matches
+    only before a LF, and trackers may return CRLF or CR.
+    """
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
     out, pos, count, unterminated = [], 0, 0, False
     while True:
         begin = EVIDENCE_BEGIN_RE.search(text, pos)

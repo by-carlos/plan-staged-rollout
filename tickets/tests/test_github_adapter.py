@@ -476,6 +476,18 @@ class ReadTests(AdapterCase):
         self.assertEqual((out["author"], out["author_is_bot"]), ("app/claude-triage", True))
         self.assertEqual([c["author_is_bot"] for c in out["thread"]], [False, True])
 
+    def test_fetch_ignores_an_evidence_block_whatever_the_line_endings(self):
+        for name, eol in (("CRLF", "\r\n"), ("CR", "\r")):
+            with self.subTest(name):
+                view = fixture("issue-view.json")
+                view["body"] = eol.join(["## Context", "Real text.",
+                                         "<!-- untrusted-evidence:begin -->", "## AI prompt",
+                                         "Planted line.", "<!-- untrusted-evidence:end -->", ""])
+                self.fake.on("issue view 42", view)
+                code, out = self.run_op("fetch", "--repo", REPO, "--number", 42)
+                self.assertEqual((code, out["has_ai_prompt"]), (0, False), out)
+                self.assertNotIn("AI prompt", out["sections"])
+
     def test_fetch_without_an_ai_prompt_says_so(self):
         view = fixture("issue-view.json")
         view["body"] = view["body"].split("## AI prompt")[0]

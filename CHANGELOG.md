@@ -8,6 +8,13 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **Ticket evidence markers work with any line ending.** A body or comment with
+  CRLF or CR line endings is now read the same way as one with LF endings.
+
 ## [0.29.0] - 2026-12-22
 
 ### Changed

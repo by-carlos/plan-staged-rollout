@@ -150,6 +150,19 @@ class AssessTests(unittest.TestCase):
             {"where": "comment 2", "author": "octocat", "bot": False,
              "evidence_blocks": 1, "unterminated": True}])
 
+    def test_evidence_blocks_are_found_whatever_the_line_endings(self):
+        for name, eol in (("LF", "\n"), ("CRLF", "\r\n"), ("CR", "\r")):
+            with self.subTest(name):
+                body = eol.join(["before", "<!-- untrusted-evidence:begin -->", "planted",
+                                 "<!-- untrusted-evidence:end -->", "after"])
+                t = ticket("github-act.json")
+                t["thread"] = [{"author": "octocat", "body": body}]
+                self.assertEqual(wc.assess(t, DEFAULT_GH)["untrusted"], [
+                    {"where": "comment 1", "author": "octocat", "bot": False,
+                     "evidence_blocks": 1, "unterminated": False}])
+                self.assertEqual(wc.core.strip_evidence(body),
+                                 ("before\n[untrusted evidence block removed]\nafter", 1, False))
+
     def test_closed_ticket_is_flagged(self):
         t = ticket("jira-act.json")
         t["state"] = "Done"

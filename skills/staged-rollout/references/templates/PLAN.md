@@ -148,7 +148,7 @@ skill's `scripts/multi_repo.py`.
 | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... |
 | SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h | |
 
-Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
+Plan flags: `run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
 
 Plan estimate: summed <lo>–<hi>h · elapsed <lo>–<hi>h
 

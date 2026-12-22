@@ -60,7 +60,10 @@ match and green required checks, and the driver squash-merges the PR into
 the plan branch itself (`--match-head-commit`, so only the checked head can
 land) and schedules on as if the row read `done`; the next stage session's
 preflight records that row. A stage in another repository is not merged
-this way.
+this way. The session is told at launch: `PSR_DRIVER_MERGES=1` is in its
+environment exactly when the driver will land the stage, so it never has to
+infer that from plan or plugin files, which can describe another version than
+the driver that is running.
 
 Running to the end (D-6). A plan whose flags line reads `run: to-end` (read
 by `run_to_end()` alone) does not stop at a stage that ends short of `done`
@@ -321,10 +324,12 @@ ALLOWED_TOOLS = (
     "Bash(gh issue view *)", "Bash(gh issue list *)", "Bash(gh auth status *)", "Bash(gh repo view *)",
     "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)",
     "Bash(sort *)", "Bash(diff *)", "Bash(mkdir *)",
+    "Bash(printenv PSR_DRIVER_MERGES)",  # this one variable: who merges the stage PR
 )
 EMPTY_MCP = '{"mcpServers":{}}'
 RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes
 QUEUE_SPOOL_VAR = "PSR_QUEUE_SPOOL"  # where they append them, for the driver to read after the unit
+DRIVER_MERGES_VAR = "PSR_DRIVER_MERGES"  # `1` when this driver lands the stage's PR (`driver_lands`)
 PROTECTED = {"main", "master", "release", "trunk", "develop"}
 MIN_VERSION = (2, 1, 268)
 IDLE_MINUTES = 15
@@ -1268,6 +1273,14 @@ def closeout_stage() -> dict:
     model, effort = (m.group(1), m.group(2)) if m else ("sonnet", "medium")
     return {"id": "closeout", "name": "closeout", "depends": [], "model": model, "effort": effort,
             "gate": "auto"}
+
+
+def driver_lands(stage: dict, to_end: bool) -> bool:
+    """Whether this driver merges the stage's PR itself (`Driver.land`): under
+    `run: to-end`, for a stage in the home repository. The one answer: the
+    launch passes it to the session (`PSR_DRIVER_MERGES`), and `classify`
+    acts on it, so the two cannot disagree."""
+    return to_end and not stage.get("repo")
 
 
 def to_end_conf(conf: dict) -> dict:
@@ -2570,6 +2583,9 @@ class Driver:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
         env.pop("PSR_IGNORE_USAGE", None)  # only this run's flag decides it
+        env.pop(DRIVER_MERGES_VAR, None)   # nor may an inherited value say who merges
+        if driver_lands(stage, bool(conf.get("to_end"))):
+            env[DRIVER_MERGES_VAR] = "1"
         if self.ignore_gate:  # no wrap-up either: the stage runs to the real limit
             env["PSR_IGNORE_USAGE"] = "1"
         if conf.get("to_end"):  # its ticket adapters queue their writes there (D-5)
@@ -2743,7 +2759,7 @@ class Driver:
             limit_runs.pop(sid, None)
             self.ended.discard(sid)
             return
-        if self.to_end and result == "stage-stopped" and pushed and not record.get("repo"):
+        if result == "stage-stopped" and pushed and driver_lands(stage, self.to_end):
             landed = self.land(sid, record)
             if landed == "merged":
                 record["outcome"] = "merged"

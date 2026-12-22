@@ -8,6 +8,16 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`work-issue` links its branch to the GitHub issue.** The branch is now
+  created with `gh issue develop`, so the issue shows it before a pull request
+  exists. This puts an empty branch on GitHub when the work starts; commits
+  still wait for the `Push?` yes. When the link cannot be made, the run says so
+  and branches in the clone as before. Jira tickets are unchanged.
+
 ## [0.30.0] - 2026-12-22
 
 ### Changed

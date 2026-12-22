@@ -961,6 +961,16 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   ticket text (a small share of a session). Revisit: if a digest gets too big
   for one tool output. Source: by-carlos/claude-lab#444
 
+- **`work-issue` creates a GitHub issue's branch with `gh issue develop`, before
+  `Push?`; if that fails it branches in the clone and carries on.** — the
+  issue then shows its branch from the start. The branch carries no commits, so
+  naming the ticket is enough authority for it, as for the status write;
+  commits still wait for `Push?`. The link is a convenience, so losing it never
+  stops the work. Rejected: `--checkout`, because `gh` has no directory option
+  and would switch whatever repo the session sits in; and stopping on a failed
+  link, which would block users without write access. Revisit: if users object
+  to an empty branch appearing before the push. Source: by-carlos/claude-lab#442
+
 - **GitHub features newer than `gh` 2.46.0 are reached through `gh api`, not
   a newer subcommand flag or `--json` field.** — Debian 13 ships 2.46.0,
   which rejects `stateReason` and `--add-blocked-by`, and a watch that hid

@@ -1072,8 +1072,7 @@ def start(args) -> tuple[int, str | dict]:
             head.append(f"branch: {one_line(exc)}; build it with `work branch`")
         else:
             head.append(f"branch (section 5; replace <type> with one of {', '.join(BRANCH_TYPES)}): "
-                        f"git -C \"{clone}\" fetch origin && git -C \"{clone}\" switch -c "
-                        f"\"{name}\" origin/{base or '<base>'}")
+                        + branch_commands(ref, repo, clone, name, base or "<base>"))
 
     if size["read"] == "digest":
         head.append(f"thread: {size['comments']} comments, {size['chars']} characters: read it through "
@@ -1096,6 +1095,24 @@ def start(args) -> tuple[int, str | dict]:
     digest = "\n".join(head) + "\n"
     (run / "digest.md").write_text(digest, encoding="utf-8")
     return EXIT_OK, digest
+
+
+def branch_commands(ref: dict, repo: str, clone: str, name: str, base: str) -> str:
+    """The branch step's commands. A GitHub issue's branch is created on GitHub,
+    linked to the issue, then checked out in the clone. `gh issue develop` has no
+    directory option, so its own --checkout could switch the wrong repo."""
+    git = f'git -C "{clone}"'
+    plain = f'{git} switch -c "{name}" origin/{base}'
+    if ref["tracker"] != "github":
+        return f"{git} fetch origin && {plain}"
+    where = "" if repo.lower() == ref["repo"].lower() else f" --branch-repo {repo}"
+    return "".join(f"\n  - {step}" for step in (
+        f'link: gh issue develop {ref["number"]} --repo {ref["repo"]}{where} --name "{name}" --base "{base}"',
+        f"fetch, whether or not that worked: {git} fetch origin",
+        f'count its commits: {git} rev-list --count "origin/{base}..origin/{name}"',
+        f'0: {git} switch -c "{name}" --track "origin/{name}"',
+        "more than 0: earlier work is on that branch; ask `Resume?`",
+        f"no such remote branch (the link failed): {plain}"))
 
 
 def claim_line(template: dict, template_path: Path, tracker: str, repo: str, key: str, ref: dict,

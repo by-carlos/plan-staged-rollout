@@ -427,7 +427,14 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   in a plain terminal, per-model weekly limits. The thresholds are starting
   values. `run --ignore-usage-gate` starts what the gate would hold, only
   when the user asks, and the final `STATUS:` line names those stages; it
-  is the person's call to spend the window, never the driver's. Revisit: if
+  is the person's call to spend the window, never the driver's. (amended
+  2026-12-22, #483) The override also covers the wrap-up: the driver sets
+  `PSR_IGNORE_USAGE` for every stage and `effortlog.py check` then ignores
+  usage readings, so a stage runs to the real limit; starting a stage only
+  for it to wrap up a minute later finished nothing. A stage cut off there
+  has no handoff note. Rejected: a second flag for the wrap-up; only
+  withholding `PSR_USAGE_FILE`, which leaves desktop `/stage-run` free to
+  read `get_usage` and pass the readings itself. Revisit: if
   a stage still runs past the limit with the gate on, or if Claude Code
   gives scripts a usage command. Source: #305, #375
 - **The local runner keeps its status file and logs in the clone's git

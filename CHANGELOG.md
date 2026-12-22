@@ -10,6 +10,13 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Changed
+
+- **`/plan-run-local`'s `--ignore-usage-gate` now also skips the wrap-up.** A
+  stage started under the override is no longer told to save its work and stop
+  near the 5-hour or weekly limit; it runs until it finishes or hits the limit.
+  A stage cut off there leaves no handoff note.
+
 ### Added
 
 - **A local plan run can be asked to stop cleanly.** Tell the session running

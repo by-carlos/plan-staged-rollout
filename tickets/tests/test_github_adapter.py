@@ -566,6 +566,18 @@ class IssueFieldTests(AdapterCase):
         self.assertIn("issue_fields.Priority.id: required", errors)
         self.assertTrue(any(e.startswith("issue_fields.Priority.source:") for e in errors), errors)
 
+    def test_the_suggested_block_in_the_default_template_works(self):
+        text = ticket_template.DEFAULT_PATH.read_text(encoding="utf-8")
+        block = "\n".join(re.findall(r"^#(\S.*)$", text, re.M))
+        self.assertEqual(self.template_errors(block), [])
+        resolved, _ = ticket_template.validate_template(self.tmp / "bad.toml", "github")
+        self.assertEqual({n: s["source"] for n, s in resolved["issue_fields"].items()},
+                         {"Priority": "priority", "Size": "size", "Effort": "effort"})
+        for tier in resolved["fields"]["effort"]["values"]:
+            self.assertTrue(work_core.parse_tier(tier)["ok"], tier)
+        default, _ = ticket_template.validate_template("default", "github")
+        self.assertNotIn("issue_fields", default)
+
     def test_declared_fields_need_the_owner_of_their_ids(self):
         table = '[issue_fields.Priority]\nid = 1\nsource = "priority"\n'
         self.assertTrue(any("needs routing.owner" in e for e in self.template_errors(table)))

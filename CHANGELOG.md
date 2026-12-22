@@ -16,7 +16,9 @@ elsewhere. See 0.4.0 for the split.
   table maps an account's own issue fields, by id, to priority, size or any
   template field. `create-issue` writes them on the issue itself, and
   `work-issue` reads its tier from the one mapped to `effort`. Repos of another
-  owner are left alone. A template without the table behaves as before.
+  owner are left alone. A template without the table behaves as before. The
+  built-in template suggests Priority, Size and Effort in a commented block, and
+  [the template guide](docs/ticket-templates.md) has the setup steps.
 - **`work-issue` sets a run up in one call.** The new `work_core.py start`
   fetches the ticket, assesses it, checks the model and effort, builds the
   claim, searches for an open pull request, checks the clone and names the

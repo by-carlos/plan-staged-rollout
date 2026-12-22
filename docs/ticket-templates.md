@@ -106,6 +106,46 @@ convention, including the default folder and when an issue may link a design,
 is in
 [`skills/staged-rollout/references/designs.md`](../skills/staged-rollout/references/designs.md).
 
+## Suggested on GitHub: three issue fields
+
+GitHub can keep fields such as Priority on the issue itself, for every
+repository of an account. You don't need them, but `work-issue` works better
+with them, Effort above all. Effort names the model and effort a ticket needs,
+for example `sonnet-high`. `create-issue` proposes it, and `work-issue` checks
+it before starting, so a hard ticket doesn't start on a light model. Without
+the field, that check relies on a line in the ticket's AI prompt.
+
+1. **Create the fields** in your account or organization, as single-select
+   fields ([GitHub's guide](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-fields-in-your-organization)):
+
+   | Field | Options |
+   |---|---|
+   | Priority | `P0`, `P1`, `P2`, `P3`, `P4` |
+   | Size | `XS`, `S`, `M`, `L`, `XL` |
+   | Effort | `haiku`, `sonnet-medium`, `sonnet-high`, `opus-medium`, `opus-high` |
+
+   The option names must match the template's values exactly. An organization
+   already has a Priority and an Effort field with other options: change those
+   options, change the template's values to match, or create fields under other
+   names.
+2. **Get their ids.** For a personal account:
+
+   ```
+   gh api user/issue-fields --jq '.[] | "\(.id) \(.name)"'
+   ```
+
+   For an organization, use `orgs/<org>/issue-fields` instead; `gh` may ask
+   for the `admin:org` scope.
+3. **Copy the suggested block** from the end of
+   [`tickets/templates/default.toml`](../tickets/templates/default.toml) into
+   your own template (one that says `tracker = "github"`), remove the leading
+   `#`, and put in your owner and the ids.
+4. [Validate it](#check-it).
+
+`owner` is the account the ids belong to. In a repository of any other owner
+the three values are only proposed, never written, and that repository's own
+fields are not read. You can declare just one of the three.
+
 ## Check it
 
 ```

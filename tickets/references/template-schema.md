@@ -396,7 +396,9 @@ source = "priority"                  # "priority", "size" or a [fields] key
   default fields named `Priority` and `Effort` with its own options; they are
   used only when a template declares their ids.
 - No template declares this table by default. Without it nothing here applies:
-  no issue field is read or written.
+  no issue field is read or written. `templates/default.toml` ends with a
+  commented block that suggests Priority, Size and Effort; the setup steps are
+  in `docs/ticket-templates.md`.
 
 ## `[review]` — extra gap-review rules
 

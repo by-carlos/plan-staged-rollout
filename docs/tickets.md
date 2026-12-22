@@ -217,5 +217,9 @@ whole repo. A template can set the sections, the story-point matrix, guarded
 fields, board routing and the merge command. Keep your organization's field
 ids and names in a private template file, not in a public repo.
 
+**On GitHub, we suggest
+[three issue fields](ticket-templates.md#suggested-on-github-three-issue-fields)**,
+so `work-issue` knows which model and effort a ticket needs.
+
 Step by step: [Customizing the ticket template](ticket-templates.md). Every
 field: [`tickets/references/template-schema.md`](../tickets/references/template-schema.md).

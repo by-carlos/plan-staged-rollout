@@ -42,6 +42,11 @@ elsewhere. See 0.4.0 for the split.
   unattended run called it.
 - **`issue_batch.py check --park` can be run twice.** A stage already in
   `PARKED.md` is left as it is, where the second run used to fail.
+- **A multi-repository plan accepts SSH-style repository addresses.** A
+  `## Repositories` row written as `host:owner/repo.git` now records its
+  stages' pull requests, and a clone made over SSH matches a row written as
+  `https://`, and the reverse. Before, no form passed both checks. `ssh://`
+  addresses work as they did.
 
 ## [0.30.0] - 2026-12-22
 

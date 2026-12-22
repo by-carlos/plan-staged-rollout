@@ -142,6 +142,50 @@ class RecordValidationTest(unittest.TestCase):
                             "S1", SLUG, self.repos, "")
 
 
+class RemoteUrlTest(unittest.TestCase):
+    """The forms one repository's URL is written in (#424)."""
+    HTTPS = "https://git.example.invalid/acme/notify-client"
+    SLUG = ("git.example.invalid", "acme", "notify-client")
+
+    def test_repo_slug_reads_https_and_scp_forms(self):
+        for url in (self.HTTPS, self.HTTPS + ".git", "https://tok@git.example.invalid/acme/notify-client.git",
+                    "git.example.invalid:acme/notify-client", "git.example.invalid:acme/notify-client.git",
+                    "git@git.example.invalid:acme/notify-client.git", "git@Git.Example.invalid:/Acme/notify-client"):
+            with self.subTest(url=url):
+                self.assertEqual(mr.repo_slug(url), self.SLUG)
+
+    def test_repo_slug_of_other_forms_is_none(self):
+        for url in ("ssh://git@git.example.invalid/acme/notify-client.git", "/srv/git/notify-client.git",
+                    "C:/work/notify-client", "C:\\work\\notify-client", "file:///srv/acme/notify-client",
+                    "git@git.example.invalid:notify-client.git"):
+            with self.subTest(url=url):
+                self.assertIsNone(mr.repo_slug(url))
+
+    def test_an_scp_origin_matches_an_https_row_and_the_reverse(self):
+        for scp in ("git@git.example.invalid:acme/notify-client.git", "git.example.invalid:acme/notify-client",
+                    "GIT.example.invalid:acme/notify-client.git"):
+            for https in (self.HTTPS, self.HTTPS + ".git", self.HTTPS + "/"):
+                with self.subTest(scp=scp, https=https):
+                    self.assertTrue(mr.same_remote(scp, https))
+                    self.assertTrue(mr.same_remote(https, scp))
+        self.assertTrue(mr.same_remote("git@git.example.invalid:acme/x.git", "git.example.invalid:acme/x"))
+
+    def test_another_repository_or_host_does_not_match(self):
+        scp = "git@git.example.invalid:acme/notify-client.git"
+        for other in ("https://git.example.invalid/evil/notify-client", "https://github.com/acme/notify-client",
+                      "git.example.invalid:acme/notify-hub", "/acme/notify-client"):
+            with self.subTest(other=other):
+                self.assertFalse(mr.same_remote(scp, other))
+
+    def test_ssh_urls_match_each_other_only(self):
+        ssh = "ssh://git@git.example.invalid/acme/notify-client.git"
+        self.assertTrue(mr.same_remote(ssh, "ssh://git.example.invalid/acme/notify-client"))
+        self.assertFalse(mr.same_remote(ssh, self.HTTPS))
+
+    def test_a_windows_path_is_still_a_path(self):
+        self.assertEqual(mr.https_form("C:/work/notify-client"), "C:/work/notify-client")
+
+
 class PrLookupTest(unittest.TestCase):
     def setUp(self):
         self.row = mr.parse_repos(plan_text())[0]
@@ -326,6 +370,33 @@ class RecordPrTest(unittest.TestCase):
                 mr.record_pr(home, SLUG, "S0", "https://git.example.invalid/evil/notify-client/pull/7")
             with self.assertRaisesRegex(mr.StageStop, "no row"):
                 mr.record_pr(home, SLUG, "S1", PR)
+
+
+class ScpRowTest(TwoReposCase):
+    """A clone made over SSH, with the table's row in either form (#424)."""
+    SCP = "git.example.invalid:acme/notify-client.git"
+
+    def plan_with(self, url):
+        self.plan_path.write_text(plan_text().replace(URL, url), encoding="utf-8")
+        return mr.parse_repos(self.plan_path.read_text(encoding="utf-8"))[0]
+
+    def test_the_opening_check_and_record_pr_accept_the_same_row(self):
+        git(self.client, "remote", "set-url", "origin", f"git@{self.SCP}")
+        self.ledger_path.write_text(mr.write_record(ledger_text(), "S0", "notify-client", f"plan-{SLUG}-s0"),
+                                    encoding="utf-8")
+        for url in (self.SCP, URL):
+            with self.subTest(url=url):
+                self.assertEqual(mr.check_clone(self.home, self.plan_with(url)), self.client)
+                mr.record_pr(self.home, SLUG, "S0", PR)
+                recorded = mr.parse_records(self.ledger_path.read_text(encoding="utf-8"))["S0"]["pr"]
+                self.assertEqual(recorded, PR)
+
+    def test_an_scp_row_still_refuses_another_repositorys_pr(self):
+        self.plan_with(self.SCP)
+        self.ledger_path.write_text(mr.write_record(ledger_text(), "S0", "notify-client", f"plan-{SLUG}-s0"),
+                                    encoding="utf-8")
+        with self.assertRaisesRegex(mr.StageStop, "belongs to"):
+            mr.record_pr(self.home, SLUG, "S0", "https://git.example.invalid/evil/notify-client/pull/7")
 
 
 class LocateTest(TwoReposCase):

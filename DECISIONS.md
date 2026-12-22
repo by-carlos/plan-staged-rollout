@@ -268,6 +268,17 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   read the full check alone; keeping the old form unlabeled leaves plans in
   flight untouched. Revisit: if real plans show quick checks passed off as
   evidence. Source: #299
+- **A frozen decision that rests on unverified behaviour of a tool or service
+  the plan does not control gets an acceptance check that runs the real thing;
+  where that is impossible, the stage says so and names who verifies it.
+  `/plan-stages` writes the check, and the always-on Simplicity lens looks for
+  a missing one.** — plan `run-to-end` assumed a session's allow list replaces
+  the user's allow rules; it adds to them, and only a real headless run showed
+  it, where a test with a stand-in would have passed. Rejected: live checks on
+  every stage (most need none, and they are slow); a lens of its own (four is
+  the cap, and one line of reading needs no subagent). Revisit: if a finished
+  plan still fails on an assumption nobody ran, or the checks are routinely
+  marked impossible. Source: #477
 - **A plan closed with `plan-dir: keep` moves to `docs/plans/<slug>/`, in its
   own commit on the plan branch; nothing reads `docs/plans/`, and
   `/plan-stages` stops when the default branch still carries a flat `.plan/`.**

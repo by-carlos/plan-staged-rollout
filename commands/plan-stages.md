@@ -464,6 +464,16 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    it to the decisions from step 3 as its own entry, so no stage file has to
    carry a copy that can go stale.
 
+   **An unverified assumption gets a real check.** Go through the frozen
+   decisions once and pick out each one that rests on how a tool or service
+   the plan does not control behaves (a command's flag, an API, a permission
+   rule), when nobody has run it to see. The stage that builds on it gets an
+   Acceptance check that runs the real thing and shows that behaviour: a test
+   with a stand-in only repeats the assumption, so it passes even when the
+   assumption is wrong. Give the stage the `gate` that run needs. Where a real
+   run is impossible, the stage's Acceptance says so and names who verifies the
+   behaviour. A decision that rests on no such assumption gets no extra check.
+
    **Then estimate every stage**, `SF` included, as a range in hours for the
    index's `estimate` column. First run the `staged-rollout` skill's
    `scripts/estimates.py calibrate`; then judge each range from the stage's
@@ -622,6 +632,8 @@ ask with the brief (step 8) — plus the commit OK (step 9).
      pending **Needs you**, the stages it blocks);
    - the completed stage index from step 4, including the standing `SF: plan
      review` row and every stage's `gate` and `estimate`;
+   - the real checks from step 4 (*An unverified assumption*), each with the
+     stage whose Acceptance carries it;
    - the frozen git model and worktree model from step 5, and the complete
      plan flags line it decided (`run`, `merge`, `plan-dir` and `final-merge`);
    - on a starting-state **yes**, the S0 step and Acceptance check from

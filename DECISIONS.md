@@ -723,7 +723,10 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   anchor on every check and on `--resume`; a match leaves the PR open and
   parks the stage. The class reuses the `gate` field: `auto`/`local`
   standard, `live`/`human` critical, anything else — or a standard gate whose
-  `## Artifacts` name a critical path — unclear, left for a person. Rejected:
+  `## Artifacts` name a critical path — unclear, left for a person. The running
+  driver tells each session whether it merges, with `PSR_DRIVER_MERGES=1` at
+  launch; a session never infers it from repository or plugin files, which can
+  be newer than the driver (#464). Rejected:
   a new tag for the class (the `gate` field already says it); the session
   merging after a self-check (the session is what the check guards against);
   a list read live from the default branch (a mid-run edit would move it).

@@ -627,7 +627,10 @@ parks the stage with one result line naming the path; no match and green
 required checks, and the driver squash-merges the stage PR into the plan
 branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
-repository is not merged this way.
+repository is not merged this way. The driver says which it is at launch: it
+sets `PSR_DRIVER_MERGES=1` in the session's environment exactly when it will
+land that stage. Under `merge: auto` a session merges its own stage PR unless
+the variable is set, and never infers the answer from repository files.
 
 **A new plan runs to the end unless its author chooses to watch.**
 `/plan-stages` asks once, in its one batch of questions: *"Watch each stage,
@@ -644,7 +647,8 @@ no `run` entry, or `run: watch`, keeps today's announcement word for word.
 posted by a session.** The local driver launches each stage session in
 `dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in
 `scripts/plan_run_local.py`: the file tools, `Skill`, `Agent`, and `git`,
-`python3` and read-only `gh` and shell commands), `--strict-mcp-config` with
+`python3`, one `printenv` for the variable above, and read-only `gh` and
+shell commands), `--strict-mcp-config` with
 no servers, and `--setting-sources ""` with the plugin loaded by
 `--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
 rather than replacing them, so a user-level rule would otherwise let an

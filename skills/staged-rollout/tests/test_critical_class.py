@@ -409,6 +409,41 @@ class DriverCritical(DriverBase):
         self.assertEqual(s0["outcome"], "merged")
         self.assertIn("merged S0 into plan-crit", line)
 
+    def launch_env(self, **kw):
+        """Each stage's `PSR_DRIVER_MERGES` as launched, by stage id, on a
+        driver whose own environment carries a stale value."""
+        spawn, seen = prl.spawn_stage, {}
+
+        def spy(cmd, repo, env):
+            words = cmd[cmd.index("-p") + 1].split()
+            if words[0].endswith(":stage-run"):
+                seen["S" + words[1].upper()] = env.get("PSR_DRIVER_MERGES")
+            return spawn(cmd, repo, env)
+
+        with mock.patch.dict(os.environ, {"PSR_DRIVER_MERGES": "stale"}), \
+                mock.patch.object(prl, "spawn_stage", spy):
+            self.drive(**kw)
+        return seen
+
+    def test_the_session_is_told_when_the_driver_merges(self):
+        self.assertEqual(self.launch_env(), {"S0": "1"})
+        self.assertEqual(self.gh.merged, [100])  # and the driver did merge it
+        self.assertIn(f"Bash(printenv {prl.DRIVER_MERGES_VAR})", prl.ALLOWED_TOOLS)  # and may read it
+
+    def test_the_session_is_not_told_so_when_the_merge_is_its_own(self):
+        plan = self.repo / ".plan" / "PLAN.md"
+        plan.write_text(PLAN.replace("`run: to-end` · ", ""), encoding="utf-8")
+        run_git(self.repo, "commit", "-q", "-am", "watch")
+        self.assertEqual(self.launch_env(), {"S0": None})
+        self.assertEqual(self.gh.merged, [])
+
+    def test_the_driver_lands_home_stages_of_a_to_end_run_only(self):
+        home, other = {"id": "S0"}, {"id": "S1", "repo": "client"}
+        self.assertTrue(prl.driver_lands(home, True))
+        self.assertFalse(prl.driver_lands(home, False))
+        self.assertFalse(prl.driver_lands(other, True))  # `land` reads the home repository only
+        self.assertFalse(prl.driver_lands(other, False))
+
     def test_red_checks_leave_the_pr_unmerged(self):
         line, state = self.drive(gh_state="DIRTY")
         self.assertEqual(self.gh.merged, [])

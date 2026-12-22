@@ -20,6 +20,15 @@ elsewhere. See 0.4.0 for the split.
   plan flags line in the plan template opens with `run: to-end` and
   `merge: auto`.
 
+### Fixed
+
+- **A stage session no longer guesses whether the local driver merges its pull
+  request.** The driver now says so at launch, with `PSR_DRIVER_MERGES=1` in
+  the session's environment exactly when it will merge the stage itself. Under
+  `merge: auto` a session merges its own pull request unless the variable is
+  set. Before, it inferred the answer from repository files, which can describe
+  a newer driver than the one running, and the work was then left unmerged.
+
 ## [0.30.0] - 2026-12-22
 
 ### Changed

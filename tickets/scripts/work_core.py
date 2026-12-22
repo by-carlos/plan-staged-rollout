@@ -60,6 +60,7 @@ WORK_DEFAULTS = {
     "merge_command": "gh pr merge {pr} --squash --delete-branch",
     "merge_ask_header": "Merge?",
     "status": {},
+    "status_target": "board",
     "attribution": {"commit_trailer": "", "pr_footer": ""},
 }
 BRANCH_TYPES = ("feat", "fix", "docs", "refactor", "test", "chore", "perf", "build", "ci")
@@ -550,17 +551,25 @@ def status_payload(template: dict, tracker: str, repo: str, when: str,
 
     For Jira it is the status name the Jira adapter's `transition` op takes:
     the ticket moves in its workflow, so no board or routing is involved.
+    With `status_target = "issue"` it is GitHub's own issue status, which
+    needs no board either.
     """
-    name = (work_rules(template).get("status") or {}).get(when)
+    rules = work_rules(template)
+    name = (rules.get("status") or {}).get(when)
     if not name:
         return {"skip": f"the template sets no status for {when}"}
     if tracker == "jira":
         return {"tracker": "jira", "status": name, "when": when}
+    import github_adapter as ga  # the routing rules are the adapter's, not a copy
     routing = template.get("routing") or {}
+    if rules["status_target"] == "issue":
+        if ga.foreign_repo(routing, repo):
+            return {"skip": f"{repo} does not belong to {routing['owner']}, so its issue status is left alone"}
+        return {"tracker": "github", "repo": repo, "issue": None, "issue_status": name,
+                "proposal_only": [], "status": name}
     fields = [f for f, src in (routing.get("board_fields") or {}).items() if src == "status"]
     if not fields:
         return {"skip": "the template maps no board field to status"}
-    import github_adapter as ga  # the routing rules are the adapter's, not a copy
     try:
         target, reason = ga.routing_board(routing, repo, board)
     except ga.AdapterExit as exc:
@@ -1032,8 +1041,13 @@ def start(args) -> tuple[int, str | dict]:
         head.append(f"target: repo {repo} ({target['repo_source']}) · base "
                     + (f"{one_line(base)} ({source})" if base else source or "unsettled"))
     board_status = next((v for f, v in (ticket.get("board") or {}).items() if f.lower() == "status"), None)
-    if board_status:
+    issue_status = ticket.get("issue_status")
+    if issue_status:
+        head.append(f"issue status: {one_line(issue_status['name'])}")
+    elif board_status:
         head.append(f"board status: {board_status}")
+    if ticket.get("issue_status_error"):
+        head.append(f"issue status not read: {one_line(ticket['issue_status_error'])}")
     if ticket.get("board_error"):
         head.append(f"board not read: {one_line(ticket['board_error'])}")
     if ticket.get("issue_fields_error"):
@@ -1063,7 +1077,8 @@ def start(args) -> tuple[int, str | dict]:
         if pr_error:
             later.append(f"the open pull request search failed ({pr_error}): search before branching")
         head.append("before branching: " + ("none" if not later else "".join(f"\n  - {x}" for x in later)))
-        head.append(claim_line(template, template_path, tracker, home or repo, key, ref, args, status_file))
+        head.append(claim_line(template, template_path, tracker, home or repo, key, ref, args, status_file,
+                               ticket.get("issue_status")))
         try:
             name = branch_name(template, None, key, a["title"] or "")
             if base and not PLAIN_REF.match(base):
@@ -1116,9 +1131,13 @@ def branch_commands(ref: dict, repo: str, clone: str, name: str, base: str) -> s
 
 
 def claim_line(template: dict, template_path: Path, tracker: str, repo: str, key: str, ref: dict,
-               args, status_file: Path) -> str:
+               args, status_file: Path, issue_status: dict | None = None) -> str:
     """The on_start write, as the digest names it. `start` only builds the
-    payload file; the write is the adapter's own `--confirm` call."""
+    payload file; the write is the adapter's own `--confirm` call. An issue
+    GitHub already counts as started is left as it is: a pull request may have
+    moved it to a later status than the claim's."""
+    if issue_status and issue_status.get("category") == "started":
+        return f"claim: nothing to write (the issue is already {one_line(issue_status['name'])})"
     payload = status_payload(template, tracker, repo, "on_start")
     if payload.get("needs_user"):
         return (f"claim: ask for the board number ({one_line(payload['skip'])}), then "

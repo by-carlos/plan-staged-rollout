@@ -456,10 +456,22 @@ more shapes at run time: a `merge_command` that does not start with
 `gh pr merge` or lacks `{pr}`, and a `merge_ask_header` longer than 12
 characters (the dialog's chip limit). `branch` may use only `{type}`,
 `{number}` (a Jira key for Jira) and `{slug}`. `status` names are written
-to a GitHub board field mapped to `status` in `[routing].board_fields`. On
+to a GitHub board field mapped to `status` in `[routing].board_fields`, or,
+with `status_target = "issue"` (below), to the issue's own status. On
 Jira the ticket is moved to the status of that name through the Jira
 adapter's `transition` op, so each name must match a status in the
 project's workflow that a transition can reach from the one before.
+
+`status_target` says where the names go on GitHub: `"board"` (the default)
+or `"issue"`, GitHub's built-in issue status. The issue status needs no
+board, routing entry or `project` scope, and each name must be one that
+`gh api repos/{owner}/{repo}/planning-statuses` lists. A name that closes the
+issue (`Done`, `Not planned`, `Duplicate`) is refused, and so is
+`status_target = "issue"` in a Jira template. A repo whose owner is not
+`routing.owner` is left alone. GitHub moves this status by itself too (a
+linked draft pull request sets `In progress`, a ready one `In review`), so a
+template that uses it can leave `on_pr` out, and an issue that is already
+started keeps the status it has when work begins.
 
 `status` is read in one more place: `/stage-run` moves a staged-rollout
 stage's linked ticket (its stage file's `Issue:` line) to `on_start` when

@@ -241,6 +241,29 @@ class StartTests(StartCase):
         self.assertIn("claim: nothing to write", out)
         self.assertFalse((self.run_dir / "status.json").exists())
 
+    def issue_target(self, status: dict) -> str:
+        self.fake.on(f"api repos/{REPO}/issues/42", {"number": 42, "state": "open", "status": status})
+        self.gh_routes()  # after it: the first route that matches answers
+        template = self.tmp / "issue-status.toml"
+        template.write_text('schema = 1\nname = "issue-status"\ntracker = "github"\nextends = "default"\n'
+                            '[work]\nstatus = { on_start = "In progress" }\nstatus_target = "issue"\n',
+                            encoding="utf-8")
+        code, out = self.start(template=str(template))
+        self.assertEqual(code, 0, out)
+        return out
+
+    def test_the_issue_status_target_claims_on_the_issue(self):
+        out = self.issue_target({"name": "Backlog", "category": "backlog"})
+        self.assertIn("issue status: Backlog", out)
+        self.assertIn("claim (section 4 step 1)", out)
+        payload = json.loads((self.run_dir / "status.json").read_text(encoding="utf-8"))
+        self.assertEqual((payload["issue_status"], "board" in payload), ("In progress", False))
+
+    def test_a_started_issue_keeps_its_status(self):
+        out = self.issue_target({"name": "In review", "category": "started"})
+        self.assertIn("claim: nothing to write (the issue is already In review)", out)
+        self.assertFalse((self.run_dir / "status.json").exists())
+
     def test_a_jira_ticket_relays_its_reads(self):
         env = self.write("env.json", {"tools": {"get": "mcp__atlassian__getJiraIssue"}})
         code, out = self.start("--env", env, "--site", "example.atlassian.net", ticket="WID-120",

@@ -585,7 +585,7 @@ target cannot wait on a Jira blocker or the reverse. Say so and stop.
 **The blocker's state is the only input.** On GitHub that is its `state`;
 on Jira it is its status category, because a workflow names its done
 statuses freely ("Dev Done") but the category is fixed. Its assignee,
-comments, branch, pull request and board status decide nothing; a quiet
+comments, branch, pull request and status decide nothing; a quiet
 blocker is the normal case. Nothing outside the two named tickets is
 inspected while arming. When the wording leaves it unclear which one is the
 blocker, ask that one question and nothing else.
@@ -606,7 +606,8 @@ returns `state` and `state_reason` in lowercase.
    that fires: fetch and `assess` it (section 1), say whether it is
    guide-only, run the model check and stop on a mismatch, and stop if its
    board status (`ticket.json`'s `board`) already reads the template's
-   `on_start` or `on_pr` status, or it is closed.
+   `on_start` or `on_pr` status, its `issue_status` has the category
+   `started`, or it is closed.
 5. **Record the dependency** unless the target's `links` already show it.
    The endpoint takes the blocker's database id, not its number, so read
    that first:

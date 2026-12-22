@@ -374,6 +374,26 @@ board_fields = { Priority = "priority", Size = "size", Effort = "effort", Env = 
 - `board_fields` maps Projects field names to `[fields]` keys or to the
   built-in `priority` and `size`.
 
+## `[issue_fields.<Name>]` — GitHub only
+
+The account's issue fields that a ticket fills. `<Name>` is the field's name
+as GitHub shows it.
+
+```toml
+[issue_fields.Priority]
+id = 1000001                         # the field's id on the account
+source = "priority"                  # "priority", "size" or a [fields] key
+```
+
+- Both keys are required. The adapter sets single-select fields only, and the
+  value written is the option's name.
+- A field listed here belongs out of `[routing].board_fields`: the issue holds
+  the value, and the board keeps what only the board has, such as status.
+- With `routing.owner` set, a repo of another owner gets the values as
+  proposals only.
+- `gh api orgs/<org>/issue-fields` lists an organization's fields with their
+  ids.
+
 ## `[review]` — extra gap-review rules
 
 ```toml

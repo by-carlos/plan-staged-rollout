@@ -156,7 +156,7 @@ Input comes as a JSON file path or on stdin; output goes to stdout as JSON.
 | `create` | **yes** | Posts the built payload. It needs `--confirm`, which the skill passes only after the user's yes. Once the ticket exists it writes `posted.json` in the draft's folder (GitHub: beside the payload), for a sibling's batch reference. |
 | `post` | **yes** | GitHub only. A new ticket's whole write sequence in one call: `detect`, `build` (saved as `payload.json` beside the draft), `create`, `set-fields`, `link` when the draft has links or a parent, and `comment` when `--comment-file` is given. It takes `--template`, `--draft`, optional `--repo`, `--board` and `--comment-file`, and `--confirm`. Each step is the same op as its own subcommand, so each ends in its own read-back and diff. It stops at the first step that fails or does not verify and reports every step, with `remaining` naming the ops that did not run. |
 | `update` | **yes** | GitHub: rewrites an existing issue's title and body from a `build` payload (`--payload`, `--number`, `--confirm`), reads it back, diffs title and body and makes at most one repair, like `create`. Labels, type, board fields and links are not touched. Jira has its own `update` (see below). |
-| `set-fields` | **yes** | Sets fields that the create call cannot carry: GitHub Projects board fields, or Jira fields that are not on the create screen. |
+| `set-fields` | **yes** | Sets fields that the create call cannot carry: GitHub issue fields and Projects board fields, or Jira fields that are not on the create screen. |
 | `link` | **yes** | Creates links and the parent. It creates the first link, reads it back to confirm the direction, and only then creates the rest. |
 | `comment` | **yes** | Adds a comment, such as the estimate attribution comment, then finds it on the ticket again and compares its text. |
 | `pr-create` | **yes** | GitHub only. Opens a pull request from `--repo`, `--base`, `--head`, `--title` and a `--body-file` the adapter reads as UTF-8, then reads the pull request back and compares title, base, head and body (`VERIFIED` or `FAILED`, with `number` and `url`). Without `--confirm` it prints the payload and posts nothing. It is the body-safe replacement for `gh pr create --body-file`, which `gh-body-guard` denies. |
@@ -304,8 +304,8 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   response, so a write costs no extra call, and PATCH once if it differs.
   The comparison normalizes only line endings (GitHub stores CRLF) and
   whitespace at the very end of the text. `readback` re-reads the title,
-  body, labels and type, and the board fields by field name through one
-  GraphQL query on this issue. `gh issue view --json projectItems` omits
+  body, labels and type, the issue fields over REST, and the board fields by
+  field name through one GraphQL query on this issue. `gh issue view --json projectItems` omits
   custom fields and would report a correctly set field as empty.
 - **Body guard.** `hooks/gh-body-guard` denies `gh issue|pr create|comment|edit`
   with `--body-file`, `-F` or `--body "@path"`. It fails open: anything it
@@ -354,6 +354,15 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   step. With `fallback = "stop"`, a repo with
   no routing entry makes `build` exit 1 with `needs_user: "board"`; the skill
   asks and passes `--board N`.
+- **Issue fields** are the account's own fields, stored on the issue. The
+  template's `[issue_fields]` table names each with its id and the value it
+  takes. `build` returns them as `issue_fields` (`values` and `ids`), apart
+  from `board`; the same proposal-only and unset rules apply. `set-fields`
+  writes them with `POST repos/{owner}/{repo}/issues/{number}/issue-field-values`
+  and reads them back, before it touches the board, because they need no
+  `project` scope. A repo whose owner is not `routing.owner` gets the values
+  as proposals only. With `[issue_fields]` declared, a routed issue joins its
+  board even when no board field has a value.
 - **Schema cache.** Field and option ids are cached on disk under
   `~/.claude/cache/tickets/` (or `TICKETS_CACHE_DIR`). A miss re-reads the
   schema once before it is believed. `item-list` is never called.
@@ -373,7 +382,11 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   issue's `relatesTo` connection; the first one is verified before the rest.
   A parent uses the sub-issues endpoint. Other kinds exit 1.
 - **`fetch`** returns the Ticket plus `thread` (the comments). Pass
-  `--with-board` to include board fields. On a `gh` too old for the type,
+  `--with-board` to include board fields. With `[issue_fields]` declared it
+  also returns `issue_fields`, the values by field name, puts each into
+  `priority`, `estimate` or `fields`, and drops a board column of the same
+  name. When they cannot be read, `issue_fields` is `null` and
+  `issue_fields_error` says why. On a `gh` too old for the type,
   parent and dependency fields, they are read through REST.
 - **`detect`** warns on a public repo and exits 4 when issues are disabled.
 

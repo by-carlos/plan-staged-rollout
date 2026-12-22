@@ -990,6 +990,14 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   with the plugin). Revisit: if the effort confirmations cost more attention
   than the lowering saves.
 
+- **A value GitHub holds on the issue is an issue field, not a board field: a
+  template declares it under `[issue_fields]` with its id, and the board keeps
+  status and what only it has.** — a board value exists once per board and
+  needs GraphQL and the `project` scope to read, while the issue's field
+  follows the issue and is read over REST. Fields are written before the board,
+  and only in repos of `routing.owner`. Revisit: if status becomes an issue
+  field.
+  Source: by-carlos/claude-lab#442
 - **A board field the routed board lacks is a warning; an option an existing
   field lacks is a failure.** — a template maps fields once for every board it
   routes to, so one board missing a field is expected drift, and failing on it

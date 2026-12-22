@@ -57,8 +57,8 @@ it ends, the driver checks the pushed branch (the newest `-redo-<K>` one when
 the stage was done again) with `git diff --no-renames
 --name-status <merge-base>..<head>` against the frozen list. A match leaves
 the PR open and parks the stage with one result line naming the path; no
-match and green required checks, and the driver squash-merges the PR into
-the plan branch itself (`--match-head-commit`, so only the checked head can
+match and every check on the PR green, required or not, and the driver
+squash-merges the PR into the plan branch itself (`--match-head-commit`, so only the checked head can
 land) and schedules on as if the row read `done`; the next stage session's
 preflight records that row. A stage in another repository is checked and
 merged there the same way (`landing`), against that repository's own list,
@@ -377,8 +377,10 @@ START_STAGGER_SECONDS = 60  # between two starts while a stage is in flight
 STAGE_SESSION_MB = 600   # one stage session's peak memory, measured
 MEMORY_MARGIN = 1.5      # free memory needed before a start: STAGE_SESSION_MB × this
 CRITICAL_FILE = "critical.json"  # the run's frozen critical list anchor (D-4), beside the status file
-CHECKS_WAIT_SECONDS = 1800  # how long the driver waits for a stage PR's required checks
+CHECKS_WAIT_SECONDS = 1800  # how long the driver waits for a stage PR's checks
 CHECKS_POLL_SECONDS = 30
+CHECKS_SETTLE_SECONDS = 60  # how long a PR that shows no check is given to show one
+GREEN_CHECKS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 
 
 class PlanError(Exception):
@@ -1978,6 +1980,7 @@ class Driver:
         self.conf: dict = {}
         self.checks_wait = CHECKS_WAIT_SECONDS
         self.checks_poll = CHECKS_POLL_SECONDS
+        self.checks_settle = CHECKS_SETTLE_SECONDS
         self.last_start: float | None = None
         # The watchdog: the main loop's heartbeat and what it is doing.
         # `emit` and `exit` are replaced in tests.
@@ -3260,8 +3263,8 @@ class Driver:
     def land(self, sid: str, record: dict) -> str:
         """Check a stage's pushed branch against the frozen list of the
         repository it lives in, then squash-merge its stage PR into that
-        repository's plan branch when the check passes and its required checks
-        are green. A stage done again lands from its newest redo branch.
+        repository's plan branch when the check passes and the PR's checks are
+        all green. A stage done again lands from its newest redo branch.
         `merged`, `parked`, or why neither."""
         self.step(f"finding {sid}'s stage PR")
         try:
@@ -3314,11 +3317,14 @@ class Driver:
         return "merged"
 
     def await_checks(self, sid: str, pr: dict, where: list[str]) -> str | None:
-        """Wait for the PR's required checks: None once it may merge, else why
-        not. `where` holds the `gh --repo` arguments, none at home."""
-        until = self.clock() + self.checks_wait
+        """Wait for the PR's checks: None once it may merge, else why not.
+        Every check counts, required or not: rules seldom cover a plan branch,
+        and there GitHub reads a PR with red or running checks UNSTABLE, which
+        it would merge. `where` holds the `gh --repo` arguments, none at home."""
+        began = self.clock()
+        until = began + self.checks_wait
         while True:
-            self.step(f"waiting for {sid}'s required checks")
+            self.step(f"waiting for {sid}'s checks")
             r = self.gh("pr", "view", str(pr["number"]), *where, "--json", "mergeStateStatus,statusCheckRollup")
             try:
                 view = json.loads(r.stdout or "{}") if r.returncode == 0 else None
@@ -3327,17 +3333,27 @@ class Driver:
             if not isinstance(view, dict):
                 return f"`gh pr view` failed: {(r.stderr or '').strip()[:200]}"
             state = str(view.get("mergeStateStatus") or "UNKNOWN").upper()
-            if state in ("CLEAN", "UNSTABLE", "HAS_HOOKS"):
+            checks = view.get("statusCheckRollup") or []
+            running, red = [], []
+            for c in checks:  # a check run has a status and a conclusion, a commit status only a state
+                result = str(c.get("conclusion") or c.get("state") or "").upper()
+                if str(c.get("status") or "COMPLETED").upper() != "COMPLETED" or result in ("PENDING", "EXPECTED"):
+                    running.append(c)
+                elif result not in GREEN_CHECKS:
+                    red.append(str(c.get("name") or c.get("context") or "a check"))
+            if red:
+                return f"not every check on it is green: {', '.join(sorted(set(red)))}"
+            settled = began + self.checks_settle
+            waiting = running or (not checks and self.clock() < settled)
+            mergeable = state in ("CLEAN", "UNSTABLE", "HAS_HOOKS")
+            if mergeable and not waiting:
                 return None
-            pending = any(str(c.get("status") or "").upper() not in ("", "COMPLETED")
-                          or str(c.get("state") or "").upper() in ("PENDING", "EXPECTED")
-                          for c in view.get("statusCheckRollup") or [])
-            if state not in ("UNKNOWN", "BLOCKED") or (state == "BLOCKED" and not pending):
+            if not mergeable and state != "UNKNOWN" and not (state == "BLOCKED" and waiting):
                 return (f"GitHub reads the PR {state}, not mergeable: red or missing required checks, "
                         "a review rule or a conflict")
             if self.clock() >= until:
-                return f"its required checks were still pending after {self.checks_wait / 60:g} min"
-            self.pause(min(until, self.clock() + self.checks_poll))
+                return f"its checks were still running after {self.checks_wait / 60:g} min"
+            self.pause(min(until, self.clock() + self.checks_poll, *([] if checks else [max(settled, self.clock() + 1)])))
 
     def settle(self, pick: dict) -> str:
         done = self.ran_text()

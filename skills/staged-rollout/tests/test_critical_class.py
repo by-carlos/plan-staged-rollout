@@ -349,7 +349,7 @@ class DriverBase(unittest.TestCase):
         with mock.patch.dict(os.environ, env):
             driver = prl.Driver(self.repo, dict(os.environ), launcher_argv=[sys.executable, str(self.fake)],
                                 grace_seconds=0)
-            driver.stagger = 0
+            driver.stagger = driver.checks_settle = 0
             driver.free_memory = lambda: 64_000.0
             driver.run_cmd = self.gh = FakeGh(self.repo, gh_state)
             line = driver.run(resume=resume)
@@ -484,6 +484,59 @@ class DriverCritical(DriverBase):
         self.assertTrue(line.startswith("STATUS: run-blocked"), line)  # set aside, as S1's blockers are
         blocker = next(b for b in state["blockers"] if b["stage"] == "S0")
         self.assertIn("did not merge it", blocker["message"])
+
+    RUNNING = {"name": "slow", "status": "IN_PROGRESS", "conclusion": ""}
+    PASSED = {"name": "unit", "status": "COMPLETED", "conclusion": "SUCCESS"}
+    RED = {"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"}
+
+    def waited(self, *views, settle=60):
+        """`await_checks` over what GitHub says on each look (the last one
+        repeats), on a clock that only the wait moves: its answer and the
+        seconds it waited."""
+        self.drive()
+        driver, now, looks = self.driver, [0.0], list(views)
+
+        def gh(*args):
+            state, checks = looks.pop(0) if len(looks) > 1 else looks[0]
+            return types.SimpleNamespace(returncode=0, stderr="", stdout=json.dumps(
+                {"mergeStateStatus": state, "statusCheckRollup": checks}))
+        driver.gh, driver.checks_settle = gh, settle
+        driver.clock = lambda: now[0]
+        driver.sleep = lambda seconds: now.__setitem__(0, now[0] + seconds)
+        return driver.await_checks("S0", {"number": 100}, []), now[0]
+
+    def test_a_running_check_that_is_not_required_is_waited_for(self):
+        # GitHub reads a PR UNSTABLE, not BLOCKED, over checks no rule requires.
+        why, seconds = self.waited(("UNSTABLE", [self.PASSED, self.RUNNING]), ("CLEAN", [self.PASSED]))
+        self.assertIsNone(why)
+        self.assertGreater(seconds, 0)
+
+    def test_a_red_check_that_is_not_required_leaves_the_pr_unmerged(self):
+        for red, name in ((self.RED, "lint"), ({"context": "ci/deploy", "state": "FAILURE"}, "ci/deploy"),
+                          ({**self.RED, "conclusion": "CANCELLED"}, "lint")):
+            with self.subTest(red=red):
+                why, _ = self.waited(("UNSTABLE", [self.PASSED, red]))
+                self.assertIn(name, why or "")
+                self.assertNotIn("unit", why)
+
+    def test_a_check_that_never_ends_leaves_the_pr_unmerged(self):
+        why, seconds = self.waited(("UNSTABLE", [self.RUNNING]))
+        self.assertIn("still running after 30 min", why or "")
+        self.assertEqual(seconds, prl.CHECKS_WAIT_SECONDS)
+
+    def test_a_pr_with_no_check_yet_is_given_time_to_show_one(self):
+        why, _ = self.waited(("CLEAN", []), ("UNSTABLE", [self.RED]))
+        self.assertIn("lint", why or "")
+        self.assertEqual(self.waited(("CLEAN", [])), (None, 60))  # a repository without CI still lands
+
+    def test_a_required_check_not_shown_yet_is_waited_for_too(self):
+        self.assertIsNone(self.waited(("BLOCKED", []), ("BLOCKED", [self.RUNNING]), ("CLEAN", [self.PASSED]))[0])
+        self.assertIn("reads the PR BLOCKED", self.waited(("BLOCKED", []))[0])  # a review rule, say
+        self.assertEqual(self.waited(("DIRTY", [self.RUNNING]))[1], 0)  # a conflict is not waited out
+
+    def test_skipped_and_neutral_checks_do_not_hold_a_pr(self):
+        checks = [{**self.PASSED, "conclusion": c} for c in ("SUCCESS", "SKIPPED", "NEUTRAL")]
+        self.assertEqual(self.waited(("CLEAN", [*checks, {"context": "ci", "state": "SUCCESS"}])), (None, 0))
 
     def test_resume_rebuilds_the_list_from_the_anchor(self):
         self.drive()

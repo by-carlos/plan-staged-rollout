@@ -629,8 +629,8 @@ driver merges, the session never does**: after the session ends, the driver
 checks the pushed branch with `git diff --no-renames --name-status
 <merge-base>..<head>` (a rename is a delete plus an add; mode and type
 changes are listed) against the frozen list. A match leaves the PR open and
-parks the stage with one result line naming the path; no match and green
-required checks, and the driver squash-merges the stage PR into the plan
+parks the stage with one result line naming the path; no match and every
+check on the PR green, required or not, and the driver squash-merges the stage PR into the plan
 branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
 repository is checked and merged there the same way, against that

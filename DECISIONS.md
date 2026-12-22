@@ -728,13 +728,15 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   D-3
 - **Under `run: to-end`, the local driver — not the stage session —
   squash-merges a stage PR into the plan branch, and only after the pushed
-  diff passes the frozen critical-list check and the PR's required checks
-  are green. This lifts the driver's "never opens or merges a pull request"
+  diff passes the frozen critical-list check and every check on the PR,
+  required or not, is green. This lifts the driver's "never opens or merges a pull request"
   line for stage PRs into the plan branch under `run: to-end` only; it still
   opens none, and never touches the plan→main PR.** — a run to the end must
   not merge a stage that touched a critical path, and a session cannot be
   trusted to check its own diff; a script can, pinned to the head it checked
-  (`--match-head-commit`). The list (`critical_paths.py`) is the plugin's
+  (`--match-head-commit`). Every check counts because branch rules seldom
+  cover plan branches, where GitHub would merge over a red or running one; a
+  PR that shows no check gets a minute to show one. The list (`critical_paths.py`) is the plugin's
   risk paths, the agent-control class and `Critical:` lines, frozen at the
   run's start against the default branch's commit and rebuilt from that
   anchor on every check and on `--resume`; a match leaves the PR open and

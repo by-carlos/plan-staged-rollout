@@ -60,6 +60,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **A run to the end no longer merges a stage over red or unfinished checks.**
+  The local driver waited only for the checks a branch rule requires, and plan
+  branches seldom have one. It now waits for every check on the stage's pull
+  request, up to 30 minutes, and leaves the pull request open as a blocker when
+  one is red, cancelled or still running. A pull request that shows no check is
+  given a minute to show one, so a repository without CI still lands.
 - **A stage session no longer guesses whether the local driver merges its pull
   request.** The driver now says so at launch, with `PSR_DRIVER_MERGES=1` in
   the session's environment exactly when it will merge the stage itself. Under

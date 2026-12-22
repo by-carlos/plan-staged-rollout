@@ -146,7 +146,7 @@ class SiblingLanding(MultiRepoBase):
         with mock.patch.dict(os.environ, env):
             driver = prl.Driver(self.home, dict(os.environ),
                                 launcher_argv=[sys.executable, str(self.fake)], grace_seconds=0)
-            driver.stagger = 0
+            driver.stagger = driver.checks_settle = 0
             driver.free_memory = lambda: 64_000.0
             driver.run_cmd = self.gh = SiblingGh(self.client_url)
             driver.run(resume=resume)

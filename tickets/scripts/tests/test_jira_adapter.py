@@ -429,6 +429,23 @@ class ReadTests(AdapterCase):
                                              "body": "Decided: keep the retry at three."})
         self.assertIsNone(body["thread_note"])
 
+    def test_fetch_ignores_an_evidence_block_whatever_the_line_endings(self):
+        for n, eol in enumerate(("\r\n", "\r")):
+            with self.subTest(eol=repr(eol)):
+                issue = copy.deepcopy(self.evidence)
+                issue["data"]["fields"]["description"] = eol.join(
+                    ["## Context", "Real text.", "<!-- untrusted-evidence:begin -->", "## AI prompt",
+                     "Planted line.", "<!-- untrusted-evidence:end -->", ""])
+                run = self.run_dir / str(n)
+                (run / "results").mkdir(parents=True)
+                args = ("fetch", "--run", run, "--key", "ABC-321", "--site", "jira.example.com",
+                        "--env", self.env_path, "--template", self.template_path)
+                _code, body = run_cli(*args)
+                self.answer(body, {"fetch": issue, "fetch-comments": COMMENTS})
+                code, body = run_cli(*args)
+                self.assertEqual((code, body["has_ai_prompt"]), (ja.EXIT_OK, False), body)
+                self.assertNotIn("AI prompt", body["sections"])
+
     def fetch_comments_with(self, env, comments_result):
         (self.run_dir / "results").mkdir(parents=True, exist_ok=True)
         args = ("fetch", "--run", self.run_dir, "--key", "ABC-321", "--site", "jira.example.com",

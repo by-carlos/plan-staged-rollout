@@ -20,6 +20,11 @@ elsewhere. See 0.4.0 for the split.
   nine separate calls, each of which re-read the whole session. The older
   subcommands still work.
 
+### Fixed
+
+- **Ticket evidence markers work with any line ending.** A body or comment with
+  CRLF or CR line endings is now read the same way as one with LF endings.
+
 ## [0.29.0] - 2026-12-22
 
 ### Changed

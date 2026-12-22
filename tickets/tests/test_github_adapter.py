@@ -429,6 +429,53 @@ class BoardTests(AdapterCase):
         self.assertEqual(self.fake.seen("project"), [])
 
 
+class IssueStatusTests(AdapterCase):
+    """`[work].status_target = "issue"`: GitHub's own issue status, no board."""
+
+    def status_routes(self, before="Backlog", *, state="open", sticks=True):
+        self.now = {"name": before, "category": "backlog"}
+
+        def answer(args, body):
+            if "PATCH" in args and sticks:
+                self.now = {"name": json.loads(body)["status"], "category": "started"}
+            return {"number": 42, "state": state, "status": self.now}
+
+        self.fake.on(f"api repos/{REPO}/issues/42", answer)
+
+    def set_status(self):
+        path = self.write("status.json", {"tracker": "github", "repo": REPO, "issue": None,
+                                          "issue_status": "In progress", "proposal_only": []})
+        return self.run_op("set-fields", "--payload", path, "--number", 42, "--confirm")
+
+    def patches(self):
+        return [json.loads(body) for args, body in self.fake.seen("issues/42") if "PATCH" in args]
+
+    def test_writes_the_status_and_reads_it_back(self):
+        self.status_routes()
+        code, out = self.set_status()
+        self.assertEqual((code, out["status"], out["message"]),
+                         (0, "VERIFIED", "Issue status set and read back."), out)
+        self.assertEqual(self.patches(), [{"status": "In progress"}])
+        self.assertEqual(self.fake.seen("project "), [])
+
+    def test_a_status_already_there_is_not_written_again(self):
+        self.status_routes("In progress")
+        code, out = self.set_status()
+        self.assertEqual((code, out["status"], self.patches()), (0, "VERIFIED", []), out)
+
+    def test_a_closed_issue_is_never_reopened(self):
+        self.status_routes("Done", state="closed")
+        code, out = self.set_status()
+        self.assertEqual((code, self.patches()), (1, []), out)
+        self.assertIn("would reopen it", json.dumps(out))
+
+    def test_a_status_that_did_not_stick_fails(self):
+        self.status_routes(sticks=False)
+        code, out = self.set_status()
+        self.assertEqual((code, out["status"]), (2, "FAILED"), out)
+        self.assertIn("issue_status", out["message"])
+
+
 class IssueFieldTests(AdapterCase):
     """Priority, Size and Effort as issue fields; the board keeps the rest."""
 

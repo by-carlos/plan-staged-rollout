@@ -49,6 +49,8 @@ DEFAULT_PATH = PLUGIN_ROOT / "templates" / "default.toml"
 CONFIG_NAME = "plan-staged-rollout.toml"
 TRACKERS = ("github", "jira")
 MAX_CHAIN = 3
+# GitHub's issue statuses that close the issue they are set on.
+CLOSING_STATUSES = ("done", "not planned", "duplicate")
 
 STR, INT, BOOL = "str", "int", "bool"
 
@@ -118,6 +120,7 @@ TABLES = {
     "work": {
         "branch": STR, "commit_style": STR, "merge_command": STR, "merge_ask_header": STR,
         "status": {"on_start": STR, "on_pr": STR},
+        "status_target": ("enum", "board", "issue"),
         "attribution": {"commit_trailer": STR, "pr_footer": STR},
     },
 }
@@ -386,6 +389,15 @@ def check_semantics(t: dict, errors: list[str], *, base: bool) -> None:
             source = spec.get("source")
             if source is not None and source not in ("priority", "size") and source not in fields:
                 errors.append(f"issue_fields.{name}.source: {source!r} is neither priority, size nor a [fields] key")
+
+    work = t.get("work", {})
+    if isinstance(work, dict) and work.get("status_target") == "issue":
+        if t.get("tracker") == "jira":
+            errors.append("work.status_target: \"issue\" is GitHub only, but tracker is \"jira\"")
+        statuses = work.get("status")
+        for key, name in (statuses.items() if isinstance(statuses, dict) else ()):
+            if isinstance(name, str) and name.strip().lower() in CLOSING_STATUSES:
+                errors.append(f"work.status.{key}: {name!r} closes a GitHub issue; name an open status")
 
     review = t.get("review", {})
     if (isinstance(review, dict) and isinstance(review.get("max_questions"), int)

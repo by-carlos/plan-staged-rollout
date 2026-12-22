@@ -262,6 +262,33 @@ class StatusTests(unittest.TestCase):
                          {"tracker": "jira", "status": "In review", "when": "on_pr"})
         self.assertIn("no status", wc.status_payload(DEFAULT_GH, "jira", "example-org/widgets", "on_pr")["skip"])
 
+    def test_issue_target_needs_no_board(self):
+        t = {**ROUTED, "work": {**ROUTED["work"], "status_target": "issue"}}
+        p = wc.status_payload(t, "github", "example-org/unknown", "on_start")  # not routed, not asked
+        self.assertEqual((p["issue_status"], p["status"], "board" in p), ("In progress", "In progress", False))
+        import github_adapter as ga
+        path = Path(tempfile.mkdtemp()) / "status.json"
+        path.write_text(json.dumps(p), encoding="utf-8")
+        self.assertEqual(ga.load_payload(str(path))["issue_status"], "In progress")
+        self.assertIn("left alone", wc.status_payload(t, "github", "other-org/widgets", "on_start")["skip"])
+        t["work"]["status"] = {"on_start": "In progress"}
+        self.assertIn("no status", wc.status_payload(t, "github", "example-org/widgets", "on_pr")["skip"])
+
+    def test_issue_target_refuses_jira_and_closing_statuses(self):
+        def errors(tracker, status):
+            path = Path(tempfile.mkdtemp()) / "t.toml"
+            path.write_text(f'schema = 1\nname = "t"\ntracker = "{tracker}"\nextends = "default"\n'
+                            f'[work]\nstatus_target = "issue"\nstatus = {{ on_start = "{status}" }}\n',
+                            encoding="utf-8")
+            try:
+                ticket_template.validate_template(path)
+            except ticket_template.TemplateError as exc:
+                return "\n".join(exc.errors)
+            return ""
+        self.assertEqual(errors("github", "In progress"), "")
+        self.assertIn("GitHub only", errors("jira", "In progress"))
+        self.assertIn("closes a GitHub issue", errors("github", "Done"))
+
     def test_unrouted_repo_with_stop_fallback_asks(self):
         p = wc.status_payload(ROUTED, "github", "example-org/unknown", "on_pr")
         self.assertEqual(p["needs_user"], "board")

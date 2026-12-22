@@ -10,6 +10,15 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A template can keep the status on the GitHub issue itself.** With
+  `status_target = "issue"` under `[work]`, `work-issue` and `/stage-run` set
+  GitHub's built-in issue status instead of a project board field, so no board
+  access is needed. They never reopen a closed issue, and an issue that is
+  already in progress or in review keeps its status when work starts. Without
+  the key nothing changes: the status still goes to the board.
+
 ### Changed
 
 - **`work-issue` names the board field your template uses.** When the ticket's

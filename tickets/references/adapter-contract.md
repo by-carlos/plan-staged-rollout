@@ -364,6 +364,14 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   as proposals only, and `fetch` does not read its issue fields. With
   `[issue_fields]` declared, a routed issue joins its
   board even when no board field has a value.
+- **Issue status.** A payload from `work_core.py status` or `start` carries
+  `issue_status` in place of `board` when the template sets
+  `[work].status_target = "issue"`. `set-fields` writes it with
+  `PATCH repos/{owner}/{repo}/issues/{number}` and reads it back. It writes
+  nothing when the issue already has that status, and exits 1 on a closed
+  issue, which the write would reopen. With that target, `fetch` returns
+  `issue_status` (`name` and `category`), or `null` and an
+  `issue_status_error`.
 - **Schema cache.** Field and option ids are cached on disk under
   `~/.claude/cache/tickets/` (or `TICKETS_CACHE_DIR`). A miss re-reads the
   schema once before it is believed. `item-list` is never called.

@@ -419,6 +419,32 @@ def set_issue_fields(repo: str, number: int | str, values: dict, ids: dict) -> N
         "issue_field_values": [{"field_id": ids[name], "value": value} for name, value in values.items()]})
 
 
+# --------------------------------------------------------------------------
+# issue status
+# --------------------------------------------------------------------------
+
+def issue_status_of(resp: dict) -> dict | None:
+    """GitHub's built-in issue status, {name, category}, from a REST issue."""
+    status = resp.get("status")
+    if not isinstance(status, dict) or not status.get("name"):
+        return None
+    return {"name": status["name"], "category": status.get("category")}
+
+
+def set_issue_status(repo: str, number: int | str, name: str) -> list[dict]:
+    """Set the issue's status and read it back. A closed issue is refused: an
+    open status would reopen it."""
+    path = f"repos/{repo}/issues/{number}"
+    now = gh_api(path)
+    if now.get("state") == "closed":
+        raise fail(EXIT_INVALID, f"#{number} is closed, and the status {name!r} would reopen it. "
+                                 "Its status was not changed.")
+    if (issue_status_of(now) or {}).get("name") != name:
+        gh_api(path, method="PATCH", payload={"status": name})
+        now = gh_api(path)
+    return [field_result("issue_status", name, (issue_status_of(now) or {}).get("name"))]
+
+
 def readback(repo: str, number, payload: dict) -> dict:
     actual = actual_from_issue(gh_api(f"repos/{repo}/issues/{number}"))
     if (payload.get("issue_fields") or {}).get("values"):
@@ -957,7 +983,8 @@ def op_set_fields(args) -> int:
     issue_values = (declared or {}).get("values") or {}
     on_board = bool(board) and bool(board.get("values") or board.get("add"))
     left = {"proposal_only": payload.get("proposal_only", []), "unset": payload.get("unset", [])}
-    if not issue_values and not on_board:
+    status_name = payload.get("issue_status")
+    if not issue_values and not on_board and not status_name:
         emit(result("VERIFIED", args.number, None, [], "Nothing to set on a board; "
                     "priority and estimate stay proposals: " + json.dumps(payload.get("proposal_only", [])),
                     **left))
@@ -975,6 +1002,8 @@ def op_set_fields(args) -> int:
             done = f"The issue fields of #{args.number} were set; the board fields were not all set."
             fields += compare_issue_fields(
                 issue_values, read_issue_fields(repo, args.number, declared["ids"]))
+        if status_name:
+            fields += set_issue_status(repo, args.number, status_name)
         if on_board:
             problems, missing = set_board_fields(board, url, board["values"])
             # A field the board lacks is left blank, not failed: comparing it would
@@ -987,7 +1016,7 @@ def op_set_fields(args) -> int:
             raise denied(exc, args.payload, done)
         raise fail(EXIT_TRACKER, f"Setting fields failed: {exc.stderr.strip()[:300]}")
     status = "FAILED" if problems else verdict(fields, False)
-    kind = "Fields" if declared is not None else "Board fields"
+    kind = "Issue status" if status_name else "Fields" if declared is not None else "Board fields"
     message = f"{kind} set and read back." if status == "VERIFIED" else (
         "; ".join(problems) or failed_message(fields))
     blank = [x["what"] for x in left["unset"] + left["proposal_only"] if x["what"] != "type"]
@@ -1338,6 +1367,12 @@ def op_fetch(args) -> int:
         except GhError as exc:
             ticket["board"] = None
             ticket["board_error"] = exc.stderr.strip()[:200]
+    if (t.get("work") or {}).get("status_target") == "issue":
+        try:
+            ticket["issue_status"] = issue_status_of(gh_api(f"repos/{args.repo}/issues/{args.number}"))
+        except GhError as exc:
+            ticket["issue_status"] = None
+            ticket["issue_status_error"] = exc.stderr.strip()[:200]
     declared = t.get("issue_fields") or {}
     # Another owner's fields may share these names and mean something else.
     if declared and not foreign_repo(t.get("routing") or {}, args.repo):

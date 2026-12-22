@@ -22,6 +22,16 @@ ignore. Files under `.plan/` and `.gitkeep` placeholders are left out: the
 ledger and the stage file always change, and an empty-directory marker is not
 work.
 
+What is never `outside`, because a stage is expected to touch it:
+
+- a test file: one under a `tests/`, `test/` or `__tests__/` directory at any
+  depth, or named `test_*`, `*_test.*`, `*.test.*` or `*.spec.*`;
+- a path that another stage's `## Artifacts` in the same plan declares (every
+  other `stage-*.md` beside `--stage-file`, read by the same rule as this
+  stage's own). This is what covers the stubs a foundation stage creates. The
+  cost: a later stage's real edit to a file another stage owns is no longer
+  reported either.
+
 What a stage declared. `## Artifacts` is free prose, so only its backticked
 spans are read, with `{a,b}` lists expanded. A span counts as a path when it
 contains `/` or looks like `name.ext`, and does not start with `-` (a flag),
@@ -51,6 +61,8 @@ SPAN_RE = re.compile(r"`([^`\n]+)`")
 BRACE_RE = re.compile(r"\{([^{}]*,[^{}]*)\}")
 FILE_RE = re.compile(r"[\w.-]*\w\.\w+")
 NOT_A_PATH = ("-", "[", "/", "~")
+TEST_DIRS = {"tests", "test", "__tests__"}
+TEST_NAMES = ("test_*", "*_test.*", "*.test.*", "*.spec.*")
 
 
 def fail(message: str) -> None:
@@ -105,11 +117,28 @@ def counted(path: str) -> bool:
     return not (path.startswith(".plan/") or Path(path).name == ".gitkeep")
 
 
-def classify(declared: list[str], changed: list[str]) -> str:
-    """The ledger line for a stage's declared paths and its changed files."""
+def is_test(path: str) -> bool:
+    """Whether a changed file is a test, by its directory or its name."""
+    *folders, name = path.split("/")
+    return not TEST_DIRS.isdisjoint(folders) or any(fnmatch.fnmatchcase(name, p) for p in TEST_NAMES)
+
+
+def others_declared(stage_file: Path) -> list[str]:
+    """The paths every other stage file of the same plan declares."""
+    paths: list[str] = []
+    for other in sorted(stage_file.parent.glob("stage-*.md")):
+        if other.name != stage_file.name:
+            paths.extend(declared_paths(other.read_text(encoding="utf-8")))
+    return paths
+
+
+def classify(declared: list[str], changed: list[str], others: list[str] | None = None) -> str:
+    """The ledger line for a stage's declared paths and its changed files;
+    `others` is what the plan's other stages declare."""
     if not declared:
         return "Artifacts check: undeclared"
-    outside = [p for p in changed if counted(p) and not covered(p, declared)]
+    expected = declared + (others or [])
+    outside = [p for p in changed if counted(p) and not is_test(p) and not covered(p, expected)]
     if not outside:
         return "Artifacts check: match"
     return "Artifacts check: outside: " + ", ".join(outside)
@@ -147,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
 
     declared = declared_paths(stage.read_text(encoding="utf-8"))
     changed = changed_files(top, args.base) if declared else []
-    print(classify(declared, changed))
+    print(classify(declared, changed, others_declared(stage) if declared else []))
     return 0
 
 

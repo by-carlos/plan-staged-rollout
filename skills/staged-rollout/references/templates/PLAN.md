@@ -770,9 +770,10 @@ with the changes in *A stage in another repository*, below. Every other stage
       **`Artifacts check:` line**, from the stage worktree: run the skill's
       `scripts/artifacts_check.py --stage-file .plan/<this stage's file>
       --base origin/plan-<slug>` and paste its line as is — `match`,
-      `undeclared` (no paths in `## Artifacts`) or `outside: <paths>`. It is a
-      record, never a gate: nothing stops on it, and the final review judges
-      each `outside` line.
+      `undeclared` (no paths in `## Artifacts`) or `outside: <paths>`. Test
+      files, and files another stage's `## Artifacts` lists, are never
+      `outside`. It is a record, never a gate: nothing stops on it, and the
+      final review judges each `outside` line.
    2. Update the stage's table row: absolute date, verified yes/no, one-line
       result (`pre-merge` writes them, the result from its `--result`) —
       but the status stays `doing` here. `done` is recorded only

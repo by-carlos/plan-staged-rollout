@@ -949,7 +949,8 @@ its checks pass, more of the same work is a new stage, through the referee
 like any other, and every stage file has the session read the Outcome and
 Out of scope before it starts. After the fact, the finish protocol records an
 **`Artifacts check:` line** — `scripts/artifacts_check.py` compares the files
-the stage changed with the paths its `## Artifacts` names — and the final
+the stage changed with the paths its `## Artifacts` names, leaving out test
+files and files another stage of the plan names — and the final
 review judges each `outside` line. It is a record, never a gate: touching an
 unlisted file is routine, and a proof of concept can become production inside
 its declared files. Both live in the templates, so a plan scaffolded before

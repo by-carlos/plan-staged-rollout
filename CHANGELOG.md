@@ -12,11 +12,11 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
-- **GitHub Priority, Size and Effort can be issue fields.** A template's new
-  `[issue_fields]` table names the account's fields with their ids.
-  `create-issue` writes them on the issue itself, and `work-issue` reads the
-  tier from the issue's Effort field. The board keeps status and the other
-  board fields. A template without the table behaves as before.
+- **A GitHub template can declare issue fields.** The new `[issue_fields]`
+  table maps an account's own issue fields, by id, to priority, size or any
+  template field. `create-issue` writes them on the issue itself, and
+  `work-issue` reads its tier from the one mapped to `effort`. Repos of another
+  owner are left alone. A template without the table behaves as before.
 - **`work-issue` sets a run up in one call.** The new `work_core.py start`
   fetches the ticket, assesses it, checks the model and effort, builds the
   claim, searches for an open pull request, checks the clone and names the

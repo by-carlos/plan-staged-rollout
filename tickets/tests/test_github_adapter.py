@@ -443,8 +443,10 @@ class IssueFieldTests(AdapterCase):
         return self.write("template-fields.json", resolved)
 
     @staticmethod
-    def values(**named):
-        return [{"issue_field_name": k, "single_select_option": {"name": v}} for k, v in named.items()]
+    def values(offset=0, **named):
+        ids = {"Priority": 11, "Size": 12, "Effort": 13}
+        return [{"issue_field_id": ids[k] + offset, "issue_field_name": k,
+                 "single_select_option": {"name": v}} for k, v in named.items()]
 
     def field_routes(self, read=None):
         read = self.values(Priority="P1", Size="S", Effort="low") if read is None else read
@@ -541,6 +543,15 @@ class IssueFieldTests(AdapterCase):
         self.assertNotIn("issue_fields", out)
         self.assertEqual(self.fake.seen("issue-field-values"), [])
 
+    def test_fetch_ignores_a_field_of_the_same_name_with_another_id(self):
+        self.fake.on("issue view 42", fixture("issue-view.json"))
+        self.field_routes(self.values(offset=900, Priority="Urgent", Effort="High"))
+        code, out = self.run_op("fetch", "--repo", REPO, "--number", 42,
+                                "--template", self.routed_template())
+        self.assertEqual(code, 0, out)
+        self.assertEqual((out["issue_fields"], out["priority"]), ({}, None))
+        self.assertNotIn("effort", out["fields"])
+
     def test_fetch_reports_fields_it_cannot_read(self):
         self.fake.on("issue view 42", fixture("issue-view.json"))
         self.fake.on("issue-field-values", "", rc=1, err="HTTP 404: Not Found")
@@ -554,6 +565,11 @@ class IssueFieldTests(AdapterCase):
         errors = self.template_errors('[issue_fields.Priority]\nsource = "nope"\n')
         self.assertIn("issue_fields.Priority.id: required", errors)
         self.assertTrue(any(e.startswith("issue_fields.Priority.source:") for e in errors), errors)
+
+    def test_declared_fields_need_the_owner_of_their_ids(self):
+        table = '[issue_fields.Priority]\nid = 1\nsource = "priority"\n'
+        self.assertTrue(any("needs routing.owner" in e for e in self.template_errors(table)))
+        self.assertEqual(self.template_errors(table + '[routing]\nowner = "example-org"\n'), [])
 
     def template_errors(self, extra: str) -> str:
         path = self.tmp / "bad.toml"

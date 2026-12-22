@@ -389,8 +389,14 @@ source = "priority"                  # "priority", "size" or a [fields] key
   value written is the option's name.
 - A field listed here belongs out of `[routing].board_fields`: the issue holds
   the value, and the board keeps what only the board has, such as status.
-- With `routing.owner` set, a repo of another owner gets the values as
-  proposals only, and `fetch` does not read its issue fields.
+- `[routing].owner` is required: it names the account the ids belong to. A
+  repo of another owner gets the values as proposals only, and `fetch` does not
+  read its issue fields.
+- Fields are matched by id, never by name. GitHub gives every organization
+  default fields named `Priority` and `Effort` with its own options; they are
+  used only when a template declares their ids.
+- No template declares this table by default. Without it nothing here applies:
+  no issue field is read or written.
 
 ## `[review]` — extra gap-review rules
 

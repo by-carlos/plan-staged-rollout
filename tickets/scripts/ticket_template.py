@@ -375,6 +375,8 @@ def check_semantics(t: dict, errors: list[str], *, base: bool) -> None:
     if isinstance(issue_fields, dict):
         if issue_fields and t.get("tracker") == "jira":
             errors.append("issue_fields: GitHub only, but tracker is \"jira\"")
+        elif issue_fields and not base and not (t.get("routing") or {}).get("owner"):
+            errors.append("issue_fields: needs routing.owner, the account the field ids belong to")
         for name, spec in issue_fields.items():
             if not isinstance(spec, dict):
                 continue

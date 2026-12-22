@@ -146,8 +146,8 @@ and no `[work]` key can switch one off.
    options "Stop (Recommended)" / "Work it anyway") before anything else.
 4. **Model check** (modes `act` and `ask`; a `guide` run has none, since it
    changes nothing). The `tier` line says what the ticket recommends and where
-   that came from: the issue's Effort field, the board's Effort field, the
-   ticket's effort field, or the
+   that came from: the issue field the template maps to `effort`, the board
+   field it maps to `effort`, the ticket's effort field, or the
    AI prompt's opening `Proposed model/effort:` line (plain, block-quoted or
    in a code block), in that order. With no tier there is nothing to check;
    say nothing. Act on the `weight-check` line's status:

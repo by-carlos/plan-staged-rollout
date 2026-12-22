@@ -401,18 +401,16 @@ def read_board_fields(repo: str, number: int | str, board_number: int | None = N
 # issue fields
 # --------------------------------------------------------------------------
 
-def read_issue_fields(repo: str, number: int | str) -> dict:
-    """The issue's single-select issue fields, option name by field name. REST,
-    so it needs no `project` scope and no GraphQL."""
+def read_issue_fields(repo: str, number: int | str, ids: dict) -> dict:
+    """The declared single-select issue fields, option name by declared name.
+    Matched by id: another account's field can share a name and mean something
+    else. REST, so it needs no `project` scope and no GraphQL."""
     data = gh_api(f"repos/{repo}/issues/{number}/issue-field-values")
     if not isinstance(data, list):
         raise GhError(0, "unexpected response while reading issue fields")
-    out: dict = {}
-    for item in data:
-        option = (item or {}).get("single_select_option") or {}
-        if item.get("issue_field_name") and option.get("name"):
-            out[item["issue_field_name"]] = option["name"]
-    return out
+    found = {item.get("issue_field_id"): (item.get("single_select_option") or {}).get("name")
+             for item in data if item}
+    return {name: found[field_id] for name, field_id in ids.items() if found.get(field_id)}
 
 
 def set_issue_fields(repo: str, number: int | str, values: dict, ids: dict) -> None:
@@ -424,7 +422,7 @@ def set_issue_fields(repo: str, number: int | str, values: dict, ids: dict) -> N
 def readback(repo: str, number, payload: dict) -> dict:
     actual = actual_from_issue(gh_api(f"repos/{repo}/issues/{number}"))
     if (payload.get("issue_fields") or {}).get("values"):
-        actual["issue_fields"] = read_issue_fields(repo, number)
+        actual["issue_fields"] = read_issue_fields(repo, number, payload["issue_fields"]["ids"])
     board = payload.get("board")
     if board and board.get("values"):
         actual["board"] = read_board_fields(repo, number, board.get("number"))
@@ -975,7 +973,8 @@ def op_set_fields(args) -> int:
         if issue_values:
             set_issue_fields(repo, args.number, issue_values, declared["ids"])
             done = f"The issue fields of #{args.number} were set; the board fields were not all set."
-            fields += compare_issue_fields(issue_values, read_issue_fields(repo, args.number))
+            fields += compare_issue_fields(
+                issue_values, read_issue_fields(repo, args.number, declared["ids"]))
         if on_board:
             problems, missing = set_board_fields(board, url, board["values"])
             # A field the board lacks is left blank, not failed: comparing it would
@@ -1264,7 +1263,7 @@ def add_issue_fields(ticket: dict, declared: dict, repo: str, number) -> None:
     for name in declared:
         (ticket.get("board") or {}).pop(name, None)
     try:
-        values = read_issue_fields(repo, number)
+        values = read_issue_fields(repo, number, {name: spec["id"] for name, spec in declared.items()})
     except GhError as exc:
         ticket["issue_fields"] = None
         ticket["issue_fields_error"] = exc.stderr.strip()[:200]

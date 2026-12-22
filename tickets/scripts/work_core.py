@@ -196,7 +196,7 @@ def effort_hint(ticket: dict, template: dict, prompt: str | None = None) -> tupl
     values = ticket.get("issue_fields") or {}
     for name, spec in (template.get("issue_fields") or {}).items():
         if spec.get("source") == "effort" and values.get(name):
-            return values[name], "the issue's Effort field"
+            return values[name], f"the issue's {name} field"
     mapping = (template.get("routing") or {}).get("board_fields") or {}
     board = ticket.get("board") or {}
     for name, source in mapping.items():

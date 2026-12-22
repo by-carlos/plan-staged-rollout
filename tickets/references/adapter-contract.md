@@ -356,7 +356,7 @@ Implemented in `scripts/github_adapter.py`; tests in `tests/`.
   asks and passes `--board N`.
 - **Issue fields** are the account's own fields, stored on the issue. The
   template's `[issue_fields]` table names each with its id and the value it
-  takes. `build` returns them as `issue_fields` (`values` and `ids`), apart
+  takes; reads match on the id, never the name. `build` returns them as `issue_fields` (`values` and `ids`), apart
   from `board`; the same proposal-only and unset rules apply. `set-fields`
   writes them with `POST repos/{owner}/{repo}/issues/{number}/issue-field-values`
   and reads them back, before it touches the board, because they need no

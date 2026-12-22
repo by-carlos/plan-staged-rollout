@@ -471,7 +471,7 @@ class IssueFieldTests(AdapterCase):
         self.assertIn("Size", [p["what"] for p in built["proposal_only"]])
 
     def test_another_owners_repo_gets_no_issue_fields(self):
-        self.fake.on("repos/other-org/widgets/issue-types", [])
+        self.fake.on("repos/other-org/widgets/issue-types", "[]")
         draft = fixture("draft-routed.json")
         draft["target"]["repo"] = "other-org/widgets"
         code, built = self.build(draft, None, "--board", 7)
@@ -543,7 +543,7 @@ class IssueFieldTests(AdapterCase):
         path.write_text('schema = 1\nname = "bad"\ntracker = "github"\nextends = "default"\n' + extra,
                         encoding="utf-8")
         try:
-            ticket_template.resolve("github", self.tmp, None, str(path))
+            ticket_template.validate_template(path, "github")
         except ticket_template.TemplateError as exc:
             return exc.errors
         return []

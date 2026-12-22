@@ -8,6 +8,18 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **The run-to-the-end pages match the driver.** `/plan-run-local` now names
+  the stages a `run: to-end` plan leaves for a person, with the reason, before
+  it asks to start, and it handles the `run-blocked` and `bad-plan-flag`
+  statuses and a bare `--resume`. [The reference](docs/reference.md) lists both
+  statuses and the status file's `final` and `blockers` fields. The example
+  plan flags line in the plan template opens with `run: to-end` and
+  `merge: auto`.
+
 ## [0.30.0] - 2026-12-22
 
 ### Changed

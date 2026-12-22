@@ -264,10 +264,16 @@ reason), orders the stages by the issues' blocks links, classes each one with
 the critical-class rules, and snapshots each issue's AI prompt verbatim into
 its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
 and the `final-merge` word `final_merge.py decide` returns, and lives on one
-integration branch, the plan branch. A run-to-end stage session works from
-the snapshot and fetches no issue text; `issue_batch.py check --park`, run
-before a run starts or resumes, parks a stage whose issue changed since. Jira
-references are refused: batches are GitHub only.
+integration branch, the plan branch. Issues of several repositories make one
+multi-repository plan: each issue is a stage of its own repository, held to
+that repository's critical list, and each repository has its own
+`final-merge` lookup and its own final PR, which closes its issues. A run-to-end stage session works from
+the snapshot and fetches no issue text. The local driver compares every
+unfinished stage's snapshot with its issue before the first stage and on
+`--resume`, and parks a stage whose issue changed since; when an issue cannot
+be read, it starts nothing. Other ways of running a batch's stages call
+`issue_batch.py check --park` first. Jira references are refused: batches are
+GitHub only.
 
 - `mode: direct` by default (state a one-line plan, implement). Use `brainstorm`
   only where the stage has real open design choices. A full brainstorm on a
@@ -623,11 +629,17 @@ driver merges, the session never does**: after the session ends, the driver
 checks the pushed branch with `git diff --no-renames --name-status
 <merge-base>..<head>` (a rename is a delete plus an add; mode and type
 changes are listed) against the frozen list. A match leaves the PR open and
-parks the stage with one result line naming the path; no match and green
-required checks, and the driver squash-merges the stage PR into the plan
+parks the stage with one result line naming the path; no match and every
+check on the PR green, required or not, and the driver squash-merges the stage PR into the plan
 branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
-repository is not merged this way.
+repository is checked and merged there the same way, against that
+repository's own list: its root `CLAUDE.md` at its own default branch, with
+the plan's and the owner's lines, never home's. When that list cannot be
+read, the stage is set aside as a blocker and not started. The driver says at
+launch that it merges: it sets `PSR_DRIVER_MERGES=1` in the session's
+environment exactly when it will land that stage. Under `merge: auto` a session merges its own stage PR unless
+the variable is set, and never infers the answer from repository files.
 
 **A new plan runs to the end unless its author chooses to watch.**
 `/plan-stages` asks once, in its one batch of questions: *"Watch each stage,
@@ -644,7 +656,8 @@ no `run` entry, or `run: watch`, keeps today's announcement word for word.
 posted by a session.** The local driver launches each stage session in
 `dontAsk` mode with an explicit `--allowedTools` list (`ALLOWED_TOOLS` in
 `scripts/plan_run_local.py`: the file tools, `Skill`, `Agent`, and `git`,
-`python3` and read-only `gh` and shell commands), `--strict-mcp-config` with
+`python3`, one `printenv` for the variable above, and read-only `gh` and
+shell commands), `--strict-mcp-config` with
 no servers, and `--setting-sources ""` with the plugin loaded by
 `--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
 rather than replacing them, so a user-level rule would otherwise let an
@@ -942,7 +955,8 @@ its checks pass, more of the same work is a new stage, through the referee
 like any other, and every stage file has the session read the Outcome and
 Out of scope before it starts. After the fact, the finish protocol records an
 **`Artifacts check:` line** — `scripts/artifacts_check.py` compares the files
-the stage changed with the paths its `## Artifacts` names — and the final
+the stage changed with the paths its `## Artifacts` names, leaving out test
+files and files another stage of the plan names — and the final
 review judges each `outside` line. It is a record, never a gate: touching an
 unlisted file is routine, and a proof of concept can become production inside
 its declared files. Both live in the templates, so a plan scaffolded before
@@ -972,8 +986,9 @@ proposed issue set) in the same plan-branch commit that records it `done`,
 never editing another stage's entry (a suspected duplicate is a new entry marked
 `Duplicates:`), so stages running side by side never conflict. The final
 review proposes the issue set from the whole list, and closeout files it in
-one batch after a person's yes. The template `PLAN.md`'s *Scope discipline*
-and finish step 5 define the mechanics; a plan scaffolded before
+one batch after a person's yes. A `run: to-end` run queues that set for
+its final ask, and the merge yes files it (above). The template `PLAN.md`'s
+*Scope discipline* and finish step 5 define the mechanics; a plan scaffolded before
 `PARKED.md` keeps follow-ups in its notes blocks, as before.
 
 ## The final review stage

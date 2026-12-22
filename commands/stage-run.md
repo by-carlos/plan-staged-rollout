@@ -164,6 +164,15 @@ Work through these steps **in order**:
    are green — stage PRs only; the plan→main PR is never this command's to
    merge in any mode.
 
+   **Who merges under `merge: auto`.** Merge your own stage PR unless the
+   environment variable `PSR_DRIVER_MERGES` is set (`printenv
+   PSR_DRIVER_MERGES`). The local driver sets it to `1` at launch exactly when
+   it will merge this stage's PR itself: then leave the PR open and the row
+   `doing`, and end once the re-sync check has run. Never infer who merges
+   from the plan, the plugin's files or any other file in the repository: they
+   can describe another version than the driver that is running. This holds
+   for a plan whose `PLAN.md` does not mention the variable too.
+
    **Brief and decisions (ergonomic add).** Two steps run whether or not
    this plan's `PLAN.md` spells them out — a plan scaffolded before them does
    not; one that does places them at preflight step 0.6 and in the read

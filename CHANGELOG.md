@@ -17,6 +17,76 @@ elsewhere. See 0.4.0 for the split.
   exists. This puts an empty branch on GitHub when the work starts; commits
   still wait for the `Push?` yes. When the link cannot be made, the run says so
   and branches in the clone as before. Jira tickets are unchanged.
+- **The run-to-the-end pages match the driver.** `/plan-run-local` now names
+  the stages a `run: to-end` plan leaves for a person, with the reason, before
+  it asks to start, and it handles the `run-blocked` and `bad-plan-flag`
+  statuses and a bare `--resume`. [The reference](docs/reference.md) lists both
+  statuses and the status file's `final` and `blockers` fields. The example
+  plan flags line in the plan template opens with `run: to-end` and
+  `merge: auto`.
+- **The `Artifacts check:` line reports fewer expected files.** Test files, and
+  files another stage of the same plan lists in its `## Artifacts`, are no
+  longer named as `outside`, so a note there means something unexpected. A
+  stage's edit to a file another stage owns is not named either.
+- **A run to the end lands stages in every repository of the plan.** The local
+  driver checks a stage in another repository against that repository's own
+  critical list, frozen at the run's start like home's, and merges its stage
+  pull request there. A stage that touches a critical path is parked with its
+  pull request open. When the repository's list cannot be read, the stage is
+  not started and is listed as a blocker (`critical-unread`). Before, every
+  such stage was set aside for a person.
+
+- **A batch of issues can span repositories.** `/plan-stages` given issues of
+  several repositories builds one plan: each issue is a stage of its own
+  repository, whose clone must sit beside this one, and each repository gets
+  its own merge-method lookup and critical list. At closeout, each final pull
+  request carries the `Closes` lines of its own repository's issues, where one
+  body used to hold them all. Before, a batch refused any issue of another
+  repository.
+- **A run to the end files its proposed issues after the merge yes.** The final
+  `Merge?` question for the plan's own repository now lists the issues the
+  final review proposed, each with its full title and body, and `merge and post
+  as listed` files them, links them and records where each piece of parked work
+  went. Running the step again files nothing twice, and an issue for another
+  repository stays in the proposed set for a person. A session of the
+  unattended run itself cannot post: `run_review.py post --confirm` refuses it,
+  for queued comments too. Before, nothing filed them unless someone remembered.
+- **Planning asks for a real check where a design assumes how a tool behaves.**
+  When a frozen decision rests on unverified behaviour of an outside tool or
+  service, `/plan-stages` gives the stage that builds on it an acceptance check
+  that runs the real thing, or has the stage say why that is impossible and who
+  verifies it. The plan review looks for a missing one. Plans already running
+  are unchanged.
+
+### Fixed
+
+- **A run to the end no longer merges a stage over red or unfinished checks.**
+  The local driver waited only for the checks a branch rule requires, and plan
+  branches seldom have one. It now waits for every check on the stage's pull
+  request, up to 30 minutes, and leaves the pull request open as a blocker when
+  one is red, cancelled or still running. A pull request that shows no check is
+  given a minute to show one, so a repository without CI still lands.
+- **A stage session no longer guesses whether the local driver merges its pull
+  request.** The driver now says so at launch, with `PSR_DRIVER_MERGES=1` in
+  the session's environment exactly when it will merge the stage itself. Under
+  `merge: auto` a session merges its own pull request unless the variable is
+  set. Before, it inferred the answer from repository files, which can describe
+  a newer driver than the one running, and the work was then left unmerged.
+- **The local driver lands a stage that was done again.** It checks and merges
+  the newest `-redo-<K>` branch of the stage. Before, it looked only at the
+  stage's first branch, so redone work was set aside as blocked.
+- **The local driver checks a batch plan's issues before it starts or resumes.**
+  A stage whose issue's AI prompt changed after its snapshot is set aside as a
+  blocker and added to `PARKED.md`, and nothing starts when an issue cannot be
+  read (`STATUS: issue-check`). Before, the check existed but nothing in an
+  unattended run called it.
+- **`issue_batch.py check --park` can be run twice.** A stage already in
+  `PARKED.md` is left as it is, where the second run used to fail.
+- **A multi-repository plan accepts SSH-style repository addresses.** A
+  `## Repositories` row written as `host:owner/repo.git` now records its
+  stages' pull requests, and a clone made over SSH matches a row written as
+  `https://`, and the reverse. Before, no form passed both checks. `ssh://`
+  addresses work as they did.
 
 ## [0.30.0] - 2026-12-22
 

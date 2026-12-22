@@ -233,6 +233,13 @@ own actuals.
 `plan_run_local.py status` prints the run so far and every stage in flight,
 and `next` names the stages `run` would start first without starting them.
 
+Under `run: to-end` the status file has two more fields. `blockers` lists each
+stage set aside while the run carried on, with its `stage`, its `status` (such
+as `stage-blocked`, `parked` or `in-flight`) and a `message`. `final`, written
+as the run ends, says where the plan stands: the stages `done`, the `blocked`
+ones (this run's blockers first), those `not_run` with what each waits on, and
+`asks`, the `Merge?` questions of a complete run, empty for one that stopped.
+
 **Stopping a run.** Tell the session that started the run to stop, or run
 `plan_run_local.py stop` in the clone. The stages in flight run to their end
 and merge as usual, nothing new starts (closeout included), a wait for a usage
@@ -252,6 +259,7 @@ default.
 | `STATUS:` | Meaning |
 |---|---|
 | `plan-complete` | Every stage is `done` or `skipped`; close the plan. |
+| `run-blocked` | Only under `run: to-end`: the run set one or more blocked stages aside, carried on with every stage that does not depend on them, and nothing more can run. The plan stays open and no merge is offered. `.plan/RUN-REVIEW.md` on the plan branch opens with the blockers, where to look and how to resume (`--resume`, with no stage named, is enough). |
 | `gated` | What is left is behind `human`, `live` or unknown gates. |
 | `waiting` | Nothing is runnable; the rest waits on `doing` or `blocked` rows. |
 | `stop-requested` | You asked the run to stop: the stages in flight ended and nothing new was started. Run again to carry on. |
@@ -263,6 +271,9 @@ default.
 | `launch-mismatch` | A stage session started in another permission mode, model or effort than asked, such as Manual because auto mode is turned off or `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set, and was stopped before any work. |
 | `stage-location` | A stage in another repository could not be placed safely: its `## Stage locations` row in the ledger failed validation, its sibling clone `../<name>` is missing or has another `origin`, its worktree path is taken, or its location row could not be committed or pushed on the plan branch. The stage never started; the message names the repository and what to fix. |
 | `repo-check` | A multi-repository plan's sibling clones failed the check at the start of a run: a clone is missing, is not a git repository, has an `origin` other than its `## Repositories` row, or lacks `origin/plan-<slug>`. Every problem is listed at once and no stage was started. |
+| `critical-unread` | Under `run: to-end`: another repository's critical list could not be read (no default branch, or its fetch failed), so its stage was not started and nothing of it is merged. It is a blocker; the message names the repository and why. |
+| `issue-check` | A plan built from a batch of issues: an issue could not be read before the first stage, or, without `run: to-end`, an issue's AI prompt changed after its snapshot was taken. No stage was started. Under `run: to-end` a changed issue's stage is set aside as a blocker instead and the rest runs. |
+| `bad-plan-flag` | The plan flags line has a `run` value other than `to-end` or `watch`, or `run: to-end` without `merge: auto`. The message names the flag; no stage was started. |
 | `several-plans` | The clone is on a protected branch and holds several `plan-*` branches; the message names them. Check out the one to run and start again. |
 | `driver-hung` | The driver's main loop made no progress for 5 minutes. Its watchdog stopped every stage session in flight and exited, naming the step it was on. |
 | `git-timeout` | A git command, most often the fetch before each stage, gave no answer within its time limit. Stages in flight ran to their end unread; the message names them. |
@@ -343,7 +354,8 @@ It is therefore split in two:
   until `estimates.py check` finds that line (or an `Actuals waived:` reason).
   A finishing stage adds one
   `Artifacts check:` line too, saying whether the files it changed match the
-  ones its `## Artifacts` declares; the final review judges any that do not.
+  ones its `## Artifacts` declares (test files, and files another stage
+  declares, are left out); the final review judges any that do not.
 
 This split came from field experience: in the pilot rollout the detailed notes
 lived inside table cells, and by stage 5 a single row had grown to about 500

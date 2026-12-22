@@ -43,7 +43,17 @@ after that yes. It replays each item's adapter arguments without the run
 marker, with the files the item carried written back to a scratch folder,
 and records every item it posted in `posted.jsonl` beside the queue, so a
 second run never posts one twice. Without `--confirm` it prints what it
-would post and posts nothing.
+would post and posts nothing. Under the run marker `post --confirm` is
+refused: a session of an unattended run, closeout included, has no merge yes
+to pass on.
+
+One item, `create-issues`, holds the plan's proposed issue set (#469): the
+driver queues it before closeout, for the plan's own repository only. The
+ask shows each issue's title and body as they will be filed. The executor
+(`file_issues()`) files them after the same yes, parents first, links them
+(to one filed later, once both exist), records each
+in `posted.jsonl` as it lands, and fills the `Went to:` line of every entry
+it absorbs in the driver's copy of `PARKED.md`, beside the queue.
 
 Subcommands:
 
@@ -91,9 +101,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import critical_paths as cp
 import multi_repo as mr
+import parked as pk
 
 REVIEW_NAME = "RUN-REVIEW.md"
 POSTED_FILE = "posted.jsonl"
+PARKED_FILE = "PARKED.md"  # in the state folder: the driver's copy, whose `Went to:` lines are filled
+CREATE_ISSUES = "create-issues"
 HOME = "home"
 ANSWERS = ("merge and post as listed", "don't merge")
 ASK_HEADER = "Merge?"
@@ -418,7 +431,8 @@ def blockers(f: dict) -> list[str]:
     parked = {p["id"]: p for p in f["parked"]}
     for b in final["blocked"]:
         sid = b["id"]
-        where = parked.get(sid, {}).get("pr") or last_record(f, sid).get("pr") or ""
+        unit = parked.get(sid, {})
+        where = unit.get("pr") or unit.get("where") or last_record(f, sid).get("pr") or ""
         look = where or f"`.plan/LEDGER.md` › notes of {sid}, and `.plan/BLOCKED.md` › {sid} if present"
         lines.append(f"- **{name_of(f, sid)}** — {b['outcome']}: {b['message']}")
         lines.append(f"  - Where to look: {look}")
@@ -587,7 +601,8 @@ def _git(repo: Path, *args: str, env: dict | None = None, stdin: str | None = No
                           encoding="utf-8", errors="replace", env=env, timeout=timeout)
 
 
-def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME}") -> str:
+def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME}",
+            message: str = COMMIT_MESSAGE) -> str:
     """Commit `text` at `path` onto `origin/<branch>` and push it, without
     touching the clone's working tree, index or branches. Returns
     `pushed <sha>`, `unchanged`, or why it was not pushed."""
@@ -608,7 +623,7 @@ def publish(repo: Path, branch: str, text: str, path: str = f".plan/{REVIEW_NAME
                 if _git(repo, *step, env=env).returncode != 0:
                     return f"not pushed: git {step[0]} failed"
             tree = _git(repo, "write-tree", env=env).stdout.strip()
-        r = _git(repo, "commit-tree", tree, "-p", base, "-m", COMMIT_MESSAGE)
+        r = _git(repo, "commit-tree", tree, "-p", base, "-m", message)
         sha = r.stdout.strip()
         if r.returncode != 0 or not sha:
             return f"not pushed: git commit-tree failed: {r.stderr.strip()[:200]}"
@@ -642,6 +657,35 @@ def item_key(item: dict) -> str:
     return json.dumps([item.get("unit"), item.get("target"), item.get("op"), item.get("queued")])
 
 
+def posted_keys(posted: list[dict]) -> set[str]:
+    """The queue items posted whole. A record of one filed issue is part of
+    its `create-issues` item, which is finished when every issue is filed."""
+    return {item_key(p) for p in posted if "issue" not in p}
+
+
+def filed_issues(posted: list[dict]) -> dict[tuple[str, str], dict]:
+    """Every issue filed from a proposed set, by repository and title. Keyed
+    by title, not by item, so a set queued again files nothing twice."""
+    return {(p["target"], p["title"]): p for p in posted if "issue" in p}
+
+
+def left_to_file(item: dict, filed: dict) -> list[dict]:
+    return [i for i in item.get("issues") or [] if (item["target"], i["title"]) not in filed]
+
+
+def issues_text(issues: list[dict]) -> str:
+    """The proposed issues as they will be filed, for the final ask: built
+    from the same data the executor files, so the two cannot differ."""
+    out = []
+    for i in issues:
+        links = [f"sub-issue of {i['parent']}"] if i["parent"] else []
+        links += [f"relates to {r}" for r in i["relates"]]
+        out.append("\n".join([f"New issue {i['id']}: {i['title']}", "", i["body"], "",
+                              f"Links: {', '.join(links) or 'none'}",
+                              f"Covers the parked work: {'; '.join(i['absorbs']) or 'none named'}"]))
+    return "\n\n---\n\n".join(out)
+
+
 def repositories(plan_text: str) -> list[dict]:
     """The repositories a final ask covers: `## Repositories` rows in order,
     home last, each with its final-merge method and `owner/name` when known."""
@@ -671,14 +715,23 @@ def final_asks(final: dict, plan_text: str, queue: list[dict], posted: list[dict
     if final.get("blocked") or final.get("not_run"):
         return []
     repos = repositories(plan_text)
-    done = {item_key(p) for p in posted}
+    done, filed = posted_keys(posted), filed_issues(posted)
     asks = []
     for r in repos:
-        posts = [{"op": i.get("op"), "target": i.get("target"), "unit": i.get("unit"), "text": i.get("text", "")}
-                 for i in queue if repo_of(i, repos) == r["repo"] and item_key(i) not in done]
+        posts = [{"op": i.get("op"), "target": i.get("target"), "unit": i.get("unit"), "text": text}
+                 for i in queue if repo_of(i, repos) == r["repo"] and item_key(i) not in done
+                 and (text := post_text(i, filed)) is not None]
         asks.append({"repo": r["repo"], "header": ASK_HEADER, "answers": list(ANSWERS),
                      "final_merge": r["final_merge"], "posts": posts})
     return asks
+
+
+def post_text(item: dict, filed: dict) -> str | None:
+    """What an item will post, in full; None when nothing of it is left."""
+    if item.get("op") != CREATE_ISSUES:
+        return item.get("text", "")
+    left = left_to_file(item, filed)
+    return issues_text(left) if left else None
 
 
 def replay_argv(item: dict, folder: Path) -> list[str]:
@@ -697,6 +750,129 @@ def replay_argv(item: dict, folder: Path) -> list[str]:
     return argv
 
 
+def creates_guarded() -> bool:
+    """The person's own `guard_tracker_creates`: issues are filed only by the
+    create-issue skill, so this executor files none."""
+    if str(ADAPTER.parent) not in sys.path:
+        sys.path.insert(0, str(ADAPTER.parent))
+    import write_guard
+
+    return write_guard.guard_enabled(Path.cwd())
+
+
+def file_issues(item: dict, state_dir: Path, run, adapter: Path, env: dict) -> list[dict]:
+    """File a `create-issues` item, parents before their children. An issue
+    already filed, or whose exact title is already in the repository, is never
+    filed again. Each one is recorded as it lands, so a run cut short carries
+    on from there. A link to an issue filed later is made once both exist.
+    One result per issue."""
+    target, posted_path = item["target"], state_dir / POSTED_FILE
+    filed = filed_issues(load_jsonl(posted_path))
+    results = []
+
+    def said(issue: dict, status: str, **extra) -> None:
+        results.append({"target": target, "repo": HOME, "issue": issue["id"], "title": issue["title"],
+                        "status": status, **extra})
+
+    def call(*args: str) -> tuple[int, dict, str]:
+        r = run([sys.executable, str(adapter), *args], check=False, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", env=env)
+        try:
+            data = json.loads(r.stdout or "{}")
+        except ValueError:
+            data = {}
+        why = data.get("message") if isinstance(data, dict) else ""
+        return r.returncode, data if isinstance(data, dict) else {}, \
+            (why or (r.stderr or "") + (r.stdout or "")).strip()[:300]
+
+    if creates_guarded():
+        for issue in left_to_file(item, filed):
+            said(issue, "failed", why="`guard_tracker_creates` is on: file it with the create-issue skill")
+        return results
+    ids = {i["id"]: i for i in item["issues"]}
+    known = lambda ref: filed.get((target, ids[ref]["title"])) if ref in ids else {"url": ref}
+    waiting = list(item["issues"])
+    fresh: set[str] = set()  # filed by this run
+    linked: set[frozenset] = set()  # the pairs it related
+    with tempfile.TemporaryDirectory() as tmp:
+        while waiting:
+            issue = next((i for i in waiting if not i["parent"] or known(i["parent"])), None)
+            if issue is None:
+                for i in waiting:
+                    said(i, "failed", why=f"its parent {i['parent']} was not filed")
+                break
+            waiting.remove(issue)
+            if (target, issue["title"]) in filed:
+                said(issue, "already filed", url=filed[target, issue["title"]]["url"])
+                continue
+            code, data, why = call("duplicates", "--repo", target, "--title", issue["title"])
+            if code:
+                said(issue, "failed", why=f"could not check whether it exists already: {why}")
+                continue
+            there = next((h for h in data.get("hits") or [] if h.get("exact")), None)
+            payload = {"tracker": "github", "repo": target,
+                       "issue": {"title": issue["title"], "body": issue["body"], "labels": []},
+                       "links": [{"kind": "relates", "target": to["url"]} for r in issue["relates"] if (to := known(r))],
+                       "parent": known(issue["parent"])["number"] if issue["parent"] else None}
+            path = Path(tmp) / f"{issue['id']}.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            if there:
+                number, url, notes = there["number"], there["url"], ["an issue of this title was already there"]
+            else:
+                code, data, why = call("create", "--payload", str(path), "--confirm")
+                number, url = data.get("key"), data.get("url")
+                if not number or not url:
+                    said(issue, "failed", why=why)
+                    continue
+                notes = [why] if code else []  # it exists, though its read-back differs
+            record = {k: item.get(k) for k in ("unit", "target", "op", "queued")}
+            record.update({"issue": issue["id"], "title": issue["title"], "number": number, "url": url})
+            with posted_path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=True) + "\n")
+            filed[target, issue["title"]] = record
+            if not there and (payload["links"] or payload["parent"]):
+                code, _, why = call("link", "--payload", str(path), "--number", str(number), "--confirm")
+                notes += [f"its links were not all made: {why}"] if code else []
+            if not there:
+                fresh.add(issue["id"])
+                linked |= {frozenset((issue["id"], r)) for r in issue["relates"] if known(r)}
+            said(issue, "already filed" if there else "filed", url=url, **({"note": "; ".join(notes)} if notes else {}))
+        said_of = {r["issue"]: r for r in results}
+        for issue in item["issues"]:  # the links to an issue that was filed after the one naming it
+            for ref in issue["relates"]:
+                pair, this = frozenset((issue["id"], ref)), filed.get((target, issue["title"]))
+                if ref not in ids or not this or pair in linked or not fresh & pair:
+                    continue
+                linked.add(pair)
+                why = "it was not filed"
+                if to := known(ref):
+                    path = Path(tmp) / f"{issue['id']}-{ref}.json"
+                    late = {"tracker": "github", "repo": target, "issue": {"title": issue["title"]}, "parent": None,
+                            "links": [{"kind": "relates", "target": to["url"]}]}
+                    path.write_text(json.dumps(late), encoding="utf-8")
+                    code, _, why = call("link", "--payload", str(path), "--number", str(this["number"]), "--confirm")
+                    if not code:
+                        continue
+                result = said_of[issue["id"]]
+                result["note"] = "; ".join(filter(None, [result.get("note"), f"not linked to {ref}: {why}"]))
+    return results
+
+
+def record_went_to(state_dir: Path, item: dict) -> None:
+    """Fill `Went to:` in the driver's copy of `PARKED.md` from every issue
+    filed so far."""
+    path = state_dir / PARKED_FILE
+    if not path.is_file():
+        return
+    filed = filed_issues(load_jsonl(state_dir / POSTED_FILE))
+    where: dict[str, list[str]] = {}
+    for issue in item["issues"]:
+        record = filed.get((item["target"], issue["title"]))
+        for title in issue["absorbs"] if record else []:
+            where.setdefault(title, []).append(record["url"])
+    write_atomic(path, "\n".join(pk.fill_went_to(path.read_text(encoding="utf-8").splitlines(), where)) + "\n")
+
+
 def post_queue(state_dir: Path, plan_text: str, yes: list[str], confirm: bool,
                run=subprocess.run, adapter: Path = ADAPTER) -> list[dict]:
     """The queue executor: after the merge yes, post every queued item of a
@@ -704,14 +880,14 @@ def post_queue(state_dir: Path, plan_text: str, yes: list[str], confirm: bool,
     nothing at all without a yes. Returns one result per item considered."""
     queue = load_jsonl(state_dir / "queue.jsonl")
     posted_path = state_dir / POSTED_FILE
-    done = {item_key(p) for p in load_jsonl(posted_path)}
+    done, filed = posted_keys(load_jsonl(posted_path)), filed_issues(load_jsonl(posted_path))
     repos = repositories(plan_text)
     env = {k: v for k, v in os.environ.items() if k not in RUN_MARKER_VARS}
     results = []
     for item in queue:
         repo = repo_of(item, repos)
-        key = item_key(item)
-        if key in done:
+        key, text = item_key(item), post_text(item, filed)
+        if key in done or text is None:
             results.append({"target": item.get("target"), "repo": repo, "status": "already posted"})
             continue
         if repo not in yes:
@@ -719,7 +895,12 @@ def post_queue(state_dir: Path, plan_text: str, yes: list[str], confirm: bool,
             continue
         if not confirm:
             results.append({"target": item.get("target"), "repo": repo, "status": "would post",
-                            "op": item.get("op"), "text": item.get("text", "")})
+                            "op": item.get("op"), "text": text})
+            continue
+        if item.get("op") == CREATE_ISSUES:
+            results += file_issues(item, state_dir, run, adapter, env)
+            record_went_to(state_dir, item)
+            filed = filed_issues(load_jsonl(posted_path))
             continue
         with tempfile.TemporaryDirectory() as tmp:
             argv = replay_argv(item, Path(tmp))
@@ -865,6 +1046,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.yes:
         print("run-review: no --yes: nothing is posted before a merge yes", file=sys.stderr)
+        return 2
+    if args.confirm and os.environ.get(RUN_MARKER_VARS[0], "").strip():
+        print("run-review: this is a session of an unattended run, which has no merge yes to pass on: "
+              "nothing is posted", file=sys.stderr)
         return 2
     results = post_queue(args.state_dir, plan_text, args.yes, args.confirm)
     print(json.dumps({"results": results}, indent=2, ensure_ascii=False))

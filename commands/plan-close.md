@@ -224,7 +224,9 @@ Work through these steps **in order**:
      filled is never filed again, so a re-run after a stop picks up only the
      rest.
    - **Unattended:** file nothing and write no `Went to:` line. The PR body
-     shows the set as *proposed, not applied*.
+     shows the set as *proposed, not applied*. In a `run: to-end` plan the
+     driver has already queued the set for this repository, and the merge yes
+     files it (*The run's final ask*, below): say so under that heading.
    - **No analysis to present.** A plan whose `## Proposed issue set` is
      empty, or that has no `PARKED.md` (scaffolded before it existed; its
      items sit under `SF`'s `closeout will list` heading), is walked flat:
@@ -279,7 +281,10 @@ Work through these steps **in order**:
      GitHub closes an issue only from
      a PR into the default branch, which this final PR always targets, and
      only on a closing keyword such as `Closes` — "Implements #N" or a bare
-     reference leaves the issue open after the merge. An issue gets
+     reference leaves the issue open after the merge. In a multi-repository
+     plan each repository's PR carries only its own `closes` lines from step
+     2's JSON, home's included; the rules here hold for all of them. An issue
+     gets
      `Refs <ref>` instead, so the merge does not close it, when the `SF`
      notes record it as not met or only partly delivered, or when
      `PROGRAMME.md` still lists a plan other than this one: a programme's
@@ -453,7 +458,16 @@ Work through these steps **in order**:
      shows what it will post; the same with `--confirm` posts each item
      once, without the run marker, and records it in `posted.jsonl`. A
      failed item is reported with its reason, never retried; a refused merge
-     posts nothing for that repository.
+     posts nothing for that repository. A session of the run itself,
+     closeout included, is refused `--confirm`.
+     The `create-issues` item is the plan's proposed issue set, for this
+     repository only: the ask shows each new issue's title and body as they
+     will be filed, and the executor files them, links them and fills each
+     entry's `Went to:` line in `<state folder>/PARKED.md`. Report every
+     result with its link. Running the same command again files only what is
+     left, never one twice. Nothing is filed while the person's
+     `guard_tracker_creates` setting is on; file the set with `create-issue`
+     then, as for an issue the review says belongs to another repository.
    - **`don't merge`:** merge nothing and post nothing for that repository.
      Its queue stays in the state folder, outside `.plan/`, for a later
      `post` after a later merge.
@@ -472,7 +486,8 @@ Work through these steps **in order**:
    - **`open`** — open it from that sibling clone's `plan-<slug>` into its
      `default`, with the adapter's `pr-create` as above (`--repo` the row's
      `owner/name`, `--base <default>`, `--head plan-<slug>`) and a short body:
-     what this plan changed in that repository, a link to the home
+     what this plan changed in that repository, the row's `closes` lines (by
+     step 3's `Closes` or `Refs` rule), a link to the home
      repository's plan branch, and the merge-method line
      `final_merge.py line --method <final_merge>` prints for that row's own
      `final-merge`, never home's. Step 2 already compared the clone's

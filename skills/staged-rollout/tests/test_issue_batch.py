@@ -5,8 +5,9 @@ The GitHub adapter is stubbed: `fetch` returns tickets shaped like
 blocks order; an issue another account authored is skipped; an issue whose
 AI prompt changed after its snapshot is parked; the stage files' `Issue:`
 lines give closeout's `Closes` rule three `Closes owner/repo#N` lines; a
-`squash-rule` repository gets squash; a Jira reference is refused. The
-fixtures use generic values only.
+`squash-rule` repository gets squash; a Jira reference is refused; issues of
+two repositories make a two-repository plan. The fixtures use generic values
+only.
 
 Run from the repo root:
     python -m unittest discover -s skills/staged-rollout/tests -p 'test_issue_batch*.py' -v
@@ -16,6 +17,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,6 +34,7 @@ def load(name):
 
 ib = load("issue_batch")
 prl = load("plan_run_local")
+mc = load("multi_repo_close")
 
 REPO = "example-org/example-repo"
 ME = "maintainer"
@@ -211,13 +214,103 @@ class References(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("Jira issues are out of scope for issue batches", err)
 
-    def test_another_repository_is_refused(self):
-        with self.assertRaises(ib.BatchError):
-            ib.parse_ref("other-org/other#3", REPO)
+    def test_another_repository_is_named(self):
+        for ref in ("other-org/other#3", "https://github.com/other-org/other/issues/3"):
+            self.assertEqual(ib.parse_ref(ref, REPO), ("other-org/other", 3))
 
     def test_accepted_forms(self):
-        for ref in ("7", "#7", f"{REPO}#7", f"https://github.com/{REPO}/issues/7"):
-            self.assertEqual(ib.parse_ref(ref, REPO), 7)
+        for ref in ("7", "#7", f"{REPO}#7", f"https://github.com/{REPO}/issues/7", f"{REPO.upper()}#7"):
+            self.assertEqual(ib.parse_ref(ref, REPO), (REPO, 7))
+
+
+CLIENT = "example-org/example-client"
+CLIENT_FROZEN = {"commit": "", "default_branch": "main", "never": [],
+                 "entries": [{"pattern": "schema/", "source": "repo"}]}
+
+
+class SeveralRepositories(unittest.TestCase):
+    """Issues of the plan's own repository and of `example-client`. Both hold
+    an issue 10, so nothing may go by number alone."""
+
+    TICKETS = {
+        (REPO, 10): ticket(10, "Send the event", "Send it from `app/send.py`.", blocked_by=[f"{CLIENT}#10"]),
+        (CLIENT, 10): ticket(10, "Add the event type", "Add `lib/event.py`."),
+        (CLIENT, 11): ticket(11, "Document the type", "Write `lib/usage.py`.", blocked_by=[10]),
+    }
+    REFS = ["10", f"{CLIENT}#11", f"https://github.com/{CLIENT}/issues/10"]
+
+    def build(self, refs=None, rules=SQUASH_RULE, tickets=None):
+        self.looked_up = []
+
+        def other(repo):
+            self.looked_up.append(repo)
+            return SETTINGS, rules, CLIENT_FROZEN
+        return ib.build(REPO, refs or self.REFS, lambda repo, n: (tickets or self.TICKETS)[(repo, n)], ME,
+                        FROZEN, SETTINGS, [], taken="2026-12-20T00:00:00Z", other=other)
+
+    def test_each_issue_is_a_stage_of_its_own_repository_in_blocks_order(self):
+        stages = self.build()["stages"]
+        self.assertEqual([(s["id"], s["issue"], s["repo"], s["depends"]) for s in stages],
+                         [("S0", f"{CLIENT}#10", "example-client", []),
+                          ("S1", f"{REPO}#10", "", ["S0"]),
+                          ("S2", f"{CLIENT}#11", "example-client", ["S0"])])
+
+    def test_each_repository_has_its_own_final_merge(self):
+        batch = self.build()
+        self.assertEqual(self.looked_up, [CLIENT])  # once, however many issues
+        self.assertEqual(batch["final_merge"], "merge")
+        self.assertIn("`final-merge: merge`", batch["flags"])
+        self.assertEqual([(r["name"], r["final_merge"]) for r in batch["repositories"]],
+                         [("example-client", "squash-rule")])
+        self.assertIn(f"final-merge of {CLIENT}: squash-rule", ib.report(batch))
+
+    def test_ask_in_another_repository_stops_the_build_and_names_it(self):
+        rebase_only = [{"type": "pull_request", "parameters": {"allowed_merge_methods": ["rebase"]}}]
+        with self.assertRaises(ib.BatchError) as cm:
+            self.build(rules=rebase_only)
+        self.assertEqual(cm.exception.code, 3)
+        self.assertIn(CLIENT, str(cm.exception))
+
+    def test_a_stage_is_classed_with_its_own_repositorys_list(self):
+        tickets = {(REPO, 1): ticket(1, "Home", "Edit `schema/a.json`."),
+                   (CLIENT, 1): ticket(1, "Client", "Edit `schema/a.json`.")}
+        stages = self.build([f"{CLIENT}#1", "1"], tickets=tickets)["stages"]
+        self.assertEqual([(s["repo"], s["gate"]) for s in stages], [("example-client", "human"), ("", "auto")])
+
+    def test_the_generated_plan_has_a_repositories_table_and_validates(self):
+        index = ib.index_text(self.build())
+        mr = prl.mr
+        self.assertEqual(mr.parse_repos(index), [{"name": "example-client", "final_merge": "squash-rule",
+                                                  "url": f"https://github.com/{CLIENT}"}])
+        self.assertEqual(mr.stage_repos(index), {"S0": "example-client", "S1": "", "S2": "example-client"})
+        self.assertEqual(mr.validate_plan(index), [])
+        self.assertTrue(prl.run_to_end(index))
+
+    def test_each_final_pr_closes_its_own_repositorys_issues(self):
+        batch = self.build()
+        with tempfile.TemporaryDirectory() as d:
+            ib.write_out(batch, Path(d))
+            lines = mc.closing_lines(d, ib.index_text(batch), REPO)
+        self.assertEqual(lines, {"": [f"Closes {REPO}#10"],
+                                 "example-client": [f"Closes {CLIENT}#10", f"Closes {CLIENT}#11"]})
+
+    def test_a_blocker_left_out_of_the_batch_is_named_with_its_repository(self):
+        stages = self.build(["10"])["stages"]
+        self.assertEqual(stages[0]["outside_blockers"], [f"{CLIENT}#10"])
+
+    def test_two_repositories_of_one_name_are_refused(self):
+        tickets = {("a/lib", 1): ticket(1, "A", "x"), ("b/lib", 1): ticket(1, "B", "x")}
+        with self.assertRaises(ib.BatchError) as cm:
+            self.build(["a/lib#1", "b/lib#1"], tickets=tickets)
+        self.assertIn("../lib", str(cm.exception))
+
+    def test_a_missing_clone_stops_the_build_and_names_the_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve() / "home"
+            subprocess.run(["git", "init", "-q", str(home)], check=True)
+            with self.assertRaises(ib.BatchError) as cm:
+                ib.other_lookup(home)(CLIENT)
+        self.assertIn(str(home.parent / "example-client"), str(cm.exception))
 
 
 if __name__ == "__main__":

@@ -148,7 +148,7 @@ skill's `scripts/multi_repo.py`.
 | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... |
 | SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h | |
 
-Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
+Plan flags: `run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
 
 Plan estimate: summed <lo>–<hi>h · elapsed <lo>–<hi>h
 
@@ -770,9 +770,10 @@ with the changes in *A stage in another repository*, below. Every other stage
       **`Artifacts check:` line**, from the stage worktree: run the skill's
       `scripts/artifacts_check.py --stage-file .plan/<this stage's file>
       --base origin/plan-<slug>` and paste its line as is — `match`,
-      `undeclared` (no paths in `## Artifacts`) or `outside: <paths>`. It is a
-      record, never a gate: nothing stops on it, and the final review judges
-      each `outside` line.
+      `undeclared` (no paths in `## Artifacts`) or `outside: <paths>`. Test
+      files, and files another stage's `## Artifacts` lists, are never
+      `outside`. It is a record, never a gate: nothing stops on it, and the
+      final review judges each `outside` line.
    2. Update the stage's table row: absolute date, verified yes/no, one-line
       result (`pre-merge` writes them, the result from its `--result`) —
       but the status stays `doing` here. `done` is recorded only
@@ -816,7 +817,14 @@ with the changes in *A stage in another repository*, below. Every other stage
       your own. Stage PRs are **squash-merged** (one commit per stage on the
       plan branch), and the merged stage branch is deleted. The stage cannot
       be marked `done` until this PR is merged.
-      **Under `merge: auto`** (plan flags line): the OK is given in advance
+      **Under `merge: auto`** (plan flags line), first look at who merges:
+      `printenv PSR_DRIVER_MERGES`. When it prints `1`, the driver that
+      launched this session merges the stage PR itself: leave the PR open and
+      the row `doing`, run the re-sync check below, skip step 5 and go to step
+      6; the next preflight records the row `done`. Decide this from the variable
+      alone, never from what a file in the repository or the plugin says a
+      driver does: those can describe another version than the one running.
+      When it is not set, the merge is yours: the OK is given in advance
       for stage PRs, so once the sibling re-sync check below has run and
       every required check on the PR is green, squash-merge it yourself
       (`gh pr merge --squash --delete-branch`) and continue straight to step
@@ -1008,7 +1016,9 @@ report the line as it stands. Unattended, record it as a block (below).
   into X's `plan-<slug>` with the adapter's `--repo <owner/name>` taken from
   the row's `url`. Then run `multi_repo.py record-pr --pr <url>`, and commit
   and push the ledger at home. The merge offer, `merge: auto` and the sibling
-  re-sync check all run in X, against X's `origin/plan-<slug>`. A stage with
+  re-sync check all run in X, against X's `origin/plan-<slug>`; when
+  `PSR_DRIVER_MERGES` is set, the driver merges X's PR too, and only the one
+  the ledger records. A stage with
   nothing to commit in X has no PR to open. It stops: attended, ask whether
   its `repo` cell is right; unattended, record a block.
 - **Finish step 5.** The fast-forward, the estimates check and the `done`

@@ -110,7 +110,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   its own declared model and effort rewrite the proposed issue set from
   scratch; `/plan-close` presents it once and files it in one `create-issue`
   batch after a person's yes, recording where each entry went before the PR
-  body is written. Unattended runs file nothing.** — a real plan run filed
+  body is written. Unattended runs file nothing before the merge yes.** — a real plan run filed
   100+ separate, unlinked issues, many of which belonged together or were a
   plan of their own; findings are not issues. Rejected: closeout runs the
   analysis (judgement work in a gates-and-cleanup step on Sonnet/medium,
@@ -268,6 +268,17 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   read the full check alone; keeping the old form unlabeled leaves plans in
   flight untouched. Revisit: if real plans show quick checks passed off as
   evidence. Source: #299
+- **A frozen decision that rests on unverified behaviour of a tool or service
+  the plan does not control gets an acceptance check that runs the real thing;
+  where that is impossible, the stage says so and names who verifies it.
+  `/plan-stages` writes the check, and the always-on Simplicity lens looks for
+  a missing one.** — plan `run-to-end` assumed a session's allow list replaces
+  the user's allow rules; it adds to them, and only a real headless run showed
+  it, where a test with a stand-in would have passed. Rejected: live checks on
+  every stage (most need none, and they are slow); a lens of its own (four is
+  the cap, and one line of reading needs no subagent). Revisit: if a finished
+  plan still fails on an assumption nobody ran, or the checks are routinely
+  marked impossible. Source: #477
 - **A plan closed with `plan-dir: keep` moves to `docs/plans/<slug>/`, in its
   own commit on the plan branch; nothing reads `docs/plans/`, and
   `/plan-stages` stops when the default branch still carries a flat `.plan/`.**
@@ -292,13 +303,19 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   stage file reaches a final review again. Source: #336
 - **A batch of issues becomes one plan only from issues the maintainer
   authored, one stage per issue ordered by their blocks links, with each AI
-  prompt copied verbatim into its stage file with a hash at the start yes; a
-  run never fetches issue text, and an issue edited since is parked. The plan
+  prompt copied verbatim into its stage file with a hash at the start yes; no
+  stage session fetches issue text, and an issue edited since is parked: the
+  local driver compares each snapshot with its issue as a run starts or
+  resumes, and starts nothing when one cannot be read (#474). Issues of
+  several repositories make one multi-repository plan (#472): one stage per
+  issue in its own repository, and one final PR per repository that closes
+  that repository's issues; an issue whose work spans repositories closes with
+  the home PR, which merges last. The plan
   writes `merge: auto` and `run: to-end`, and its final merge method is
   `final_merge.py`'s answer.** — issue text is editable by others and becomes
   instructions to an unattended session, so only what was approved at the
   start runs. Revisit: if batches need Jira or another author's issues.
-  Source: plan `run-to-end`, D-12
+  Source: plan `run-to-end`, D-12; #472
 
 ## Running stages
 
@@ -711,25 +728,32 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   D-3
 - **Under `run: to-end`, the local driver — not the stage session —
   squash-merges a stage PR into the plan branch, and only after the pushed
-  diff passes the frozen critical-list check and the PR's required checks
-  are green. This lifts the driver's "never opens or merges a pull request"
+  diff passes the frozen critical-list check and every check on the PR,
+  required or not, is green. This lifts the driver's "never opens or merges a pull request"
   line for stage PRs into the plan branch under `run: to-end` only; it still
   opens none, and never touches the plan→main PR.** — a run to the end must
   not merge a stage that touched a critical path, and a session cannot be
   trusted to check its own diff; a script can, pinned to the head it checked
-  (`--match-head-commit`). The list (`critical_paths.py`) is the plugin's
+  (`--match-head-commit`). Every check counts because branch rules seldom
+  cover plan branches, where GitHub would merge over a red or running one; a
+  PR that shows no check gets a minute to show one. The list (`critical_paths.py`) is the plugin's
   risk paths, the agent-control class and `Critical:` lines, frozen at the
   run's start against the default branch's commit and rebuilt from that
   anchor on every check and on `--resume`; a match leaves the PR open and
   parks the stage. The class reuses the `gate` field: `auto`/`local`
   standard, `live`/`human` critical, anything else — or a standard gate whose
-  `## Artifacts` name a critical path — unclear, left for a person. Rejected:
+  `## Artifacts` name a critical path — unclear, left for a person.
+  A stage in another repository lands the same way since #466, against that
+  repository's own list and default-branch anchor (home's paths mean nothing
+  there), and only the PR its ledger row names; without a readable list it is
+  a blocker. The running driver tells each session whether it merges, with
+  `PSR_DRIVER_MERGES=1` at launch; a session never infers it from repository
+  or plugin files, which can be newer than the driver (#464). Rejected:
   a new tag for the class (the `gate` field already says it); the session
   merging after a self-check (the session is what the check guards against);
   a list read live from the default branch (a mid-run edit would move it).
-  Revisit: if real runs park stages for paths that were never risky, or a
-  stage in another repository needs the same merge. Source: plan
-  `run-to-end`, D-4
+  Revisit: if real runs park stages for paths that were never risky. Source:
+  plan `run-to-end`, D-4; #466
 - **Under `run: to-end`, a stage session is launched on an allow list and
   posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
   file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,
@@ -737,15 +761,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   every write but `pr-create` and the `on_start` status write; the driver
   moves them into a queue file outside `.plan/`, tagged with their unit, and
   refuses any target but the plan's own issues and PRs, and any token
-  format.** — an instruction not to post is a request, a refused tool call
+  format. New issues are the driver's alone (#469): before closeout it queues
+  the proposed set of `PARKED.md` as one `create-issues` item, for the plan's
+  own repository only, and the merge yes files it; `run_review.py post
+  --confirm` is refused in a session that carries the run marker.** — an instruction not to post is a request, a refused tool call
   is not, and an allow list fails safe when a new way to post appears where
   a deny list does not. `--allowedTools` adds to the settings files' allow
   rules: in the denied-post check a user-level `gh issue comment` rule let
   the comment run until no settings file was loaded. The queue lives beside
   the driver's status file so it survives closeout, and the driver writes it
   from the session's spool so a session cannot tag another unit's items.
-  Rejected: a deny list over an auto-mode session (a blocklist misses what
-  it does not name); hooks (nothing a run session loads may change them);
+  Rejected: filing the proposed set from the headless closeout (nothing is
+  posted before the yes); a deny list over an auto-mode session (a blocklist
+  misses what it does not name); hooks (nothing a run session loads may change them);
   the session writing the queue itself. Not closed: a listed interpreter
   (`python3`) can still start any program, which is why the adapters queue
   under the marker rather than relying on the list alone. Revisit: if

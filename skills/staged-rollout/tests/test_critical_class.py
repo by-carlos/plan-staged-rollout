@@ -18,6 +18,7 @@ Run from the repo root:
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -267,7 +268,7 @@ FAKE = textwrap.dedent('''\
                       "permissionMode": args[args.index("--permission-mode") + 1],
                       "model": "claude-" + model + "-5-5"}), flush=True)
     files = json.loads(os.environ.get("FAKE_FILES", "{}")).get(stage, {"notes/" + stage + ".txt": "x"})
-    branch = "plan-crit-s" + stage[1:].lower()
+    branch = "plan-crit-s" + stage[1:].lower() + json.loads(os.environ.get("FAKE_REDO", "{}")).get(stage, "")
     tree = tempfile.mkdtemp()
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run(git + ["worktree", "add", "-q", "-b", branch, tree, "plan-crit"], check=True)
@@ -301,7 +302,8 @@ class FakeGh:
             branch = cmd[cmd.index("--head") + 1]
             tip = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", branch],
                                  check=False, capture_output=True, text=True).stdout.strip()
-            number = int(branch.rsplit("-s", 1)[1]) + 100 if branch[-1].isdigit() else 199
+            named = re.search(r"-s(\d+)(?:-redo-(\d+))?$", branch)  # S0 -> 100, its redo 2 -> 2100
+            number = int(named[1]) + 100 + 1000 * int(named[2] or 0) if named else 199
             return ok(json.dumps([{"number": number, "url": f"https://example.invalid/pull/{number}",
                                    "headRefOid": tip}] if tip else []))
         if cmd[:3] == ["gh", "pr", "view"]:
@@ -340,14 +342,14 @@ class DriverBase(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def drive(self, files=None, resume=None, gh_state="CLEAN"):
+    def drive(self, files=None, resume=None, gh_state="CLEAN", redo=None):
         env = {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "", "CLAUDE_CONFIG_DIR": str(self.config),
                "CLAUDE_STAGE_MAX_PARALLEL": "1", "FAKE_STARTED": str(self.started),
-               "FAKE_FILES": json.dumps(files or {})}
+               "FAKE_FILES": json.dumps(files or {}), "FAKE_REDO": json.dumps(redo or {})}
         with mock.patch.dict(os.environ, env):
             driver = prl.Driver(self.repo, dict(os.environ), launcher_argv=[sys.executable, str(self.fake)],
                                 grace_seconds=0)
-            driver.stagger = 0
+            driver.stagger = driver.checks_settle = 0
             driver.free_memory = lambda: 64_000.0
             driver.run_cmd = self.gh = FakeGh(self.repo, gh_state)
             line = driver.run(resume=resume)
@@ -409,12 +411,132 @@ class DriverCritical(DriverBase):
         self.assertEqual(s0["outcome"], "merged")
         self.assertIn("merged S0 into plan-crit", line)
 
+    def launch_env(self, **kw):
+        """Each stage's `PSR_DRIVER_MERGES` as launched, by stage id, on a
+        driver whose own environment carries a stale value."""
+        spawn, seen = prl.spawn_stage, {}
+
+        def spy(cmd, repo, env):
+            words = cmd[cmd.index("-p") + 1].split()
+            if words[0].endswith(":stage-run"):
+                seen["S" + words[1].upper()] = env.get("PSR_DRIVER_MERGES")
+            return spawn(cmd, repo, env)
+
+        with mock.patch.dict(os.environ, {"PSR_DRIVER_MERGES": "stale"}), \
+                mock.patch.object(prl, "spawn_stage", spy):
+            self.drive(**kw)
+        return seen
+
+    def test_the_session_is_told_when_the_driver_merges(self):
+        self.assertEqual(self.launch_env(), {"S0": "1"})
+        self.assertEqual(self.gh.merged, [100])  # and the driver did merge it
+        self.assertIn(f"Bash(printenv {prl.DRIVER_MERGES_VAR})", prl.ALLOWED_TOOLS)  # and may read it
+
+    def test_the_session_is_not_told_so_when_the_merge_is_its_own(self):
+        plan = self.repo / ".plan" / "PLAN.md"
+        plan.write_text(PLAN.replace("`run: to-end` · ", ""), encoding="utf-8")
+        run_git(self.repo, "commit", "-q", "-am", "watch")
+        self.assertEqual(self.launch_env(), {"S0": None})
+        self.assertEqual(self.gh.merged, [])
+
+    def test_the_driver_lands_every_stage_of_a_to_end_run_only(self):
+        home, other = {"id": "S0"}, {"id": "S1", "repo": "client"}
+        self.assertTrue(prl.driver_lands(home, True))
+        self.assertFalse(prl.driver_lands(home, False))
+        self.assertTrue(prl.driver_lands(other, True))  # in its own repository (test_sibling_landing.py)
+        self.assertFalse(prl.driver_lands(other, False))
+
+    def branch_with(self, name, rel):
+        """A stage branch left by an earlier attempt, changing one file."""
+        run_git(self.repo, "checkout", "-q", "-b", name)
+        path = self.repo / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("old\n", encoding="utf-8")
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "-m", name)
+        run_git(self.repo, "checkout", "-q", "plan-crit")
+
+    def test_a_redone_stage_lands_from_its_newest_redo_branch(self):
+        # The earlier attempts touch a critical path: checking one would park the stage.
+        for name in ("plan-crit-s0", "plan-crit-s0-redo-2", "plan-crit-s0-redo-9"):
+            self.branch_with(name, "billing/old.py")
+        _, state = self.drive(files={"S0": {"app.py": "redone\n"}}, redo={"S0": "-redo-10"})
+        self.assertEqual(self.gh.merged, [10100])  # redo 10, not redo 9 or the first branch
+        listed = [c[c.index("--head") + 1] for c in self.gh.calls if c[:3] == ["gh", "pr", "list"] and "--head" in c]
+        self.assertEqual(listed, ["plan-crit-s0-redo-10"])
+        merge = next(c for c in self.gh.calls if c[:3] == ["gh", "pr", "merge"])
+        tip = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "plan-crit-s0-redo-10"], check=True,
+                             capture_output=True, text=True).stdout.strip()
+        self.assertEqual(merge[merge.index("--match-head-commit") + 1], tip)
+        s0 = next(s for s in state["stages"] if s["id"] == "S0")
+        self.assertEqual(s0["outcome"], "merged")
+        self.assertNotIn("parked", state)
+
+    def test_a_redo_touching_a_critical_path_is_parked_though_the_first_branch_was_clean(self):
+        self.branch_with("plan-crit-s0", "notes/old.txt")
+        _, state = self.drive(files={"S0": {"billing/charge.py": "y\n"}}, redo={"S0": "-redo-1"})
+        self.assertEqual(self.gh.merged, [])
+        self.assertEqual([p["id"] for p in state["parked"]], ["S0"])
+
     def test_red_checks_leave_the_pr_unmerged(self):
         line, state = self.drive(gh_state="DIRTY")
         self.assertEqual(self.gh.merged, [])
         self.assertTrue(line.startswith("STATUS: run-blocked"), line)  # set aside, as S1's blockers are
         blocker = next(b for b in state["blockers"] if b["stage"] == "S0")
         self.assertIn("did not merge it", blocker["message"])
+
+    RUNNING = {"name": "slow", "status": "IN_PROGRESS", "conclusion": ""}
+    PASSED = {"name": "unit", "status": "COMPLETED", "conclusion": "SUCCESS"}
+    RED = {"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"}
+
+    def waited(self, *views, settle=60):
+        """`await_checks` over what GitHub says on each look (the last one
+        repeats), on a clock that only the wait moves: its answer and the
+        seconds it waited."""
+        self.drive()
+        driver, now, looks = self.driver, [0.0], list(views)
+
+        def gh(*args):
+            state, checks = looks.pop(0) if len(looks) > 1 else looks[0]
+            return types.SimpleNamespace(returncode=0, stderr="", stdout=json.dumps(
+                {"mergeStateStatus": state, "statusCheckRollup": checks}))
+        driver.gh, driver.checks_settle = gh, settle
+        driver.clock = lambda: now[0]
+        driver.sleep = lambda seconds: now.__setitem__(0, now[0] + seconds)
+        return driver.await_checks("S0", {"number": 100}, []), now[0]
+
+    def test_a_running_check_that_is_not_required_is_waited_for(self):
+        # GitHub reads a PR UNSTABLE, not BLOCKED, over checks no rule requires.
+        why, seconds = self.waited(("UNSTABLE", [self.PASSED, self.RUNNING]), ("CLEAN", [self.PASSED]))
+        self.assertIsNone(why)
+        self.assertGreater(seconds, 0)
+
+    def test_a_red_check_that_is_not_required_leaves_the_pr_unmerged(self):
+        for red, name in ((self.RED, "lint"), ({"context": "ci/deploy", "state": "FAILURE"}, "ci/deploy"),
+                          ({**self.RED, "conclusion": "CANCELLED"}, "lint")):
+            with self.subTest(red=red):
+                why, _ = self.waited(("UNSTABLE", [self.PASSED, red]))
+                self.assertIn(name, why or "")
+                self.assertNotIn("unit", why)
+
+    def test_a_check_that_never_ends_leaves_the_pr_unmerged(self):
+        why, seconds = self.waited(("UNSTABLE", [self.RUNNING]))
+        self.assertIn("still running after 30 min", why or "")
+        self.assertEqual(seconds, prl.CHECKS_WAIT_SECONDS)
+
+    def test_a_pr_with_no_check_yet_is_given_time_to_show_one(self):
+        why, _ = self.waited(("CLEAN", []), ("UNSTABLE", [self.RED]))
+        self.assertIn("lint", why or "")
+        self.assertEqual(self.waited(("CLEAN", [])), (None, 60))  # a repository without CI still lands
+
+    def test_a_required_check_not_shown_yet_is_waited_for_too(self):
+        self.assertIsNone(self.waited(("BLOCKED", []), ("BLOCKED", [self.RUNNING]), ("CLEAN", [self.PASSED]))[0])
+        self.assertIn("reads the PR BLOCKED", self.waited(("BLOCKED", []))[0])  # a review rule, say
+        self.assertEqual(self.waited(("DIRTY", [self.RUNNING]))[1], 0)  # a conflict is not waited out
+
+    def test_skipped_and_neutral_checks_do_not_hold_a_pr(self):
+        checks = [{**self.PASSED, "conclusion": c} for c in ("SUCCESS", "SKIPPED", "NEUTRAL")]
+        self.assertEqual(self.waited(("CLEAN", [*checks, {"context": "ci", "state": "SUCCESS"}])), (None, 0))
 
     def test_resume_rebuilds_the_list_from_the_anchor(self):
         self.drive()

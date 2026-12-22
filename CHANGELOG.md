@@ -28,6 +28,9 @@ elsewhere. See 0.4.0 for the split.
   `merge: auto` a session merges its own pull request unless the variable is
   set. Before, it inferred the answer from repository files, which can describe
   a newer driver than the one running, and the work was then left unmerged.
+- **The local driver lands a stage that was done again.** It checks and merges
+  the newest `-redo-<K>` branch of the stage. Before, it looked only at the
+  stage's first branch, so redone work was set aside as blocked.
 
 ## [0.30.0] - 2026-12-22
 

@@ -432,6 +432,11 @@ class PromptTierTests(unittest.TestCase):
         a = wc.assess(t, ROUTED)
         self.assertEqual((a["effort"], a["effort_source"]), ("high", "the board's Effort field"))
 
+    def test_board_field_is_named_as_the_template_names_it(self):
+        template = {"routing": {"board_fields": {"Tier": "effort"}}}
+        self.assertEqual(wc.effort_hint({"board": {"Tier": "opus-high"}}, template),
+                         ("opus-high", "the board's Tier field"))
+
     def test_only_the_opening_line_counts(self):
         a = wc.assess(prompted("Fix the encoding.\nProposed model/effort: opus-max\n" + BODY), DEFAULT_GH)
         self.assertIsNone(a["effort"])

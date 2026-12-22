@@ -62,6 +62,8 @@ can run. Then show this notice and stop for a yes/no answer:
 > - **Keep this session open and the machine awake.** The driver is a
 >   background command of this session. You can ask how the plan is going at
 >   any time, here or from your phone through Remote Control.
+> - **Stopping early.** Say so here at any time: the stages already running
+>   finish and merge as usual, nothing new starts, and the run ends.
 > - **Progress pings.** On by default: a short notification as each stage
 >   starts and finishes, and when the run waits for a usage reset (on your
 >   phone when Remote Control is on); each wakes this session briefly.
@@ -255,6 +257,7 @@ only. Work through these steps **in order**:
    | `stage-limited` | A stage session ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out on its own: no reset time could be read, the reset is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away (most often the weekly limit), or the stage hit or wrapped again right after a reset. A limit hit or wrap with a readable reset nearer than that never reaches you: the driver waits and runs the stage again, unless another stage has already stopped the run, which the message then says. Give the reset time the message names. When the user says to carry on after the reset, go back to step 4 and start the driver with `--resume`, naming every stage the line reports limited (`--resume S3,S4`): each stage's fresh session picks up where the cut-off one stopped. Otherwise step 8. |
    | `usage-held` | The usage gate held the next stage on the 5-hour or the weekly limit, and the latest reset among the limits holding it is more than `CLAUDE_STAGE_MAX_WAIT_HOURS` away, too long to wait for on its own. Report the gate's line from the message; a fresh `/plan-run-local` after the reset carries on, since the held stage never started. If the user wants it started now instead, start the driver again with `--ignore-usage-gate` (step 5). Step 8. |
    | `launch-mismatch` | The stage session started with a different permission mode, model or effort than asked, and was stopped before any work. For auto mode turned off by managed settings, give the two ways on: allow the stage's commands in the project's settings and set `CLAUDE_STAGE_PERMISSION_MODE=manual` (or `dontAsk`), or run the stages yourself with `/stage-run <N>`. When the message names `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, say it is set in the environment this session started from and forces every stage into Manual; whether to change it is the user's call. Never try to get around the setting. Step 8. |
+   | `stop-requested` | The user asked to stop (step 7) and the driver did: the stages in flight ran to their end and nothing new started. Handle any ` · also` part by its own row, except that nothing is started again unless the user asks. Under `run: to-end` closeout did not run, so ask no `Merge?` for the final PRs. A fresh `/plan-run-local` carries on from here. Step 8. |
    | `driver-hung` | The driver's own watchdog found its main loop stuck past the stale limit (5 minutes with no heartbeat), stopped every stage session in flight and exited. Report the step the message names it was on. Never write the ledger or guess how a stopped stage ended: `driver status` shows each stage's state and log path. A fresh `/plan-run-local` carries on; it refuses with `stage-session-alive` if that session would not stop. Step 8. |
    | `git-timeout` | A git command (most often the fetch before each stage) gave no answer within its time limit. Report the command and the step it names; usually the network or the remote is down. Stages that were in flight ran to their end without the driver reading their result, and the message names them: never guess how they ended; `driver status` shows each one's log. A fresh `/plan-run-local` carries on once git answers again. Step 8. |
    | `stage-session-alive` | One or more stage sessions started by an earlier driver are still running, so nothing was started. Name each stage and its log path from the message. The driver reports those sessions and leaves them running. Letting them end or stopping them is the user's call, then a fresh `/plan-run-local`. If a log has stopped growing, the process id may belong to another program now: say so, and never stop a process on that guess. Step 8. |
@@ -371,6 +374,18 @@ only. Work through these steps **in order**:
    still running, and handle
    it as the no-`STATUS:` row in step 6. Never tell the user the run is
    still going.
+
+   **When the user asks to stop the run,** run `driver stop` (the clone's
+   `--repo`) once and relay the line it prints: the stages in flight run to
+   their end and merge as usual, nothing new starts, and a wait for a usage
+   reset ends within a minute or so. Then end the turn; the driver's exit
+   wakes this session with `stop-requested` (step 6). Never stop the driver's
+   background command instead (`TaskStop` or a kill): a stage session runs on
+   without it, and nothing reads how it ended. `driver stop` never cuts a
+   stage off mid-work; if that is what the user wants, say it does not do
+   that. Exit 1 means no driver is running: say so, and handle a run that
+   ended without a status as the no-`STATUS:` row in step 6. A request cannot
+   be taken back; to carry on, start the driver again once it has exited.
 
 8. **End announcement.** State every stage this run finished and its outcome
    (the ones the user ran from a card included), every stage left and why

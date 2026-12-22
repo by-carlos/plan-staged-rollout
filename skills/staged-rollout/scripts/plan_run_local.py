@@ -15,6 +15,8 @@ Subcommands:
   run     Run runnable stages, several side by side, until a person is needed.
   next    Say which stages `run` would start, and the exact command. Runs nothing.
   status  Print the status file: the stages run so far and those in flight.
+  stop    Ask the running driver to stop once the stages in flight have ended.
+          Exit 1, recording nothing, when no driver is running.
   watch   Wait, with no model involved, while a person runs the stages `run`
           left gated: polls the pushed plan and prints one `WATCH:` line when
           a stage that was open closes or blocks, or at the time limit.
@@ -111,6 +113,14 @@ least STAGE_SESSION_MB × MEMORY_MARGIN is free. When it cannot be read, the
 cap alone decides. A start held for room waits for a stage to end; the first
 stage is never held, and a running stage is never stopped to make room. CPU
 load is not read: the core count only sets the cap's default.
+
+A stop on request. `stop` leaves STOP_FILE beside the status file; `run`
+clears it as it starts, so a request never outlives the run it was made for.
+The driver reads it each time round its loop, again right before it starts a
+stage or closeout, and during a wait for a usage reset, which it cuts short.
+From then on nothing new starts; the stages in flight run to their end and
+merge as usual, and the run ends `stop-requested`, with no `Merge?` asks. A
+stage is never stopped in the middle of its work.
 
 A dead or hung driver. Every status-file write is the main loop's
 heartbeat, refreshed at least every HEARTBEAT_SECONDS while stages run or
@@ -248,7 +258,8 @@ is best effort: a failed write never stops a run.
 
 Invoke as `python3 <path>/plan_run_local.py <subcommand> [--repo <dir>]`.
 
-Exit codes: 0 a STATUS line was printed (whatever it says), 2 usage/IO failure.
+Exit codes: 0 a STATUS line was printed (whatever it says), 2 usage/IO failure;
+`stop` exits 1 when there is no running driver to ask.
 `login` exits 0 when stage sessions can log in, 1 when they cannot, 2 as above.
 """
 
@@ -321,6 +332,8 @@ INTERRUPT_SECONDS = 30  # SIGINT, then terminate (POSIX)
 HEARTBEAT_SECONDS = 60  # status file refresh while a stage runs
 STALE_SECONDS = 300     # an older heartbeat means the driver that wrote it is gone
 EVENTS_FILE = "events.log"  # progress lines, beside the status file
+STOP_FILE = "stop-request"  # left by `stop`, read by the running driver, cleared by the next run
+STOP_REQUESTED = "stop-requested"  # the status such a run ends on
 HISTORY_FILE = "history.jsonl"  # every finished stage record, never reset
 HISTORY_KEYS = ("id", "session_id", "started", "finished", "outcome", "usage",
                 "model", "effort", "exit_code", "killed")
@@ -1976,8 +1989,9 @@ class Driver:
                 if status != "run-blocked" and extra["final"]["blocked"]:
                     message += f" · {final_text(extra['final'])}"
                 # One Merge? per repository on a complete run, none on a stopped one (D-7).
-                extra["final"]["asks"] = rr.final_asks(extra["final"], self.source.read("PLAN.md") or "",
-                                                       rr.load_jsonl(self.dir / QUEUE_FILE))
+                # Stopped on request, closeout never ran, so there is no final PR to ask about.
+                extra["final"]["asks"] = [] if status == STOP_REQUESTED else rr.final_asks(
+                    extra["final"], self.source.read("PLAN.md") or "", rr.load_jsonl(self.dir / QUEUE_FILE))
                 if not self.reviewed:
                     self.review(f"stopped:{status}", extra["final"])
         line = f"STATUS: {status} · {message}"
@@ -2036,15 +2050,32 @@ class Driver:
                            f"{', '.join(heads)} holds work no run saw end; finish or discard it "
                            "(its branch and any open PR), then resume the run", stage=sid)
 
+    def stop_asked(self) -> bool:
+        return (self.dir / STOP_FILE).exists()
+
+    def heed_stop(self) -> bool:
+        """Whether `stop` was asked for; the first time, record it as a stop,
+        so nothing more starts and the stages in flight run to their end."""
+        if not self.stop_asked():
+            return False
+        if not any(s["status"] == STOP_REQUESTED for s in self.stops):
+            self.halt(STOP_REQUESTED, "asked to stop, so nothing more was started")
+        return True
+
+    def ran_text(self) -> str:
+        ran = list(dict.fromkeys(s["id"] for s in self.state["stages"]))
+        return f"ran {', '.join(ran)}; " if ran else ""
+
     def finish_stops(self) -> str:
         """End on the stops found, the first one's status leading the line."""
         for sid, until in list(self.retry.items()):  # a wait the stopping run will not make
             self.halt("stage-limited", f"{sid} hit the usage limit, which resets "
-                      f"{clock_text(until - RESET_MARGIN_SECONDS)}; the run stopped for another stage "
+                      f"{clock_text(until - RESET_MARGIN_SECONDS)}; the run stopped "
                       f"instead of waiting, so after the reset run {resume_hint(sid)}", stage=sid)
         self.retry.clear()
         first, rest = self.stops[0], self.stops[1:]
-        message = first["message"] + "".join(f" · also {s['status']}: {s['message']}" for s in rest)
+        ran = self.ran_text() if first["status"] == STOP_REQUESTED else ""
+        message = ran + first["message"] + "".join(f" · also {s['status']}: {s['message']}" for s in rest)
         extra = {k: v for k, v in first.items() if k not in ("status", "message")}
         return self.finish(first["status"], message, **extra)
 
@@ -2153,15 +2184,17 @@ class Driver:
                               for w in WINDOWS}
         usage["warning"], usage["seed_note"] = self.warning, self.seed_note
 
-    def pause(self, until: float) -> None:
-        """Sleep to `until` on the driver's clock, keeping the heartbeat."""
-        while (left := until - self.clock()) > 0:
+    def pause(self, until: float, heed_stop: bool = False) -> None:
+        """Sleep to `until` on the driver's clock, keeping the heartbeat;
+        with `heed_stop`, only until `stop` is asked for."""
+        while (left := until - self.clock()) > 0 and not (heed_stop and self.stop_asked()):
             self.sleep(min(HEARTBEAT_SECONDS, left))
             self.save()
 
     def wait_until(self, until: float, stage_ids: list[str], why: str) -> None:
-        """Sleep to `until`, keeping the heartbeat so no second driver starts.
-        Only ever called with nothing in flight."""
+        """Sleep to `until`, or until `stop` is asked for, keeping the
+        heartbeat so no second driver starts. Only ever called with nothing
+        in flight; the caller goes round the loop, which reads the request."""
         wait = {"id": stage_ids[0], "ids": stage_ids, "why": why, "from": now(),
                 "until": clock_text(until)}
         self.state.setdefault("waits", []).append(wait)
@@ -2170,7 +2203,7 @@ class Driver:
                   f"{', '.join(stage_ids)}")
         self.event(f"{', '.join(stage_ids)} waiting for the usage reset at "
                    f"{clock_text(until - RESET_MARGIN_SECONDS)}")
-        self.pause(until)
+        self.pause(until, heed_stop=True)
         wait["ended"] = now()
         self.state["waiting"] = None
         # Only the windows that have reset lose their reading; the others still count.
@@ -2342,6 +2375,8 @@ class Driver:
                     f"no second session was started. Let {'them' if many else 'it'} end or stop "
                     f"{'them' if many else 'it'} yourself, then run /plan-run-local again. If a log has "
                     "stopped growing, its process id may have been reused by another program")
+        # Before the status file reads `running`: `stop` records nothing until it does.
+        (self.dir / STOP_FILE).unlink(missing_ok=True)
         self.state = {"state": "running", "plan_branch": self.branch, "started": now(),
                       "status_file": str(self.status_path), "stages": [], "in_flight": [],
                       "waiting": None}
@@ -2404,6 +2439,7 @@ class Driver:
                 except queue.Empty:
                     break
                 self.conclude(sid, ran, source, conf, limit_runs)
+            self.heed_stop()
             if self.stops:
                 if self.running:
                     self.finished.put(self.wait_any())
@@ -2458,6 +2494,8 @@ class Driver:
                 if self.running:
                     self.finished.put(self.wait_any())
                     continue
+                if self.heed_stop():  # settling may start closeout
+                    continue
                 return self.settle(pick)
             try:
                 cmd = stage_command(self.cmd_prefix, stage, conf)
@@ -2480,6 +2518,8 @@ class Driver:
                     return held
                 if waited:
                     continue  # read the plan again after the wait
+            if self.heed_stop():  # asked while the plan was read or the start was held
+                continue
             if self.gate_held:  # only reached with --ignore-usage-gate
                 self.past_gate.append(stage["id"])
             first = [sid for sid in first if sid != stage["id"]]
@@ -2756,8 +2796,8 @@ class Driver:
             return (f"{sid} {hit} {kind}, which resets {clock_text(limit['resets_at'])}, more than "
                     f"CLAUDE_STAGE_MAX_WAIT_HOURS away; then run {resume_hint(sid)}")
         if self.stops:
-            return (f"{sid} {hit} {kind}, which resets {clock_text(limit['resets_at'])}; the run stopped for "
-                    f"another stage instead of waiting, so after the reset run {resume_hint(sid)}")
+            return (f"{sid} {hit} {kind}, which resets {clock_text(limit['resets_at'])}; the run stopped "
+                    f"instead of waiting, so after the reset run {resume_hint(sid)}")
         runs[sid] = runs.get(sid, 0) + 1
         self.retry[sid] = until
         return None
@@ -3052,8 +3092,7 @@ class Driver:
             self.pause(min(until, self.clock() + self.checks_poll))
 
     def settle(self, pick: dict) -> str:
-        ran = list(dict.fromkeys(s["id"] for s in self.state["stages"]))
-        done = f"ran {', '.join(ran)}; " if ran else ""
+        done = self.ran_text()
         if self.merged:
             done += f"merged {', '.join(sorted(self.merged))} into {self.branch}; "
         if self.parked:
@@ -3253,6 +3292,23 @@ def cmd_login(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_stop(args: argparse.Namespace) -> int:
+    """Leave the running driver a request to stop; never touches a stage session."""
+    repo = Path(args.repo).resolve()
+    folder = state_dir(repo, current_branch(repo))
+    state = read_json(folder / "status.json") or {}
+    age = heartbeat_age(state)
+    if state.get("state") != "running" or age is None or age >= STALE_SECONDS:
+        print("No driver is running for this plan, so there is nothing to stop.")
+        return 1
+    (folder / STOP_FILE).write_text(now() + "\n", encoding="utf-8")
+    flying = [r["id"] for r in recorded_sessions(state)]
+    print("Stop requested: nothing new starts; "
+          + (f"{', '.join(flying)} {'run' if len(flying) > 1 else 'runs'} to the end first, then " if flying else "")
+          + f"the driver ends with `STATUS: {STOP_REQUESTED}`.")
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     path = state_dir(repo, current_branch(repo)) / "status.json"
@@ -3269,6 +3325,8 @@ def cmd_status(args: argparse.Namespace) -> int:
                  f"STATUS line, so nothing is running these stages · started {state.get('started')}"]
     else:
         lines = [f"Driver {state.get('state')} · started {state.get('started')} · updated {state.get('updated')}"]
+        if state.get("state") == "running" and (path.parent / STOP_FILE).exists():
+            lines.append("  stop requested: nothing new starts; the driver ends once the stages in flight have")
     for s in state.get("stages", []):
         lines.append(f"  {s['id']}: {s.get('outcome')} · model {s['model']}, effort {s['effort']} · "
                      f"{s['started']} → {s.get('finished')}" + (f" ·{where_text(s)}" if s.get("repo") else ""))
@@ -3350,6 +3408,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
                             ("status", cmd_status, "print the status file"),
+                            ("stop", cmd_stop, "ask the running driver to stop after the stages in flight"),
                             ("watch", cmd_watch, "wait while a person runs the gated stages; one WATCH: line")):
         sp = sub.add_parser(name, help=help_)
         sp.add_argument("--repo", default=".", help="the clone, on the plan branch")

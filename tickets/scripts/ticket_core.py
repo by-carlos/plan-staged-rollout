@@ -9,7 +9,7 @@ the skill calls it as a CLI. Every subcommand takes the output of
     ticket_core.py check         --template T.json DRAFT.json
     ticket_core.py render        --template T.json DRAFT.json
     ticket_core.py estimate      --template T.json [--draft DRAFT.json] ANSWERS.json
-    ticket_core.py review-prompt --template T.json DRAFT.json [--duplicates D.json] [--source S.txt] [--siblings TITLES.txt]
+    ticket_core.py review-prompt --template T.json DRAFT.json [--duplicates D.json] [--source S.txt] [--findings F.md] [--siblings TITLES.txt]
     ticket_core.py review-filter --template T.json REVIEW.json
     ticket_core.py batch-review-prompt --template T.json --work DIR --work DIR [...] --out PROMPT.md
     ticket_core.py review-skip   --work DIR --reason TEXT
@@ -712,9 +712,18 @@ LIGHT_REVIEW_NOTE = (
     "`structure` and `measurable-ac` included, runs as usual.")
 
 
+FINDINGS_NOTE = (
+    "What the asking session had already established before the ask, each fact with where it came from, "
+    "and what it did not check. Use it only for the `source-fidelity` check, beside any source material: "
+    "raise a finding the draft drops, changes or contradicts, and anything listed as not checked that the "
+    "draft states as fact.")
+
+
 def _draft_parts(t: dict, d: dict, duplicates: list | None, source: str | None,
-                 siblings: list[str] | None, level: str = "##") -> list[str]:
-    """What is reviewed for one draft: the draft, its guarded answers, duplicates and source."""
+                 siblings: list[str] | None, level: str = "##", findings: str | None = None) -> list[str]:
+    """What is reviewed for one draft: the draft, its guarded answers, duplicates,
+    source and the findings the asking session handed in."""
+    source, findings = (source or "").strip(), (findings or "").strip()
     draft = {k: v for k, v in d.items() if k != "draft_notes"}
     draft["body_rendered"] = render_body(t, d)
     recorded = (d.get("draft_notes") or {}).get("confirmations") or {}
@@ -728,10 +737,13 @@ def _draft_parts(t: dict, d: dict, duplicates: list | None, source: str | None,
                                          + "\n```" if duplicates else "Not run, or no likely match."),
         f"{level} Source material\n\n" + (
             "What the ask was drafted from. Use it only for the `source-fidelity` check; judge every "
-            "other check on the draft alone.\n\n````text\n" + source.strip() + "\n````"
-            if source and source.strip() else "None given: skip the `source-fidelity` check."),
+            "other check on the draft alone.\n\n````text\n" + source + "\n````"
+            if source else "None given: run `source-fidelity` on the findings below only." if findings
+            else "None given: skip the `source-fidelity` check."),
     ]
-    if source and source.strip() and siblings:
+    if findings:
+        parts.append(f"{level} Findings handed in\n\n" + FINDINGS_NOTE + "\n\n````text\n" + findings + "\n````")
+    if (source or findings) and siblings:
         parts.append(f"{level} Other tickets drafted from the same source\n\n"
                      "The source was split. What one of these tickets covers is moved, not dropped: "
                      "raise it under `source-fidelity` only if none of them covers it.\n\n"
@@ -751,10 +763,10 @@ def _extra(t: dict) -> str:
 
 
 def review_prompt(t: dict, d: dict, duplicates: list | None, source: str | None = None,
-                  siblings: list[str] | None = None) -> str:
+                  siblings: list[str] | None = None, findings: str | None = None) -> str:
     review = t.get("review", {})
     shared = _shared_parts(t)
-    draft_parts = _draft_parts(t, d, duplicates, source, siblings)
+    draft_parts = _draft_parts(t, d, duplicates, source, siblings, findings=findings)
     parts = [REVIEW_HEAD.format(max_q=review.get("max_questions", 5), extra=_extra(t)),
              shared[0], shared[1], draft_parts[0], shared[2], *draft_parts[1:]]
     return "\n\n".join(parts) + "\n"
@@ -794,11 +806,15 @@ Orderings against a team, a system or an approval are not this check.
 {extra}"""
 
 
+def _optional_text(path: Path) -> str | None:
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
 def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
     """One prompt for one reviewer covering every draft of a batch run, with
     the rubric and template loaded once. Each work folder must hold a
-    draft.json that passes check; its source.md, siblings.txt and dupes.json
-    are read as `prepare` reads them. Returns (prompt, errors)."""
+    draft.json that passes check; its source.md, findings.md, siblings.txt
+    and dupes.json are read as `prepare` reads them. Returns (prompt, errors)."""
     review = t.get("review", {})
     errors: list[str] = []
     sections: list[str] = []
@@ -812,13 +828,15 @@ def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
         if errs:
             errors.append(f"{work}: check fails ({len(errs)} errors); run prepare in that folder")
             continue
-        source = (work / "source.md").read_text(encoding="utf-8") if (work / "source.md").is_file() else None
+        source = _optional_text(work / "source.md")
+        findings = _optional_text(work / "findings.md")
         siblings = ([x.strip() for x in (work / "siblings.txt").read_text(encoding="utf-8").splitlines()
                      if x.strip()] if (work / "siblings.txt").is_file() else None)
         dupes = load_json(str(work / "dupes.json")) if (work / "dupes.json").is_file() else None
         head = f"## Draft {i}: {d.get('title', '')}\n\nReview file: `{(work / 'review.json').resolve()}`"
         shown = for_review(t, d, work.resolve())
-        sections.append("\n\n".join([head, *_draft_parts(t, shown, dupes, source, siblings, level="###")]))
+        sections.append("\n\n".join([head, *_draft_parts(t, shown, dupes, source, siblings, level="###",
+                                                          findings=findings)]))
     prompt = "\n\n".join([BATCH_HEAD.format(n=len(sections), max_q=review.get("max_questions", 5),
                                              extra=_extra(t)),
                            *_shared_parts(t), *sections]) + "\n"
@@ -938,7 +956,7 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     """The mechanical steps of a run, in one call. Resolves the template
     into work/template.json once; when work/draft.json exists, checks it
     and, if it passes, writes work/review-prompt.md from the optional
-    source.md, siblings.txt and dupes.json beside it. `next` names the
+    source.md, findings.md, siblings.txt and dupes.json beside it. `next` names the
     step the skill takes after this call."""
     import ticket_template  # local: the template loader is only needed here
 
@@ -959,13 +977,13 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     if errors:
         out["next"] = "fix every check error in draft.json, then run prepare again"
         return out
-    optional = {name: work / name for name in ("source.md", "siblings.txt", "dupes.json")}
-    source = optional["source.md"].read_text(encoding="utf-8") if optional["source.md"].is_file() else None
+    optional = {name: work / name for name in ("siblings.txt", "dupes.json")}
+    source, findings = _optional_text(work / "source.md"), _optional_text(work / "findings.md")
     siblings = ([s.strip() for s in optional["siblings.txt"].read_text(encoding="utf-8").splitlines() if s.strip()]
                 if optional["siblings.txt"].is_file() else None)
     dupes = load_json(str(optional["dupes.json"])) if optional["dupes.json"].is_file() else None
     shown = for_review(t, load_json(str(draft)), work.resolve())
-    (work / "review-prompt.md").write_text(review_prompt(t, shown, dupes, source, siblings),
+    (work / "review-prompt.md").write_text(review_prompt(t, shown, dupes, source, siblings, findings),
                                            encoding="utf-8")
     out["review_prompt"] = str(work / "review-prompt.md")
     out["next"] = ("gap review: dispatch the Sonnet reviewer on review-prompt.md (step 4); "
@@ -989,6 +1007,7 @@ def main(argv: list[str] | None = None) -> int:
         if name == "review-prompt":
             p.add_argument("--duplicates")
             p.add_argument("--source", help="the material the ask was drafted from (text file)")
+            p.add_argument("--findings", help="what the asking session already established (findings.md)")
             p.add_argument("--siblings", help="for a split: the other tickets' titles, one per line")
     p = sub.add_parser("batch-review-prompt")
     p.add_argument("--template", required=True)
@@ -1067,9 +1086,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     dupes = load_json(args.duplicates) if args.duplicates else None
     source = Path(args.source).read_text(encoding="utf-8") if args.source else None
+    findings = Path(args.findings).read_text(encoding="utf-8") if args.findings else None
     siblings = ([s.strip() for s in Path(args.siblings).read_text(encoding="utf-8").splitlines() if s.strip()]
                 if args.siblings else None)
-    sys.stdout.write(review_prompt(t, for_review(t, data, draft_dir), dupes, source, siblings))
+    sys.stdout.write(review_prompt(t, for_review(t, data, draft_dir), dupes, source, siblings, findings))
     return 0
 
 

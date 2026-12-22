@@ -1066,6 +1066,19 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   about 30%, if a blind grader finds a wrong claim (then the reviewer
   option), or if drafters still leave answerable unknowns. Single-ticket cost
   is not measured. Source: #340
+- **A session that already researched a problem hands `create-issue` a
+  `findings.md` (facts with sources, and what was not checked); the draft is
+  grounded on it, its sources count as read, and the reviewer checks the
+  draft against it under `source-fidelity`.** — research was 58% of the new
+  tokens spent writing an issue, and the asking session had often done it
+  already. It is a file beside `source.md`, not part of it: the source is the
+  ask, which the draft must follow, while findings are evidence with a list of
+  what is still open. Rejected: always researching in a subagent (keeps the
+  research out of the main context but still repeats it), and shorter bodies
+  (reading an issue is 1 to 3% of a work session). Revisit: if the
+  re-measurement shows no drop in tokens per issue write, or a ticket carries
+  a wrong fact that opening the source again would have caught. Source:
+  by-carlos/claude-lab#443
 - **`work-issue` reads a thread of 16,000 characters or more through a
   Sonnet-tier subagent that returns decisions, unsettled proposals (marked
   when against the AI prompt) and open questions as verbatim quotes, checked

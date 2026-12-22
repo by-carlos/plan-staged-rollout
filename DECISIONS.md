@@ -950,6 +950,17 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   rewrite when the dialog waits longer than the cache lives. Revisit: if the
   app sends that note for user-started turns. Source: 2026-12-14
 
+- **`work-issue` does its setup in one `work_core.py start` call, which only
+  reads; the claim stays the adapter's own `--confirm` call. The digest prints
+  each piece of ticket text once, inside markers carrying a random tag.** —
+  every separate call re-reads the whole session, so about nine setup calls
+  cost far more than the text they fetch. The write stays visible to
+  permission rules and to the user. The tag keeps ticket text from passing as
+  one of the script's own lines. Rejected: chaining the old calls in one shell
+  line (error handling in shell glue, no tested output), and trimming the
+  ticket text (a small share of a session). Revisit: if a digest gets too big
+  for one tool output. Source: by-carlos/claude-lab#444
+
 - **GitHub features newer than `gh` 2.46.0 are reached through `gh api`, not
   a newer subcommand flag or `--json` field.** — Debian 13 ships 2.46.0,
   which rejects `stateReason` and `--add-blocked-by`, and a watch that hid

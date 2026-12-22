@@ -19,6 +19,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`work-issue` sets a run up in one call.** The new `work_core.py start`
+  fetches the ticket, assesses it, checks the model and effort, builds the
+  claim, searches for an open pull request, checks the clone and names the
+  branch, then prints one digest with the AI prompt in full once. The claim is
+  still its own confirmed write, and every stop is unchanged. It replaces about
+  nine separate calls, each of which re-read the whole session. The older
+  subcommands still work.
 - **A local plan run can be asked to stop cleanly.** Tell the session running
   `/plan-run-local` to stop, or run the new `plan_run_local.py stop`: the
   stages in flight finish and merge as usual, nothing new starts, and the run

@@ -12,6 +12,9 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`work-issue` names the board field your template uses.** When the ticket's
+  tier comes from a board field, the start line gives that field's own name. It
+  used to say "Effort" whatever the field was called.
 - **`work-issue` links its branch to the GitHub issue.** The branch is now
   created with `gh issue develop`, so the issue shows it before a pull request
   exists. This puts an empty branch on GitHub when the work starts; commits

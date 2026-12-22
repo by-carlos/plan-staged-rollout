@@ -201,7 +201,7 @@ def effort_hint(ticket: dict, template: dict, prompt: str | None = None) -> tupl
     board = ticket.get("board") or {}
     for name, source in mapping.items():
         if source == "effort" and board.get(name):
-            return board[name], "the board's Effort field"
+            return board[name], f"the board's {name} field"
     value = (ticket.get("fields") or {}).get("effort")
     if value:
         return value, "the ticket's effort field"

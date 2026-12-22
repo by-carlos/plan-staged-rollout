@@ -290,7 +290,11 @@ ticket text is already in context), and continue from its new `mode`.
      now" first only when the fix is mechanical and already located, and
      "Create a follow-up" (through `create-issue`, handing it the worked
      ticket as a `relates` link: `{"kind": "relates", "target": "<this
-     ticket>"}`, so the follow-up points back to its origin) otherwise. Never close the
+     ticket>"}`, so the follow-up points back to its origin, and the path of
+     a `findings.md`) otherwise. Write that file in the work folder first,
+     from what this run already read and nothing new: each fact with the path,
+     command or URL it came from, then what was not checked, in the shape
+     `create-issue` section 1 gives. Never close the
      ticket without a separate yes (header `Close?`). A Jira ticket is moved
      only to the template's `[work].status` names, never to a done status.
    - **Otherwise:** state a one-to-three-line plan and continue.

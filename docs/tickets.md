@@ -41,6 +41,9 @@ flowchart LR
 1. **Gather.** It works out the tracker and the target repo or project (the
    current repo by default) and reads what you point it at: a thread, a
    document, an error. It searches for duplicates and shows any likely match.
+   If the session already looked into the problem, it writes what it found,
+   with sources, to a `findings.md` and drafts from that instead of
+   researching again.
 2. **Floor test.** If the work is tiny and in a repo this session can change,
    it offers to just do it instead. If the outcome, the reason or the place
    is missing, it asks for all of them in one message rather than inventing
@@ -48,7 +51,7 @@ flowchart LR
 3. **Draft.** The default body is *In plain terms / Context / Out of scope /
    Acceptance Criteria*, plus an optional *AI prompt*.
 4. **Gap review.** A cheaper Sonnet-tier reviewer checks the draft against
-   your material and a fixed checklist.
+   your material, any findings and a fixed checklist.
 5. **Estimate.** It proposes a size or story points and a priority, each with
    its reason. It may propose a time-boxed spike or a split instead.
 6. **Preview.** It shows the ticket as it will land and asks **Post it?** You

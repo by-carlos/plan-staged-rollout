@@ -88,7 +88,8 @@ rendered or posted:
 The work counts as **investigated** when `investigated` is true or `read`
 lists anything (`ticket_core.investigated`). `read` is how a delegated
 drafter's reading reaches the session that posts: the drafter lists the
-files, paths or systems it actually read, and both adapters and `estimate
+files, paths or systems it actually read, or that the asking session read
+and listed as sources in `findings.md`, and both adapters and `estimate
 --draft` honour it. A gate on `set_only_if = "investigated"` reads this and
 nothing else.
 

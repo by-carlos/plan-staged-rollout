@@ -107,6 +107,54 @@ class ReviewPrompt(unittest.TestCase):
         self.assertNotIn("source-fidelity", [g["check"] for g in out["gaps_dropped"]])
 
 
+class Findings(unittest.TestCase):
+    """findings.md: what the asking session already established reaches the reviewer."""
+
+    FACT = "- the report runs nightly (source: jobs/report.yml)"
+
+    def test_findings_reach_the_fidelity_check_without_a_source(self):
+        text = ticket_core.review_prompt(TEMPLATE, DRAFT, None, findings=self.FACT)
+        self.assertIn("## Findings handed in", text)
+        self.assertIn(self.FACT, text)
+        self.assertNotIn("skip the `source-fidelity` check", text)
+
+    def test_findings_sit_beside_the_source(self):
+        text = ticket_core.review_prompt(TEMPLATE, DRAFT, None, "The ask itself.", findings=self.FACT)
+        self.assertLess(text.index("The ask itself."), text.index(self.FACT))
+
+    def test_no_findings_leaves_the_prompt_unchanged(self):
+        for source in (None, "The ask itself."):
+            without = ticket_core.review_prompt(TEMPLATE, DRAFT, None, source)
+            self.assertNotIn("## Findings handed in", without)
+            self.assertEqual(without, ticket_core.review_prompt(TEMPLATE, DRAFT, None, source, findings=" \n"))
+
+    def test_siblings_are_named_when_only_findings_were_split(self):
+        text = ticket_core.review_prompt(TEMPLATE, DRAFT, None, None, ["Other ticket"], self.FACT)
+        self.assertIn("- Other ticket", text)
+
+    def test_prepare_batch_and_cli_read_findings_beside_the_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp, "d0")
+            work.mkdir()
+            draft = dict(DRAFT, sections={s["title"]: "1. It is listed." for s in TEMPLATE["body"]["sections"]
+                                          if s.get("required")})
+            Path(work, "draft.json").write_text(json.dumps(draft), encoding="utf-8")
+            Path(work, "template.json").write_text(json.dumps(TEMPLATE), encoding="utf-8")
+            Path(work, "findings.md").write_text(self.FACT, encoding="utf-8")
+            out = ticket_core.prepare(work, "jira", Path(tmp))
+            self.assertTrue(out["check"]["ok"], out["check"])
+            self.assertIn(self.FACT, Path(out["review_prompt"]).read_text(encoding="utf-8"))
+            prompt, errors = ticket_core.batch_review_prompt(TEMPLATE, [work])
+            self.assertEqual(errors, [])
+            self.assertIn("### Findings handed in", prompt)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ticket_core.main(["review-prompt", "--template", str(work / "template.json"),
+                                       "--findings", str(work / "findings.md"), str(work / "draft.json")])
+            self.assertEqual(rc, 0)
+            self.assertIn(self.FACT, buf.getvalue())
+
+
 class SectionShape(unittest.TestCase):
     """Maintainer feedback in S7: numbered criteria, and an AI prompt that opens with a model/effort."""
 

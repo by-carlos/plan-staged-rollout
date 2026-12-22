@@ -19,6 +19,12 @@ elsewhere. See 0.4.0 for the split.
   still its own confirmed write, and every stop is unchanged. It replaces about
   nine separate calls, each of which re-read the whole session. The older
   subcommands still work.
+- **`create-issue` drafts from what the session already found.** A session that
+  has looked into a problem hands over a `findings.md`: each fact with its
+  source, and what was not checked. The draft is grounded on it, its sources
+  count as read, and a search runs only for a fact it lacks. The gap reviewer
+  gets the file too, so a dropped finding is raised. `work-issue` writes one
+  before creating a follow-up. Without the file, a run is unchanged.
 
 ### Fixed
 

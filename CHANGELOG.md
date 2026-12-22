@@ -43,8 +43,9 @@ elsewhere. See 0.4.0 for the split.
   final review proposed, each with its full title and body, and `merge and post
   as listed` files them, links them and records where each piece of parked work
   went. Running the step again files nothing twice, and an issue for another
-  repository stays in the proposed set for a person. Before, nothing filed them
-  unless someone remembered.
+  repository stays in the proposed set for a person. A session of the
+  unattended run itself cannot post: `run_review.py post --confirm` refuses it,
+  for queued comments too. Before, nothing filed them unless someone remembered.
 - **Planning asks for a real check where a design assumes how a tool behaves.**
   When a frozen decision rests on unverified behaviour of an outside tool or
   service, `/plan-stages` gives the stage that builds on it an acceptance check

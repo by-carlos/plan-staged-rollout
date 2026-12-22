@@ -458,7 +458,8 @@ Work through these steps **in order**:
      shows what it will post; the same with `--confirm` posts each item
      once, without the run marker, and records it in `posted.jsonl`. A
      failed item is reported with its reason, never retried; a refused merge
-     posts nothing for that repository.
+     posts nothing for that repository. A session of the run itself,
+     closeout included, is refused `--confirm`.
      The `create-issues` item is the plan's proposed issue set, for this
      repository only: the ask shows each new issue's title and body as they
      will be filed, and the executor files them, links them and fills each

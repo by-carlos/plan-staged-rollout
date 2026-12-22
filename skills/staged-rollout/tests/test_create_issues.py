@@ -10,6 +10,8 @@ Run from the repo root:
     python -m unittest discover -s skills/staged-rollout/tests -p 'test_create_issues*.py' -v
 """
 
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
@@ -80,6 +82,7 @@ class FakeAdapter:
             hits = [{"number": 5, "url": self.there[title], "exact": True}] if title in self.there else []
             return answer({"hits": hits})
         payload = json.loads(Path(args[args.index("--payload") + 1]).read_text(encoding="utf-8"))
+        assert payload["tracker"] == "github" and "issue" in payload, payload  # `load_payload` refuses it
         if op == "link":
             self.links.append((int(args[args.index("--number") + 1]), payload["parent"], payload["links"]))
             return answer({"status": "VERIFIED"})
@@ -217,6 +220,53 @@ class Executor(unittest.TestCase):
         self.assertEqual([r["status"] for r in self.post(adapter)], ["already filed", "filed"])
         self.assertEqual([title for _, title, _ in adapter.created], ["Retry on Windows too"])
         self.assertEqual(self.went_to()["Retry the upload"], there)
+
+    def requeue(self, text):
+        """The queue again, holding another proposed set."""
+        issues = pk.proposed_issues(text.splitlines())
+        item, _ = prl.queue_entry({"op": rr.CREATE_ISSUES, "repo": HOME, "issues": issues}, "closeout", set(), HOME)
+        (self.state / prl.QUEUE_FILE).unlink()
+        prl.append_queue(self.state / prl.QUEUE_FILE, [item])
+
+    LATER = PARKED.replace("relates to #12", "relates to #12, relates to P2").replace("sub-issue of P1", "none")
+
+    def test_a_link_to_an_issue_filed_later_is_made_once_both_exist(self):
+        self.requeue(self.LATER)
+        adapter = FakeAdapter()
+        self.assertEqual([r["status"] for r in self.post(adapter)], ["filed", "filed"])
+        self.assertEqual(adapter.links, [
+            (101, None, [{"kind": "relates", "target": "#12"}]),
+            (101, None, [{"kind": "relates", "target": f"https://github.com/{HOME}/issues/102"}])])
+
+    def test_two_issues_that_name_each_other_are_linked_once(self):
+        self.requeue(self.LATER.replace("- **Links:** none", "- **Links:** relates to P1"))
+        adapter = FakeAdapter()
+        self.post(adapter)
+        self.assertEqual([number for number, _, _ in adapter.links], [101, 102])  # #12, then P1; P2 not again
+
+    def test_a_link_whose_other_end_failed_is_said_and_made_by_the_next_run(self):
+        self.requeue(self.LATER)
+        first = self.post(FakeAdapter(fail=["Retry on Windows too"]))
+        self.assertEqual([r["status"] for r in first], ["filed", "failed"])
+        self.assertIn("not linked to P2", first[0]["note"])
+        second = FakeAdapter()
+        self.post(second)
+        self.assertEqual([(n, [x["target"] for x in links]) for n, _, links in second.links],
+                         [(101, [f"https://github.com/{HOME}/issues/101"])])  # the fake numbers from 101 again
+
+    def test_an_unattended_session_cannot_post_whatever_it_passes(self):
+        plan = self.state / "PLAN.md"
+        plan.write_text(TO_END_PLAN, encoding="utf-8")
+        argv = ["post", "--state-dir", str(self.state), "--plan", str(plan), "--yes", "home"]
+        for marker, confirm, reached in (("closeout", ["--confirm"], False), ("closeout", [], True),
+                                         ("", ["--confirm"], True)):
+            with self.subTest(marker=marker, confirm=confirm), \
+                    mock.patch.dict("os.environ", {"PSR_RUN_MARKER": marker}), \
+                    mock.patch.object(rr, "post_queue", return_value=[]) as posted, \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                code = rr.main(argv + confirm)
+                self.assertEqual((posted.called, code), (reached, 0 if reached else 2))
+                self.assertEqual("unattended" in err.getvalue(), not reached)
 
     def test_the_persons_own_guard_is_kept(self):
         adapter = FakeAdapter()

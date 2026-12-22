@@ -43,12 +43,15 @@ after that yes. It replays each item's adapter arguments without the run
 marker, with the files the item carried written back to a scratch folder,
 and records every item it posted in `posted.jsonl` beside the queue, so a
 second run never posts one twice. Without `--confirm` it prints what it
-would post and posts nothing.
+would post and posts nothing. Under the run marker `post --confirm` is
+refused: a session of an unattended run, closeout included, has no merge yes
+to pass on.
 
 One item, `create-issues`, holds the plan's proposed issue set (#469): the
 driver queues it before closeout, for the plan's own repository only. The
 ask shows each issue's title and body as they will be filed. The executor
-(`file_issues()`) files them after the same yes, parents first, records each
+(`file_issues()`) files them after the same yes, parents first, links them
+(to one filed later, once both exist), records each
 in `posted.jsonl` as it lands, and fills the `Went to:` line of every entry
 it absorbs in the driver's copy of `PARKED.md`, beside the queue.
 
@@ -761,7 +764,8 @@ def file_issues(item: dict, state_dir: Path, run, adapter: Path, env: dict) -> l
     """File a `create-issues` item, parents before their children. An issue
     already filed, or whose exact title is already in the repository, is never
     filed again. Each one is recorded as it lands, so a run cut short carries
-    on from there. One result per issue."""
+    on from there. A link to an issue filed later is made once both exist.
+    One result per issue."""
     target, posted_path = item["target"], state_dir / POSTED_FILE
     filed = filed_issues(load_jsonl(posted_path))
     results = []
@@ -788,6 +792,8 @@ def file_issues(item: dict, state_dir: Path, run, adapter: Path, env: dict) -> l
     ids = {i["id"]: i for i in item["issues"]}
     known = lambda ref: filed.get((target, ids[ref]["title"])) if ref in ids else {"url": ref}
     waiting = list(item["issues"])
+    fresh: set[str] = set()  # filed by this run
+    linked: set[frozenset] = set()  # the pairs it related
     with tempfile.TemporaryDirectory() as tmp:
         while waiting:
             issue = next((i for i in waiting if not i["parent"] or known(i["parent"])), None)
@@ -827,7 +833,28 @@ def file_issues(item: dict, state_dir: Path, run, adapter: Path, env: dict) -> l
             if not there and (payload["links"] or payload["parent"]):
                 code, _, why = call("link", "--payload", str(path), "--number", str(number), "--confirm")
                 notes += [f"its links were not all made: {why}"] if code else []
+            if not there:
+                fresh.add(issue["id"])
+                linked |= {frozenset((issue["id"], r)) for r in issue["relates"] if known(r)}
             said(issue, "already filed" if there else "filed", url=url, **({"note": "; ".join(notes)} if notes else {}))
+        said_of = {r["issue"]: r for r in results}
+        for issue in item["issues"]:  # the links to an issue that was filed after the one naming it
+            for ref in issue["relates"]:
+                pair, this = frozenset((issue["id"], ref)), filed.get((target, issue["title"]))
+                if ref not in ids or not this or pair in linked or not fresh & pair:
+                    continue
+                linked.add(pair)
+                why = "it was not filed"
+                if to := known(ref):
+                    path = Path(tmp) / f"{issue['id']}-{ref}.json"
+                    late = {"tracker": "github", "repo": target, "issue": {"title": issue["title"]}, "parent": None,
+                            "links": [{"kind": "relates", "target": to["url"]}]}
+                    path.write_text(json.dumps(late), encoding="utf-8")
+                    code, _, why = call("link", "--payload", str(path), "--number", str(this["number"]), "--confirm")
+                    if not code:
+                        continue
+                result = said_of[issue["id"]]
+                result["note"] = "; ".join(filter(None, [result.get("note"), f"not linked to {ref}: {why}"]))
     return results
 
 
@@ -1019,6 +1046,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.yes:
         print("run-review: no --yes: nothing is posted before a merge yes", file=sys.stderr)
+        return 2
+    if args.confirm and os.environ.get(RUN_MARKER_VARS[0], "").strip():
+        print("run-review: this is a session of an unattended run, which has no merge yes to pass on: "
+              "nothing is posted", file=sys.stderr)
         return 2
     results = post_queue(args.state_dir, plan_text, args.yes, args.confirm)
     print(json.dumps({"results": results}, indent=2, ensure_ascii=False))

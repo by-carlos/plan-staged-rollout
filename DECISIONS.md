@@ -761,7 +761,8 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   refuses any target but the plan's own issues and PRs, and any token
   format. New issues are the driver's alone (#469): before closeout it queues
   the proposed set of `PARKED.md` as one `create-issues` item, for the plan's
-  own repository only, and the merge yes files it.** — an instruction not to post is a request, a refused tool call
+  own repository only, and the merge yes files it; `run_review.py post
+  --confirm` is refused in a session that carries the run marker.** — an instruction not to post is a request, a refused tool call
   is not, and an allow list fails safe when a new way to post appears where
   a deny list does not. `--allowedTools` adds to the settings files' allow
   rules: in the denied-post check a user-level `gh issue comment` rule let

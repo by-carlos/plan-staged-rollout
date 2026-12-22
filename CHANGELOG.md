@@ -31,6 +31,14 @@ elsewhere. See 0.4.0 for the split.
   not started and is listed as a blocker (`critical-unread`). Before, every
   such stage was set aside for a person.
 
+- **A batch of issues can span repositories.** `/plan-stages` given issues of
+  several repositories builds one plan: each issue is a stage of its own
+  repository, whose clone must sit beside this one, and each repository gets
+  its own merge-method lookup and critical list. At closeout, each final pull
+  request carries the `Closes` lines of its own repository's issues, where one
+  body used to hold them all. Before, a batch refused any issue of another
+  repository.
+
 ### Fixed
 
 - **A stage session no longer guesses whether the local driver merges its pull

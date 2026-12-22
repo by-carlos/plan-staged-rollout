@@ -295,12 +295,16 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   prompt copied verbatim into its stage file with a hash at the start yes; no
   stage session fetches issue text, and an issue edited since is parked: the
   local driver compares each snapshot with its issue as a run starts or
-  resumes, and starts nothing when one cannot be read (#474). The plan
+  resumes, and starts nothing when one cannot be read (#474). Issues of
+  several repositories make one multi-repository plan (#472): one stage per
+  issue in its own repository, and one final PR per repository that closes
+  that repository's issues; an issue whose work spans repositories closes with
+  the home PR, which merges last. The plan
   writes `merge: auto` and `run: to-end`, and its final merge method is
   `final_merge.py`'s answer.** — issue text is editable by others and becomes
   instructions to an unattended session, so only what was approved at the
   start runs. Revisit: if batches need Jira or another author's issues.
-  Source: plan `run-to-end`, D-12
+  Source: plan `run-to-end`, D-12; #472
 
 ## Running stages
 

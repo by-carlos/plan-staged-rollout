@@ -279,7 +279,10 @@ Work through these steps **in order**:
      GitHub closes an issue only from
      a PR into the default branch, which this final PR always targets, and
      only on a closing keyword such as `Closes` — "Implements #N" or a bare
-     reference leaves the issue open after the merge. An issue gets
+     reference leaves the issue open after the merge. In a multi-repository
+     plan each repository's PR carries only its own `closes` lines from step
+     2's JSON, home's included; the rules here hold for all of them. An issue
+     gets
      `Refs <ref>` instead, so the merge does not close it, when the `SF`
      notes record it as not met or only partly delivered, or when
      `PROGRAMME.md` still lists a plan other than this one: a programme's
@@ -472,7 +475,8 @@ Work through these steps **in order**:
    - **`open`** — open it from that sibling clone's `plan-<slug>` into its
      `default`, with the adapter's `pr-create` as above (`--repo` the row's
      `owner/name`, `--base <default>`, `--head plan-<slug>`) and a short body:
-     what this plan changed in that repository, a link to the home
+     what this plan changed in that repository, the row's `closes` lines (by
+     step 3's `Closes` or `Refs` rule), a link to the home
      repository's plan branch, and the merge-method line
      `final_merge.py line --method <final_merge>` prints for that row's own
      `final-merge`, never home's. Step 2 already compared the clone's

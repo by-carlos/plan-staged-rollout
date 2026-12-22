@@ -201,8 +201,8 @@ only. Work through these steps **in order**:
    `usage-held` stop, or a wait they judge too cautious), never on your own.
    The driver then starts those stages instead of waiting for the reset, and
    no stage of that run is told to wrap up near a limit; the machine's room
-   still applies, and a stage that hits the limit is still waited out. The final STATUS line names once the stages it started past
-   the gate; relay that part as it is.
+   still applies, and a stage that hits the limit is still waited out. The
+   final STATUS line names once the stages it started past the gate; relay that part as it is.
 
    **Progress pings.** The driver appends one line per event to the file
    `driver next` names as `events_file` (step 4): a stage started, a stage

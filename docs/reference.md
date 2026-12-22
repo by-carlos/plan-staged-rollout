@@ -177,7 +177,8 @@ them and exits `4` once a window reaches its wrap line; exit `4` wins over the
 runaway-spend exit `3`. Under `--ignore-usage-gate` the driver also sets
 `PSR_IGNORE_USAGE`, and the check then ignores every usage reading (the file
 and the `--usage-*` flags), so the stage runs until it finishes or hits the
-limit; the runaway-spend check is unaffected. Otherwise the stage commits and pushes its branch, writes
+limit; the runaway-spend check is unaffected. Otherwise the stage commits and pushes
+its branch, writes
 a handoff note, leaves its row `doing` and ends. A stage cut off by the limit
 anyway is treated the same way.
 

@@ -180,8 +180,9 @@ skipped. Nothing estimates tokens or turns them into a share.
 `run --ignore-usage-gate` starts a stage the usage gate would hold, alone
 (no wait for the reset, no `usage-held`) or beside stages in flight; the
 gate's line says so, and the final STATUS line names once the stages it
-started that way. The machine's room still applies, and a stage that hits
-the limit is still waited out and run again.
+started that way. It also sets `PSR_IGNORE_USAGE` for every stage, so the
+in-stage check never tells one to wrap up. The machine's room still applies,
+and a stage that hits the limit is still waited out and run again.
 
 A stage session that ends on the usage limit (`stage-limited`) is waited out
 the same way and the stage is run again, which `/stage-run` treats as a
@@ -2568,6 +2569,9 @@ class Driver:
         with self.lock:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
+        env.pop("PSR_IGNORE_USAGE", None)  # only this run's flag decides it
+        if self.ignore_gate:  # no wrap-up either: the stage runs to the real limit
+            env["PSR_IGNORE_USAGE"] = "1"
         if conf.get("to_end"):  # its ticket adapters queue their writes there (D-5)
             spool = self.dir / f"{sid}{SPOOL_SUFFIX}"
             spool.unlink(missing_ok=True)

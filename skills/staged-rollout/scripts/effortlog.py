@@ -429,7 +429,10 @@ USAGE_FLAGS = (("five_hour", "usage_5h", "resets_5h", "--usage-5h", "--resets-5h
 
 def usage_readings(args: argparse.Namespace) -> dict | str:
     """The readings to check: from the flags when any is given, else from
-    `PSR_USAGE_FILE`. A string is a usage error."""
+    `PSR_USAGE_FILE`. A string is a usage error. None at all under
+    `PSR_IGNORE_USAGE`, which the driver sets for `--ignore-usage-gate`."""
+    if os.environ.get("PSR_IGNORE_USAGE"):
+        return {}
     readings, given = {}, False
     for window, pct_attr, reset_attr, pct_flag, reset_flag in USAGE_FLAGS:
         pct, reset = getattr(args, pct_attr), getattr(args, reset_attr)

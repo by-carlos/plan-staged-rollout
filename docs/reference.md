@@ -152,8 +152,8 @@ other. Use outside the run still counts, so it errs high. A rise across a
 reset is discarded, and a stage cut short by a limit or that wrapped itself up is left
 out. Before a stage starts, each window is checked against these lines (the
 values live in `skills/staged-rollout/scripts/usage_limits.py`). `run
---ignore-usage-gate` starts a stage these lines would hold, and the final
-`STATUS:` line names it:
+--ignore-usage-gate` starts a stage these lines would hold, the final
+`STATUS:` line names it, and no stage of that run is told to wrap up:
 
 | Percent of the window | 5-hour | Weekly |
 |---|---|---|
@@ -174,7 +174,10 @@ does not hold and the final `STATUS:` line says so once.
 `PSR_USAGE_FILE` and `PSR_WRAP_FILE`. The stage's own spend check
 (`effortlog.py check`, run before its first step and between phases) reads
 them and exits `4` once a window reaches its wrap line; exit `4` wins over the
-runaway-spend exit `3`. The stage then commits and pushes its branch, writes
+runaway-spend exit `3`. Under `--ignore-usage-gate` the driver also sets
+`PSR_IGNORE_USAGE`, and the check then ignores every usage reading (the file
+and the `--usage-*` flags), so the stage runs until it finishes or hits the
+limit; the runaway-spend check is unaffected. Otherwise the stage commits and pushes its branch, writes
 a handoff note, leaves its row `doing` and ends. A stage cut off by the limit
 anyway is treated the same way.
 

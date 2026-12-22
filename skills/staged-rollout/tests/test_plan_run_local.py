@@ -1151,6 +1151,22 @@ class DriverLoop(LoopBase):
         self.assertIn("--ignore-usage-gate: started S0, S1 past the usage gate's hold", line)
         self.assertIn("--ignore-usage-gate starts it anyway", state["usage"]["gate"])
 
+    def test_only_a_stage_under_the_override_is_told_to_ignore_usage(self):
+        spawn, seen = prl.spawn_stage, []
+
+        def spy(cmd, repo, env):
+            seen.append(env.get("PSR_IGNORE_USAGE"))
+            return spawn(cmd, repo, env)
+
+        for ignore, inherited, expected in ((True, "", "1"), (False, "1", None)):
+            seen.clear()
+            self.tearDown()
+            self.setUp()
+            with mock.patch.object(prl, "spawn_stage", spy):
+                self.drive({"PSR_IGNORE_USAGE": inherited}, ignore_gate=ignore)
+            self.assertTrue(seen)
+            self.assertEqual(set(seen), {expected})
+
     def test_ignore_usage_gate_with_nothing_held_says_so(self):
         line, state = self.drive(ignore_gate=True)
         self.assertIn("--ignore-usage-gate: the usage gate held nothing", line)

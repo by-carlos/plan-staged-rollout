@@ -143,7 +143,8 @@ class InStageCheck(unittest.TestCase):
 
     def check(self, *argv, env=None, measure=(1000, None)):
         base = {k: v for k, v in os.environ.items()
-                if k not in ("PSR_USAGE_FILE", "PSR_WRAP_FILE", "CLAUDE_STAGE_MAX_WAIT_HOURS")}
+                if k not in ("PSR_USAGE_FILE", "PSR_WRAP_FILE", "PSR_IGNORE_USAGE",
+                             "CLAUDE_STAGE_MAX_WAIT_HOURS")}
         base.update(env or {})
         side = {"side_effect": measure} if isinstance(measure, Exception) else {"return_value": measure}
         out, err = io.StringIO(), io.StringIO()
@@ -169,6 +170,16 @@ class InStageCheck(unittest.TestCase):
         marker = json.loads(self.marker.read_text(encoding="utf-8"))
         self.assertEqual(marker["windows"], ["five_hour"])
         self.assertEqual(marker["resets_at"], self.reset)
+
+    def test_the_override_ignores_the_file_and_the_flags_but_not_the_breaker(self):
+        ul.write_usage(self.usage, {"five_hour": {"percent": 99.0, "resets_at": self.reset}})
+        env = {**self.runner_env(), "PSR_IGNORE_USAGE": "1"}
+        flags = ("--usage-weekly", "99", "--resets-weekly", str(self.reset))
+        code, out = self.check(*flags, env=env)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("usage:", out)
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(self.check("--budget", "1", env=env)[0], 3)
 
     def test_exit_4_beats_the_breaker_and_a_failed_measurement(self):
         ul.write_usage(self.usage, {"weekly": {"percent": 93.0, "resets_at": self.reset}})

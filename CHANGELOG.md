@@ -10,6 +10,14 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A local plan run can be asked to stop cleanly.** Tell the session running
+  `/plan-run-local` to stop, or run the new `plan_run_local.py stop`: the
+  stages in flight finish and merge as usual, nothing new starts, and the run
+  ends with `STATUS: stop-requested`. Before, the only way was to kill the run
+  by hand, which could cut off a stage that had just started.
+
 ### Fixed
 
 - **The cloud-run example no longer pins an old model.** It showed

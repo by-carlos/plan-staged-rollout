@@ -229,6 +229,13 @@ own actuals.
 `plan_run_local.py status` prints the run so far and every stage in flight,
 and `next` names the stages `run` would start first without starting them.
 
+**Stopping a run.** Tell the session that started the run to stop, or run
+`plan_run_local.py stop` in the clone. The stages in flight run to their end
+and merge as usual, nothing new starts (closeout included), a wait for a usage
+reset is cut short, and the run ends `stop-requested`. No stage is stopped in
+the middle of its work. The request counts for the run in progress only; a
+fresh `/plan-run-local` carries on.
+
 **Progress pings.** Beside the status file, the driver appends one line to
 `events.log` as each stage starts and finishes and when it starts waiting for
 a usage reset (`next` prints the file's path as `events_file`). The session
@@ -243,6 +250,7 @@ default.
 | `plan-complete` | Every stage is `done` or `skipped`; close the plan. |
 | `gated` | What is left is behind `human`, `live` or unknown gates. |
 | `waiting` | Nothing is runnable; the rest waits on `doing` or `blocked` rows. |
+| `stop-requested` | You asked the run to stop: the stages in flight ended and nothing new was started. Run again to carry on. |
 | `stage-blocked` | A stage recorded a block and a runbook. When the block is a merge the stage could not make, the orchestrator offers it, as for `stage-stopped`. |
 | `stage-stopped` | A stage ended short of `done` with no block, its row `doing` or its stage branch pushed (a stage's `doing` row rides its branch until the merge), most often a `merge: auto` merge that was refused. The orchestrator offers that merge in its own session, where your permission rules ask you, and resumes. |
 | `stage-dead` | A stage ended with its row unmoved and nothing pushed, or went quiet past the idle limit. |

@@ -507,6 +507,17 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   one-minute stagger and the ceiling are starting values. The cloud runner
   is unchanged. Revisit: if two stage preflights in the shared clone still
   collide on git, or if the usage stream gives a per-session cost. Source: #306
+- **A local run is stopped on request through a file: `plan_run_local.py stop`
+  leaves it beside the status file, and the driver reads it before any start
+  (closeout included) and during a usage-reset wait, lets the stages in flight
+  end and merge, and exits `stop-requested`. Each run clears the file before
+  its status file reads `running`, and `stop` records nothing unless it does.**
+  — a kill on a stage's finish event can land after the next start, and stage
+  sessions run in their own process session, so a killed driver is expected to
+  leave one running unread. Rejected: a flag at launch naming the last stage
+  (the wish to stop usually comes mid-run); stopping a stage mid-work (its
+  work is real and nearly done). Revisit: if users ask to stop after a named
+  later stage. Source: #482
 - **Beside the usage ramp-up, the local runner also holds a start for the
   machine's room: fewer than `CLAUDE_STAGE_MAX_PARALLEL` stages in flight
   (default half the cores, at least one), and, where free memory can be read

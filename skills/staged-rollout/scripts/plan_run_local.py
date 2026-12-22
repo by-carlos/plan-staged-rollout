@@ -60,11 +60,13 @@ the PR open and parks the stage with one result line naming the path; no
 match and green required checks, and the driver squash-merges the PR into
 the plan branch itself (`--match-head-commit`, so only the checked head can
 land) and schedules on as if the row read `done`; the next stage session's
-preflight records that row. A stage in another repository is not merged
-this way. The session is told at launch: `PSR_DRIVER_MERGES=1` is in its
-environment exactly when the driver will land the stage, so it never has to
-infer that from plan or plugin files, which can describe another version than
-the driver that is running.
+preflight records that row. A stage in another repository is checked and
+merged there the same way (`landing`), against that repository's own list,
+anchored to its own default branch in `critical-<name>.json`; when that list
+cannot be read its stages are blockers (`critical-unread`). The session is
+told at launch: `PSR_DRIVER_MERGES=1` is in its environment exactly when the
+driver will land the stage, so it never has to infer that from plan or plugin
+files, which can describe another version than the driver that is running.
 
 Running to the end (D-6). A plan whose flags line reads `run: to-end` (read
 by `run_to_end()` alone) does not stop at a stage that ends short of `done`
@@ -1288,11 +1290,12 @@ def closeout_stage() -> dict:
 
 
 def driver_lands(stage: dict, to_end: bool) -> bool:
-    """Whether this driver merges the stage's PR itself (`Driver.land`): under
-    `run: to-end`, for a stage in the home repository. The one answer: the
-    launch passes it to the session (`PSR_DRIVER_MERGES`), and `classify`
-    acts on it, so the two cannot disagree."""
-    return to_end and not stage.get("repo")
+    """Whether this driver merges the stage's PR itself (`Driver.land`): every
+    stage of a `run: to-end` plan, in the home repository or in another one of
+    `## Repositories`. The one answer: the launch passes it to the session
+    (`PSR_DRIVER_MERGES`), and `conclude` acts on it, so the two cannot
+    disagree."""
+    return to_end
 
 
 def to_end_conf(conf: dict) -> dict:
@@ -1628,25 +1631,71 @@ class PlanSource:
         return parse_index(plan), parse_ledger(ledger), parse_blocked(blocked)
 
 
-def unit_class(stage: dict, files: dict, source: PlanSource, frozen: dict) -> dict:
+def sibling_lists(home: Path, plan_text: str | None, env: dict, state: Path | None = None,
+                  reuse: bool = False) -> dict[str, dict | str]:
+    """The frozen critical list of each other repository (`## Repositories`),
+    by name, or, as text, why there is none. Each is the repository's own: its
+    default branch's commit and the `Critical:` lines of its root `CLAUDE.md`
+    there, with the plan's and the owner's. With `state`, a run's folder, the
+    repository is fetched first and its anchor kept there (`reuse` reads the
+    kept one)."""
+    out: dict[str, dict | str] = {}
+    for row in mr.parse_repos(plan_text or ""):
+        name = row["name"]
+        path = sibling_anchor(state, name) if state else None
+        try:
+            clone = mr.check_clone(home, row)
+            record = cp.load_anchor(path) if path and reuse else None
+            if record is None:
+                if path:
+                    r = git(clone, "fetch", "--quiet", "origin")
+                    if r.returncode:
+                        raise cp.CriticalError(f"`git fetch origin` failed in {clone}: {r.stderr.strip()[:200]}")
+                record = cp.anchor(clone, plan_text, env)
+            if not record.get("commit"):
+                raise cp.CriticalError(f"{clone} has no default branch to read it from "
+                                       "(`git remote set-head origin --auto` sets one)")
+            out[name] = cp.rebuild(clone, record)
+            if path:
+                cp.save_anchor(path, record)
+        except (mr.StageStop, mr.PlanFormatError, cp.CriticalError, OSError, subprocess.SubprocessError) as e:
+            out[name] = f"the critical list of {name} could not be read: {e}"
+    return out
+
+
+def sibling_anchor(state: Path, name: str) -> Path:
+    """Where a run keeps another repository's anchor, beside `critical.json`."""
+    return state / f"critical-{name}.json"
+
+
+def unit_class(stage: dict, files: dict, source: PlanSource, frozen: dict, siblings: dict) -> dict:
     """A stage's class (`critical_paths.classify`) from its gate and the paths
-    its `## Artifacts` names. A stage file that cannot be read declares no
-    paths, so its gate alone decides (D-4); the diff check still guards its merge."""
+    its `## Artifacts` names, against the list of the repository it lives in:
+    `frozen` is home's, `siblings` the others' (`sibling_lists`). A repository
+    whose list could not be read makes its stages `unread`. A stage file that
+    cannot be read declares no paths, so its gate alone decides (D-4); the
+    diff check still guards its merge."""
+    if stage.get("repo"):
+        frozen = siblings.get(stage["repo"], f"{stage['repo']} names no row of {mr.REPOS_HEADING}")
+        if isinstance(frozen, str):
+            return {"class": "unread", "why": frozen}
     name = files.get(stage["id"], "")
     text = source.read(name) if name else None
     return cp.classify(stage["gate"], ac.declared_paths(text) if text else [], frozen)
 
 
-def unclear_units(stages: list[dict], ledger: dict, source: PlanSource, frozen: dict) -> dict[str, str]:
-    """Every stage not yet closed, and not already gated critical, whose class
-    is not standard: id -> why. The run's start notice lists these."""
+def unclear_units(stages: list[dict], ledger: dict, source: PlanSource, frozen: dict,
+                  siblings: dict, kind: str = "unclear") -> dict[str, str]:
+    """Every stage not yet closed, and not already gated critical, of class
+    `kind` (`unclear`, or `unread`): id -> why. The run's start notice lists
+    these."""
     files = index_files(source.read("PLAN.md") or "")
     out = {}
     for s in stages:
         if ledger.get(s["id"], {}).get("status", "todo") in CLOSED or s["gate"] in cp.CRITICAL_GATES:
             continue
-        c = unit_class(s, files, source, frozen)
-        if c["class"] != "standard":
+        c = unit_class(s, files, source, frozen, siblings)
+        if c["class"] == kind:
             out[s["id"]] = c["why"]
     return out
 
@@ -1926,6 +1975,7 @@ class Driver:
         # `run: to-end` (D-4): the frozen critical list, the units the start
         # notice named unclear, the units parked, the PRs the driver merged.
         self.frozen: dict | None = None
+        self.siblings: dict[str, dict | str] = {}  # the other repositories' lists (`sibling_lists`)
         self.start_unclear: dict[str, str] = {}
         self.parked: dict[str, dict] = {}
         self.merged: set[str] = set()
@@ -2939,22 +2989,31 @@ class Driver:
                 record = cp.anchor(self.repo, source.read("PLAN.md"), self.env)
                 cp.save_anchor(path, record)
             self.frozen = cp.rebuild(self.repo, record)
+            self.siblings = sibling_lists(self.repo, source.read("PLAN.md"), self.env, self.dir, resume)
             stages, ledger, _ = source.load()
-        except (cp.CriticalError, PlanError, OSError, subprocess.SubprocessError) as e:
+        except (cp.CriticalError, PlanError, mr.PlanFormatError, OSError, subprocess.SubprocessError) as e:
             return f"the critical list could not be frozen, so nothing was started: {e}"
-        unclear = unclear_units(stages, ledger, source, self.frozen)
+        unclear = unclear_units(stages, ledger, source, self.frozen, self.siblings)
+        unread = unclear_units(stages, ledger, source, self.frozen, self.siblings, "unread")
         self.start_unclear = dict(unclear)
         commit = (self.frozen["commit"] or "")[:12] or "(no default branch found)"
         notice = (f"start notice: critical list frozen at {self.frozen['default_branch'] or 'the default branch'} "
                   f"{commit}, {len(self.frozen['entries'])} patterns"
                   + (", reused from the run's start" if reused else ""))
+        for name, frozen in self.siblings.items():
+            if isinstance(frozen, dict):
+                notice += f"; {name}'s own at {frozen['default_branch']} {frozen['commit'][:12]}"
         if unclear:
             notice += ("; unclear, so left for a person (gate human) and not started: "
                        + "; ".join(f"{k} ({v})" for k, v in unclear.items()))
+        if unread:
+            notice += ("; not started, a blocker each, because there is no critical list to check them against: "
+                       + "; ".join(f"{k} ({v})" for k, v in unread.items()))
         self.state["critical"] = {"anchor": str(path), "default_branch": self.frozen["default_branch"],
                                   "commit": self.frozen["commit"], "anchored": record.get("anchored"),
                                   "reused": reused, "patterns": len(self.frozen["entries"]),
                                   "unclear": [{"id": k, "why": v} for k, v in unclear.items()],
+                                  "unread": [{"id": k, "why": v} for k, v in unread.items()],
                                   "notice": notice}
         self.event(notice)
         self.save()
@@ -2962,14 +3021,18 @@ class Driver:
 
     def screen(self, candidates: list[dict], source: PlanSource, pick: dict) -> list[dict]:
         """Keep only standard candidates. One the start notice named unclear is
-        left for a person (gate human); one found unclear mid-run is parked."""
+        left for a person (gate human); one found unclear mid-run is parked;
+        one whose repository has no readable critical list is a blocker."""
         files = index_files(source.read("PLAN.md") or "")
         kept = []
         for s in candidates:
             sid = s["id"]
-            c = unit_class(s, files, source, self.frozen)
+            c = unit_class(s, files, source, self.frozen, self.siblings)
             if c["class"] == "standard":
                 kept.append(s)
+            elif c["class"] == "unread":
+                self.ended.add(sid)
+                self.stop_stage("critical-unread", f"{sid}: {c['why']}; not started", sid)
             elif sid in self.start_unclear:
                 pick["gated"].append({"id": sid, "gate": "human", "known": True, "unclear": c["why"]})
                 self.state["gated"] = pick["gated"]
@@ -3132,15 +3195,39 @@ class Driver:
         return self.run_cmd(["gh", *args], cwd=str(self.repo), capture_output=True, text=True,
                             encoding="utf-8", errors="replace", timeout=GIT_TIMEOUT_SECONDS)
 
+    def landing(self, sid: str, record: dict) -> dict:
+        """Where a stage's PR is found, checked and merged: its clone, branch,
+        frozen-list anchor and `gh --repo` arguments (none at home). A stage
+        in another repository is placed by its validated `## Stage locations`
+        row and lands from the branch and PR recorded there. Raises
+        mr.StageStop or mr.PlanFormatError."""
+        if not record.get("repo"):
+            return {"clone": self.repo, "anchor": self.dir / CRITICAL_FILE, "gh": [], "pr": "", "in": "",
+                    "branch": landing_branch(stage_heads(self.repo, self.branch, sid),
+                                             f"{self.branch}-s{stage_arg(sid).lower()}"),
+                    "prefix": "origin/" if PlanSource(self.repo, self.branch).remote() else ""}
+        plan = self.source.read("PLAN.md") or ""
+        at = mr.locate(self.repo, plan, self.source.read("LEDGER.md") or "", self.slug, sid)
+        if at is None or not at["pr"]:
+            raise mr.StageStop(f"the ledger records no PR for it in {record['repo']}")
+        row = next(r for r in mr.parse_repos(plan) if r["name"] == at["repo"])
+        return {"clone": mr.check_clone(self.repo, row), "anchor": sibling_anchor(self.dir, row["name"]),
+                "gh": ["--repo", mr.gh_repo(row)], "pr": at["pr"], "in": f" in {row['name']}",
+                "branch": at["branch"], "prefix": "origin/"}
+
     def land(self, sid: str, record: dict) -> str:
-        """Check a stage's pushed branch against the frozen list, then
-        squash-merge its stage PR into the plan branch when the check passes
-        and its required checks are green. A stage done again lands from its
-        newest redo branch. `merged`, `parked`, or why neither."""
+        """Check a stage's pushed branch against the frozen list of the
+        repository it lives in, then squash-merge its stage PR into that
+        repository's plan branch when the check passes and its required checks
+        are green. A stage done again lands from its newest redo branch.
+        `merged`, `parked`, or why neither."""
         self.step(f"finding {sid}'s stage PR")
-        branch = landing_branch(stage_heads(self.repo, self.branch, sid),
-                                f"{self.branch}-s{stage_arg(sid).lower()}")
-        r = self.gh("pr", "list", "--head", branch, "--base", self.branch, "--state", "open",
+        try:
+            at = self.landing(sid, record)
+        except (mr.StageStop, mr.PlanFormatError) as e:
+            return str(e)
+        clone, branch, prefix = at["clone"], at["branch"], at["prefix"]
+        r = self.gh("pr", "list", *at["gh"], "--head", branch, "--base", self.branch, "--state", "open",
                     "--json", "number,url,headRefOid", "--limit", "5")
         try:
             prs = json.loads(r.stdout or "[]") if r.returncode == 0 else None
@@ -3149,22 +3236,22 @@ class Driver:
         if prs is None:
             return f"`gh pr list` failed: {(r.stderr or '').strip()[:200]}"
         if not prs:
-            return f"no open stage PR from {branch} into {self.branch} was found"
+            return f"no open stage PR from {branch} into {self.branch}{at['in']} was found"
         pr = prs[0]
         url = pr.get("url", "")
+        if at["pr"] and url != at["pr"]:
+            return f"the open stage PR from {branch}{at['in']} is {url}, but the ledger records {at['pr']}"
         record["pr"] = url
         head = pr.get("headRefOid") or ""
-        remote = PlanSource(self.repo, self.branch).remote()
-        if remote:
-            git(self.repo, "fetch", "--quiet", "origin", self.branch, branch)
-        prefix = "origin/" if remote else ""
-        tip = git(self.repo, "rev-parse", "--verify", "--quiet", f"{prefix}{branch}^{{commit}}").stdout.strip()
+        if prefix:
+            git(clone, "fetch", "--quiet", "origin", self.branch, branch)
+        tip = git(clone, "rev-parse", "--verify", "--quiet", f"{prefix}{branch}^{{commit}}").stdout.strip()
         if not head or tip != head:
             return f"its PR's head ({head[:12] or 'unknown'}) is not the pushed branch tip ({tip[:12] or 'none'})"
         self.step(f"checking {sid}'s diff against the frozen critical list")
         try:  # rebuilt from the anchor on every check, never from the default branch's tip
-            self.frozen = cp.rebuild(self.repo, cp.load_anchor(self.dir / CRITICAL_FILE) or {})
-            checked = cp.check_diff(self.repo, f"{prefix}{self.branch}", head, self.frozen)
+            frozen = cp.rebuild(clone, cp.load_anchor(at["anchor"]) or {})
+            checked = cp.check_diff(clone, f"{prefix}{self.branch}", head, frozen)
         except (cp.CriticalError, OSError, subprocess.SubprocessError) as e:
             return f"the diff check could not run: {e}"
         record["diff_check"] = checked["line"]
@@ -3173,23 +3260,24 @@ class Driver:
                       path=checked["matches"][0]["path"])
             return "parked"
         self.event(f"{sid} {checked['line']}")
-        waited = self.await_checks(sid, pr)
+        waited = self.await_checks(sid, pr, at["gh"])
         if waited:
             return waited
-        self.step(f"merging {sid}'s stage PR into {self.branch}")
-        r = self.gh("pr", "merge", str(pr["number"]), "--squash", "--match-head-commit", head)
+        self.step(f"merging {sid}'s stage PR into {self.branch}{at['in']}")
+        r = self.gh("pr", "merge", str(pr["number"]), *at["gh"], "--squash", "--match-head-commit", head)
         if r.returncode != 0:
             return f"`gh pr merge` refused: {((r.stderr or '') + (r.stdout or '')).strip()[:300]}"
         self.merged.add(sid)
-        self.event(f"{sid} merged by the driver into {self.branch}: {url}")
+        self.event(f"{sid} merged by the driver into {self.branch}{at['in']}: {url}")
         return "merged"
 
-    def await_checks(self, sid: str, pr: dict) -> str | None:
-        """Wait for the PR's required checks: None once it may merge, else why not."""
+    def await_checks(self, sid: str, pr: dict, where: list[str]) -> str | None:
+        """Wait for the PR's required checks: None once it may merge, else why
+        not. `where` holds the `gh --repo` arguments, none at home."""
         until = self.clock() + self.checks_wait
         while True:
             self.step(f"waiting for {sid}'s required checks")
-            r = self.gh("pr", "view", str(pr["number"]), "--json", "mergeStateStatus,statusCheckRollup")
+            r = self.gh("pr", "view", str(pr["number"]), *where, "--json", "mergeStateStatus,statusCheckRollup")
             try:
                 view = json.loads(r.stdout or "{}") if r.returncode == 0 else None
             except ValueError:
@@ -3271,7 +3359,9 @@ def cmd_next(args: argparse.Namespace) -> int:
             frozen = cp.rebuild(repo, cp.anchor(repo, source.read("PLAN.md"), dict(os.environ)))
         except cp.CriticalError as e:
             raise PlanError(f"the critical list could not be built: {e}") from e
-        unclear = unclear_units(stages, ledger, source, frozen)
+        siblings = sibling_lists(repo, source.read("PLAN.md"), dict(os.environ))
+        unclear = {**unclear_units(stages, ledger, source, frozen, siblings),
+                   **unclear_units(stages, ledger, source, frozen, siblings, "unread")}
         pick["runnable"] = [s for s in pick["runnable"] if s["id"] not in unclear]
         pick["stage"] = pick["runnable"][0] if pick["runnable"] else None
         pick["gated"] += [{"id": k, "gate": "human", "known": True, "unclear": v} for k, v in unclear.items()]

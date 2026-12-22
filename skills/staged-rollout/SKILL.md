@@ -630,9 +630,12 @@ parks the stage with one result line naming the path; no match and green
 required checks, and the driver squash-merges the stage PR into the plan
 branch, pinned to the head it checked. The `done` row then follows from the
 next preflight, as for any PR merged outside a session. A stage in another
-repository is not merged this way. The driver says which it is at launch: it
-sets `PSR_DRIVER_MERGES=1` in the session's environment exactly when it will
-land that stage. Under `merge: auto` a session merges its own stage PR unless
+repository is checked and merged there the same way, against that
+repository's own list: its root `CLAUDE.md` at its own default branch, with
+the plan's and the owner's lines, never home's. When that list cannot be
+read, the stage is set aside as a blocker and not started. The driver says at
+launch that it merges: it sets `PSR_DRIVER_MERGES=1` in the session's
+environment exactly when it will land that stage. Under `merge: auto` a session merges its own stage PR unless
 the variable is set, and never infers the answer from repository files.
 
 **A new plan runs to the end unless its author chooses to watch.**

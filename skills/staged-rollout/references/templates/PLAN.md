@@ -1016,7 +1016,9 @@ report the line as it stands. Unattended, record it as a block (below).
   into X's `plan-<slug>` with the adapter's `--repo <owner/name>` taken from
   the row's `url`. Then run `multi_repo.py record-pr --pr <url>`, and commit
   and push the ledger at home. The merge offer, `merge: auto` and the sibling
-  re-sync check all run in X, against X's `origin/plan-<slug>`. A stage with
+  re-sync check all run in X, against X's `origin/plan-<slug>`; when
+  `PSR_DRIVER_MERGES` is set, the driver merges X's PR too, and only the one
+  the ledger records. A stage with
   nothing to commit in X has no PR to open. It stops: attended, ask whether
   its `repo` cell is right; unattended, record a block.
 - **Finish step 5.** The fast-forward, the estimates check and the `done`

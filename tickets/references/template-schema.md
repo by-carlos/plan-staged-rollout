@@ -374,6 +374,32 @@ board_fields = { Priority = "priority", Size = "size", Effort = "effort", Env = 
 - `board_fields` maps Projects field names to `[fields]` keys or to the
   built-in `priority` and `size`.
 
+## `[issue_fields.<Name>]` — GitHub only
+
+The account's issue fields that a ticket fills. `<Name>` is the field's name
+as GitHub shows it.
+
+```toml
+[issue_fields.Priority]
+id = 1000001                         # the field's id on the account
+source = "priority"                  # "priority", "size" or a [fields] key
+```
+
+- Both keys are required. The adapter sets single-select fields only, and the
+  value written is the option's name.
+- A field listed here belongs out of `[routing].board_fields`: the issue holds
+  the value, and the board keeps what only the board has, such as status.
+- `[routing].owner` is required: it names the account the ids belong to. A
+  repo of another owner gets the values as proposals only, and `fetch` does not
+  read its issue fields.
+- Fields are matched by id, never by name. GitHub gives every organization
+  default fields named `Priority` and `Effort` with its own options; they are
+  used only when a template declares their ids.
+- No template declares this table by default. Without it nothing here applies:
+  no issue field is read or written. `templates/default.toml` ends with a
+  commented block that suggests Priority, Size and Effort; the setup steps are
+  in `docs/ticket-templates.md`.
+
 ## `[review]` — extra gap-review rules
 
 ```toml

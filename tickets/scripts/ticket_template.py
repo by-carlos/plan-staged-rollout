@@ -105,6 +105,7 @@ TABLES = {
         "comment": STR, "guide": STR, "matrix": MATRIX,
     },
     "fields": ("map", FIELD),
+    "issue_fields": ("map", {"id": INT, "source": STR}),
     "links": ("map", _any_of(STR, {"id": STR, "name": STR, "inward": STR, "outward": STR})),
     "intake": {"footer_keys": ("map", STR), "operational_checklist": ("list", STR)},
     "routing": {
@@ -369,6 +370,22 @@ def check_semantics(t: dict, errors: list[str], *, base: bool) -> None:
         for name, target in (routing.get("board_fields") or {}).items():
             if target not in ("priority", "size") and target not in fields:
                 errors.append(f"routing.board_fields.{name}: {target!r} is neither priority, size nor a [fields] key")
+
+    issue_fields = t.get("issue_fields", {})
+    if isinstance(issue_fields, dict):
+        if issue_fields and t.get("tracker") == "jira":
+            errors.append("issue_fields: GitHub only, but tracker is \"jira\"")
+        elif issue_fields and not base and not (t.get("routing") or {}).get("owner"):
+            errors.append("issue_fields: needs routing.owner, the account the field ids belong to")
+        for name, spec in issue_fields.items():
+            if not isinstance(spec, dict):
+                continue
+            for key in ("id", "source"):
+                if key not in spec:
+                    errors.append(f"issue_fields.{name}.{key}: required")
+            source = spec.get("source")
+            if source is not None and source not in ("priority", "size") and source not in fields:
+                errors.append(f"issue_fields.{name}.source: {source!r} is neither priority, size nor a [fields] key")
 
     review = t.get("review", {})
     if (isinstance(review, dict) and isinstance(review.get("max_questions"), int)

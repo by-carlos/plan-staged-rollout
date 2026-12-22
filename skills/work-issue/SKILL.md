@@ -146,7 +146,8 @@ and no `[work]` key can switch one off.
    options "Stop (Recommended)" / "Work it anyway") before anything else.
 4. **Model check** (modes `act` and `ask`; a `guide` run has none, since it
    changes nothing). The `tier` line says what the ticket recommends and where
-   that came from: the board's Effort field, the ticket's effort field, or the
+   that came from: the issue field the template maps to `effort`, the board
+   field it maps to `effort`, the ticket's effort field, or the
    AI prompt's opening `Proposed model/effort:` line (plain, block-quoted or
    in a code block), in that order. With no tier there is nothing to check;
    say nothing. Act on the `weight-check` line's status:
@@ -690,10 +691,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" log  
   `CLAUDE_EFFORT` read now: by this step the close may have lowered it. Leave
   the flag out when nothing was noted, and the script falls back to
   `CLAUDE_EFFORT`.
-- `--board-field` is repeated once per entry of the `board` object in
-  `ticket.json` (a GitHub ticket fetched with `--with-board`), with the
-  board's own field name and value exactly as fetched, so rows can be grouped
-  by size, priority or whatever the board holds. A ticket with no `board`
+- `--board-field` is repeated once per entry of the `issue_fields` and `board`
+  objects in `ticket.json` (GitHub; `board` needs `--with-board`), with the
+  tracker's own field name and value exactly as fetched, so rows can be
+  grouped by size, priority or whatever they hold. A ticket with neither
   object gets no `--board-field`.
 - The script adds the rest itself, from this session's transcript: wall-clock
   and active minutes (idle gaps capped), and how many messages the operator

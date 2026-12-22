@@ -352,8 +352,9 @@ Show the preview first, in its own message:
   will not be applied. Never show the draft's type unchecked.
 - every field that will be set; guarded fields show their recorded answer
   or "unset"
-- on GitHub, every board field from `build`: set, `proposal_only` with its
-  reason, or `unset`. A field in `unset` is named, never skipped
+- on GitHub, every issue field and board field from `build`
+  (`issue_fields`, `board`): set, `proposal_only` with its reason, or
+  `unset`. A field in `unset` is named, never skipped
 - the body: `core render --template template.json draft.json > body.md`,
   shown as it will land
 - the review outcome: answers given, waivers, nits applied, gaps dropped
@@ -507,8 +508,8 @@ that each costly step runs once for the batch instead of once per draft.
    `<run folder>/batch-preview.md` and hand that file over (with
    `SendUserFile` where the harness has it); show one table in the
    conversation with a row per ticket: title, type, labels, priority,
-   estimate (set or proposed), fields and board fields (set, proposed or
-   unset), and the review outcome (questions answered, defaults applied,
+   estimate (set or proposed), fields, issue fields and board fields (set,
+   proposed or unset), and the review outcome (questions answered, defaults applied,
    waivers, nits, light or full review). Then one `AskUserQuestion`, header
    `Post all?`, options "Post all (Recommended)", "Edit some", "Don't post".
    "Edit some" asks which tickets and what, takes only those back to step 3
@@ -564,8 +565,8 @@ chat phrasing, no session asides.
 **Conversation:** the preview, the questions and the final report use the
 user's own conversational conventions. The final report leads with the
 ticket's title as a link, then its key, then the per-field verification
-outcome, what was proposed but not set, every board field left blank (from
-`set-fields`'s message), and any waiver. A dry run's report
+outcome, what was proposed but not set, every issue field or board field left
+blank (from `set-fields`'s message), and any waiver. A dry run's report
 says "nothing was posted" in its first line and gives the draft's path.
 
 ## Failure cases

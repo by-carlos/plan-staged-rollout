@@ -19,6 +19,10 @@ elsewhere. See 0.4.0 for the split.
   statuses and the status file's `final` and `blockers` fields. The example
   plan flags line in the plan template opens with `run: to-end` and
   `merge: auto`.
+- **The `Artifacts check:` line reports fewer expected files.** Test files, and
+  files another stage of the same plan lists in its `## Artifacts`, are no
+  longer named as `outside`, so a note there means something unexpected. A
+  stage's edit to a file another stage owns is not named either.
 
 ### Fixed
 

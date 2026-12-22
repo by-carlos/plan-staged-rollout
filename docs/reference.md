@@ -353,7 +353,8 @@ It is therefore split in two:
   until `estimates.py check` finds that line (or an `Actuals waived:` reason).
   A finishing stage adds one
   `Artifacts check:` line too, saying whether the files it changed match the
-  ones its `## Artifacts` declares; the final review judges any that do not.
+  ones its `## Artifacts` declares (test files, and files another stage
+  declares, are left out); the final review judges any that do not.
 
 This split came from field experience: in the pilot rollout the detailed notes
 lived inside table cells, and by stage 5 a single row had grown to about 500

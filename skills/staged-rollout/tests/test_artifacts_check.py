@@ -2,9 +2,10 @@
 
 Covers the `## Artifacts` parsing rule on the shapes the example plans use
 (paths, directories, brace lists, flags, config keys, paths outside the
-repository), the three ledger lines, and one end-to-end run in a throwaway git
-repository: a stage whose changed files fall outside its declared artifacts,
-and one whose do not.
+repository), the three ledger lines, what is never reported as outside (test
+files, and paths another stage of the plan declares), and one end-to-end run
+in a throwaway git repository: a stage whose changed files fall outside its
+declared artifacts, and one whose do not.
 
 Run from the repo root:
     python -m unittest discover -s skills/staged-rollout/tests -v
@@ -75,6 +76,26 @@ class Classify(unittest.TestCase):
         line = ac.classify(["a.py"], ["a.py", ".plan/LEDGER.md", "commands/.gitkeep"])
         self.assertEqual(line, "Artifacts check: match")
 
+    def test_a_test_file_is_never_outside(self):
+        for test in ("tests/test_cli.py", "pkg/tests/data/rows.json", "test/run.sh", "web/__tests__/page.js",
+                     "pkg/test_cli.py", "pkg/cli_test.go", "web/page.test.tsx", "web/page.spec.ts"):
+            self.assertEqual(ac.classify(["app.py"], ["app.py", test]), "Artifacts check: match", test)
+
+    def test_a_name_that_only_looks_like_a_test_is_outside(self):
+        for path in ("contest.py", "latest/run.sh", "attestation.py", "tests.py", "spec/page.ts"):
+            self.assertEqual(ac.classify(["app.py"], ["app.py", path]), f"Artifacts check: outside: {path}")
+
+    def test_a_path_another_stage_declares_is_not_outside(self):
+        self.assertEqual(ac.classify(["app.py"], ["app.py", "render.py", "web/page.html"], ["render.py", "web/"]),
+                         "Artifacts check: match")
+
+    def test_a_path_nobody_declared_is_still_outside(self):
+        line = ac.classify(["app.py"], ["app.py", "tests/test_app.py", "render.py", "stray.py"], ["render.py"])
+        self.assertEqual(line, "Artifacts check: outside: stray.py")
+
+    def test_no_declared_paths_stays_undeclared_whatever_the_others_declare(self):
+        self.assertEqual(ac.classify([], ["render.py"], ["render.py"]), "Artifacts check: undeclared")
+
     def test_globs_match(self):
         self.assertEqual(ac.classify(["deploy/*.timer"], ["deploy/feed.timer"]),
                          "Artifacts check: match")
@@ -136,6 +157,16 @@ class EndToEnd(unittest.TestCase):
         self.change_files()
         line = self.run_check("`app.py` only.")
         self.assertEqual(line, "Artifacts check: outside: lib/util.py, notes.txt")
+
+    def test_test_files_and_other_stages_files_are_left_out(self):
+        self.change_files()
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "test_app.py").write_text("x = 1\n", encoding="utf-8")
+        plan = self.root / ".plan"
+        (plan / "stage-1-library.md").write_text(stage("`lib/util.py`."), encoding="utf-8")
+        (plan / "stage-f-review.md").write_text(stage("Any new stage rows."), encoding="utf-8")
+        line = self.run_check("`app.py` only.")
+        self.assertEqual(line, "Artifacts check: outside: notes.txt")  # nobody declared it
 
 
 if __name__ == "__main__":

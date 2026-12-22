@@ -181,6 +181,16 @@ def stage_repos(text):
     return out
 
 
+def stage_files(text):
+    """Stage id -> stage file name, from the stage index's `File` column."""
+    header, rows = _section_rows(text, INDEX_HEADING)
+    if header is None or "file" not in header:
+        return {}
+    col = header.index("file")
+    ids = ((STAGE_RE.match(cells[0]), cells) for cells in rows)
+    return {m.group(1): cells[col].strip("` ") for m, cells in ids if m and col < len(cells)}
+
+
 def validate_plan(text, home=None):
     """Every problem with the plan's multi-repository format, as strings."""
     problems = []
@@ -267,6 +277,25 @@ def parse_records(ledger_text):
         out[sid] = {"repo": row.get("repo", ""), "branch": row.get("branch", ""),
                     "pr": "" if pr in NO_VALUE else pr}
     return out
+
+
+ISSUE_VALUE_RE = re.compile(r"^(?:#|([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/issues/)(\d+)/?$")
+
+
+def stage_issue_target(text, repo):
+    """A stage file's GitHub `Issue:` line as (repo, number): the first line
+    above the first `##` heading that starts with `Issue:`. None without one,
+    and for a Jira URL (Jira is reached only through MCP, which a to-end
+    session does not load)."""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            return None
+        if line.startswith("Issue:"):
+            m = ISSUE_VALUE_RE.match(line[len("Issue:"):].strip())
+            if not m:
+                return None
+            return ((m.group(1) or m.group(2) or repo).lower(), int(m.group(3)))
+    return None
 
 
 def repo_slug(url):

@@ -15,15 +15,19 @@ Usage:
         [--repo-json <file> --rules-json <file>]
     python3 <path>/issue_batch.py check --plan-dir .plan [--park]
 
-`REF` is `N`, `#N`, `owner/name#N` or an issue URL, all in `--repo`. A Jira
-key or URL is refused: issue batches are GitHub only. `--maintainer` defaults
-to the login `gh` is signed in as; an issue anyone else authored is skipped
+`REF` is `N`, `#N`, `owner/name#N` or an issue URL. `--repo` is the plan's own
+(home) repository, which a bare number means; an issue of another repository
+becomes a stage of that repository, whose clone must sit beside this one as
+`../<name>`. A Jira key or URL is refused: issue batches are GitHub only.
+`--maintainer` defaults to the login `gh` is signed in as; an issue anyone else authored is skipped
 and listed with the reason, and so is a closed issue or one with no AI prompt.
 
 `build` writes into `--out` (a scratch folder, never `.plan/` directly):
 
     stage-<N>-<slug>.md   one per kept issue, with its `Issue:` line
-    index.md              the stage index rows and the plan flags line
+    index.md              the stage index rows and the plan flags line; above
+                          them, with issues of several repositories, the
+                          `## Repositories` table
     batch.json            the same facts as data: stages, skipped, final-merge
 
 Each stage is classed with the critical-class rules (`critical_paths.py`):
@@ -31,9 +35,12 @@ the gate is `auto`, and a path named in the AI prompt that is on the frozen
 critical list makes the stage `unclear`, written as gate `human` so no driver
 starts it. The final PR's merge method is what `final_merge.py decide`
 returns, verbatim; `ask` stops the build, because a person has to choose.
+Each other repository gets its own lookup, its own critical list and, at
+closeout, its own final PR with its issues' closing lines
+(`multi_repo_close.py`).
 `--repo-json` and `--rules-json` are `gh api repos/<owner>/<repo>` and
-`gh api repos/<owner>/<repo>/rules/branches/<default>`; without them the
-script makes those two calls itself.
+`gh api repos/<owner>/<repo>/rules/branches/<default>` of `--repo`; without
+them, and for every other repository, the script makes those two calls itself.
 
 `check` re-reads each generated stage's issue and compares the AI prompt's
 hash with the snapshot's. A changed prompt is reported `parked`, and with
@@ -72,6 +79,7 @@ sys.path.insert(0, str(ADAPTER.parent))
 
 import critical_paths
 import final_merge
+import multi_repo as mr
 import parked
 from work_core import prompt_tier
 
@@ -98,9 +106,9 @@ class BatchError(Exception):
 
 # -- references ---------------------------------------------------------------
 
-def parse_ref(ref: str, repo: str) -> int:
-    """The issue number of one reference in `repo`. A Jira reference, another
-    repository's issue or anything else is refused with a reason."""
+def parse_ref(ref: str, repo: str) -> tuple[str, int]:
+    """(owner/name, number) of one reference; a bare number is in `repo`. A
+    Jira reference or anything else is refused with a reason."""
     value = ref.strip()
     if JIRA_RE.search(value):
         raise BatchError(f"{value}: Jira issues are out of scope for issue batches; "
@@ -109,24 +117,24 @@ def parse_ref(ref: str, repo: str) -> int:
     if not m:
         raise BatchError(f"{value}: not a GitHub issue reference; use N, #N, "
                          "owner/name#N or https://github.com/owner/name/issues/N")
-    other = m.group(2) or m.group(4)
-    if other and other.lower() != repo.lower():
-        raise BatchError(f"{value}: one batch is one repository ({repo}); "
-                         f"this issue is in {other}")
-    return int(m.group(1) or m.group(3) or m.group(5))
+    other = m.group(2) or m.group(4) or repo
+    return repo if other.lower() == repo.lower() else other, int(m.group(1) or m.group(3) or m.group(5))
 
 
-def blocker_numbers(ticket: dict, repo: str) -> list[int]:
-    """The issues blocking this one, as numbers in `repo`; blockers in other
-    repositories are left out (they cannot be stages of this batch)."""
+def issue_key(ref: tuple[str, int]) -> tuple[str, int]:
+    """A reference to compare by: GitHub names ignore case."""
+    return ref[0].lower(), ref[1]
+
+
+def blocker_refs(ticket: dict, repo: str) -> list[tuple[str, int]]:
+    """The issues blocking this one (an issue of `repo`), in any repository."""
     out = []
     for link in ticket.get("links") or []:
         if link.get("kind") != "blocks" or link.get("direction") != "inward":
             continue
-        target = str(link.get("target") or "")
-        m = re.match(r"^(?:([\w.-]+/[\w.-]+)#)?(\d+)$", target)
-        if m and (not m.group(1) or m.group(1).lower() == repo.lower()):
-            out.append(int(m.group(2)))
+        m = re.match(r"^(?:([\w.-]+/[\w.-]+)#)?(\d+)$", str(link.get("target") or ""))
+        if m:
+            out.append((m.group(1) or repo, int(m.group(2))))
     return out
 
 
@@ -222,15 +230,15 @@ Snapshot: sha256 `{prompt_hash(prompt)}` · issue updated {ticket.get('updated_a
 
 # -- ordering -----------------------------------------------------------------
 
-def blocks_order(numbers: list[int], blockers: dict[int, list[int]]) -> list[int]:
+def blocks_order(refs: list[tuple], blockers: dict[tuple, list[tuple]]) -> list[tuple]:
     """The kept issues with every blocker before what it blocks; ties keep the
     order they were given in. A cycle is refused."""
-    pending = list(numbers)
-    done: list[int] = []
+    pending = list(refs)
+    done: list[tuple] = []
     while pending:
-        ready = [n for n in pending if all(b in done or b not in numbers for b in blockers[n])]
+        ready = [n for n in pending if all(b in done or b not in refs for b in blockers[n])]
         if not ready:
-            cycle = ", ".join(f"#{n}" for n in pending)
+            cycle = ", ".join(f"{repo}#{n}" for repo, n in pending)
             raise BatchError(f"the blocks links among {cycle} form a cycle; fix the links first")
         done.append(ready[0])
         pending.remove(ready[0])
@@ -239,26 +247,40 @@ def blocks_order(numbers: list[int], blockers: dict[int, list[int]]) -> list[int
 
 # -- build --------------------------------------------------------------------
 
-def build(repo: str, refs: list[str], fetch, maintainer: str, frozen: dict,
-          settings, rules, taken: str | None = None) -> dict:
-    """The batch as data; `fetch(repo, number)` returns the adapter's ticket."""
-    if not refs:
-        raise BatchError("no issue references given")
-    numbers: list[int] = []
-    for ref in refs:
-        n = parse_ref(ref, repo)
-        if n not in numbers:
-            numbers.append(n)
+def merge_method(repo: str, settings, rules) -> str:
+    """The final PR's merge method in `repo`; `ask` stops the build."""
     method = final_merge.decide(settings, rules)
     if method == "ask":
         raise BatchError(f"{repo} allows neither a merge commit nor a squash into its "
                          "default branch; a person has to pick the final PR's merge method", 3)
+    return method
+
+
+def repo_row(repo: str) -> dict:
+    """The `## Repositories` row of another repository: its clone's folder is
+    its own name, beside the home clone."""
+    return {"name": repo.split("/")[1], "url": f"https://github.com/{repo}"}
+
+
+def build(repo: str, refs: list[str], fetch, maintainer: str, frozen: dict,
+          settings, rules, taken: str | None = None, other=None) -> dict:
+    """The batch as data. `repo` is the plan's own repository, and `frozen`,
+    `settings` and `rules` are its critical list and merge settings;
+    `other(repo)` returns the same three for another repository.
+    `fetch(repo, number)` returns the adapter's ticket."""
+    if not refs:
+        raise BatchError("no issue references given")
+    wanted: dict[tuple, tuple[str, int]] = {}
+    for ref in refs:
+        parsed = parse_ref(ref, repo)
+        wanted.setdefault(issue_key(parsed), parsed)
+    method = merge_method(repo, settings, rules)
     taken = taken or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
-    tickets: dict[int, dict] = {}
+    tickets: dict[tuple, dict] = {}
     skipped: list[dict] = []
-    for n in numbers:
-        t = fetch(repo, n)
+    for key, (where, n) in wanted.items():
+        t = fetch(where, n)
         why = None
         if (t.get("author") or "").lower() != maintainer.lower():
             why = f"authored by {t.get('author') or 'an unknown account'}, not the maintainer ({maintainer})"
@@ -267,45 +289,70 @@ def build(repo: str, refs: list[str], fetch, maintainer: str, frozen: dict,
         elif not (t.get("ai_prompt") or "").strip():
             why = "the issue has no AI prompt section"
         if why:
-            skipped.append({"issue": f"{repo}#{n}", "why": why})
+            skipped.append({"issue": f"{where}#{n}", "why": why})
         else:
-            tickets[n] = t
+            tickets[key] = t
 
     kept = list(tickets)
-    blockers = {n: blocker_numbers(tickets[n], repo) for n in kept}
+    blockers = {key: [issue_key(b) for b in blocker_refs(tickets[key], wanted[key][0])] for key in kept}
     order = blocks_order(kept, blockers)
-    sid_of = {n: i for i, n in enumerate(order)}
+    # The other repositories, in the order the work reaches them: the closing order, home last.
+    repositories: dict[str, dict] = {}
+    lists = {repo.lower(): frozen}
+    for key in order:
+        where = wanted[key][0]
+        if key[0] in lists:
+            continue
+        if other is None:
+            raise BatchError(f"{where}: its critical list and merge settings were not looked up")
+        row = repo_row(where)
+        clash = next((r["repo"] for r in repositories.values() if r["name"].lower() == row["name"].lower()), None)
+        if clash:
+            raise BatchError(f"{clash} and {where} would both be cloned as ../{row['name']}; "
+                             "one plan cannot hold both")
+        its_settings, its_rules, lists[key[0]] = other(where)
+        repositories[key[0]] = {**row, "repo": where,
+                                "final_merge": merge_method(where, its_settings, its_rules)}
+    sid_of = {key: i for i, key in enumerate(order)}
     stages = []
-    for n in order:
-        t = tickets[n]
+    for key in order:
+        t, (where, n) = tickets[key], wanted[key]
         prompt = t["ai_prompt"].replace("\r\n", "\n").strip("\n")
         paths = prompt_paths(prompt)
-        cls = critical_paths.classify("auto", paths, frozen)
+        cls = critical_paths.classify("auto", paths, lists[key[0]])
         model, effort = tier_of(prompt)
-        sid = sid_of[n]
+        sid = sid_of[key]
         stages.append({
-            "id": f"S{sid}", "issue": f"{repo}#{n}", "title": (t.get("title") or "").strip(),
+            "id": f"S{sid}", "issue": f"{where}#{n}", "title": (t.get("title") or "").strip(),
             "file": f"stage-{sid}-{slugify(t.get('title'))}.md",
-            "depends": [f"S{sid_of[b]}" for b in blockers[n] if b in sid_of],
-            "outside_blockers": [f"#{b}" for b in blockers[n] if b not in sid_of],
+            "repo": repositories.get(key[0], {}).get("name", ""),
+            "depends": [f"S{sid_of[b]}" for b in blockers[key] if b in sid_of],
+            "outside_blockers": [f"#{b[1]}" if b[0] == key[0] else f"{b[0]}#{b[1]}"
+                                 for b in blockers[key] if b not in sid_of],
             "model": model, "effort": effort,
             "class": cls["class"], "why": cls["why"],
             "gate": "auto" if cls["class"] == "standard" else "human",
             "hash": prompt_hash(prompt), "updated_at": t.get("updated_at"),
-            "text": stage_text(sid, t, repo, prompt, paths, taken),
+            "text": stage_text(sid, t, where, prompt, paths, taken),
         })
     flags = f"Plan flags: `run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge: {method}`"
     return {"repo": repo, "maintainer": maintainer, "taken": taken, "final_merge": method,
+            "repositories": list(repositories.values()),
             "flags": flags, "stages": stages, "skipped": skipped}
 
 
 def index_text(batch: dict) -> str:
-    rows = ["| Stage | File | Depends | mode | exec | model | effort | gate | estimate | repo |",
-            "|---|---|---|---|---|---|---|---|---|---|"]
+    rows = []
+    if batch["repositories"]:  # PLAN.md's own sections, so both tables go in as they stand
+        rows = [mr.REPOS_HEADING, "", "| repo | url | final-merge |", "|---|---|---|",
+                *(f"| {r['name']} | {r['url']} | {r['final_merge']} |" for r in batch["repositories"]),
+                "", f"{mr.INDEX_HEADING} & dependencies", ""]
+    rows += ["| Stage | File | Depends | mode | exec | model | effort | gate | estimate | repo |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for s in batch["stages"]:
         name = f"{s['id']} {s['title']}".replace("|", "\\|")
         rows.append(f"| {name} | `{s['file']}` | {', '.join(s['depends']) or '—'} | direct | inline "
-                    f"| {s['model']} | {s['effort']} | {s['gate']} | — | |")
+                    f"| {s['model']} | {s['effort']} | {s['gate']} | — | {s['repo'] + ' ' if s['repo'] else ''}|")
     return "\n".join(rows) + "\n\n" + batch["flags"] + "\n"
 
 
@@ -319,7 +366,8 @@ def write_out(batch: dict, out: Path) -> None:
 
 
 def report(batch: dict) -> str:
-    lines = [(f"issue-batch: {len(batch['stages'])} stage(s) from {batch['repo']}, "
+    repos = [batch["repo"], *(r["repo"] for r in batch["repositories"])]
+    lines = [(f"issue-batch: {len(batch['stages'])} stage(s) from {', '.join(repos)}, "
               f"{len(batch['skipped'])} skipped")]
     for s in batch["stages"]:
         dep = f", after {', '.join(s['depends'])}" if s["depends"] else ""
@@ -328,6 +376,8 @@ def report(batch: dict) -> str:
             lines.append(f"    blocked outside the batch by {', '.join(s['outside_blockers'])}")
     for k in batch["skipped"]:
         lines.append(f"  skipped {k['issue']}: {k['why']}")
+    for r in batch["repositories"]:
+        lines.append(f"final-merge of {r['repo']}: {r['final_merge']}")
     lines.append(f"final-merge: {batch['final_merge']}")
     lines.append(batch["flags"])
     return "\n".join(lines)
@@ -439,6 +489,19 @@ def frozen_list(clone: Path) -> dict:
         raise BatchError(f"cannot build the critical list: {exc}")
 
 
+def other_lookup(home: Path):
+    """`build`'s `other`: a repository's merge settings from `gh`, and its
+    critical list from its clone beside `home`, checked to be that repository's."""
+    def look(repo: str) -> tuple[object, object, dict]:
+        try:
+            clone = mr.check_clone(mr.home_clone(home), repo_row(repo))
+        except (mr.StageStop, mr.PlanFormatError) as exc:
+            raise BatchError(f"{repo} cannot be part of this batch: {exc}")
+        settings, rules = lookup_merge(repo)
+        return settings, rules, frozen_list(clone)
+    return look
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -486,7 +549,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             settings, rules = lookup_merge(args.repo)
         batch = build(args.repo, args.issue, adapter_fetch, maintainer,
-                      frozen_list(Path(args.clone)), settings, rules)
+                      frozen_list(Path(args.clone)), settings, rules, other=other_lookup(Path(args.clone)))
         write_out(batch, Path(args.out))
         print(report(batch))
         return 0

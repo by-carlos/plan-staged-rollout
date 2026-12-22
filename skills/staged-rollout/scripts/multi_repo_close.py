@@ -17,7 +17,8 @@ Usage:
 `plan` prints JSON: {multi, ready, blockers, repos}. `repos` lists every
 `## Repositories` row in order, then home last; each row's `action` is
 `no-changes` (its plan-<slug> is not ahead of its default branch: no PR),
-`open` (open a PR), `reuse` (one is open: `pr`) or `merged` (skip it).
+`open` (open a PR), `reuse` (one is open: `pr`) or `merged` (skip it), and
+`closes`, the `Closes owner/repo#N` lines its final PR's body carries.
 `ready` is false while a stage PR is open or a stage is in flight in any
 repository (`blockers`). A plan without the table prints {multi: false}.
 `record` writes the link to `## Closeout PRs` in the home LEDGER.md; the
@@ -50,6 +51,28 @@ CLOUD_REFUSAL = (
     "one repository only. Run it on this machine with /plan-run-local, or stage "
     "by stage with /stage-run."
 )
+
+
+def closing_lines(plan_dir, plan_text, home_repo=""):
+    """The `Closes <owner/repo>#<N>` lines of each final PR, by repository
+    name ('' = home), from the stage files' `Issue:` lines. An issue goes in
+    the PR of another repository only when it is that repository's own and
+    every stage linked to it changes that repository; any other goes in the
+    home PR, which merges last, so nothing closes before its work lands.
+    `home_repo` (`owner/name`) resolves a bare `#N`. Jira is not listed."""
+    slugs = {r["name"]: "/".join((mr.repo_slug(r["url"]) or ("", "", ""))[1:]) for r in mr.parse_repos(plan_text)}
+    where = mr.stage_repos(plan_text)
+    places = {}  # (owner/repo, number) -> the repositories whose stages link to it, in stage order
+    for sid, name in mr.stage_files(plan_text).items():
+        path = Path(plan_dir) / name
+        target = mr.stage_issue_target(path.read_text(encoding="utf-8"), home_repo) if path.is_file() else None
+        if target:
+            places.setdefault(target, []).append(where.get(sid, ""))
+    out = {"": [], **{name: [] for name in slugs}}
+    for (repo, number), at in places.items():
+        own = len(set(at)) == 1 and at[0] and slugs.get(at[0]) == repo
+        out[at[0] if own else ""].append(f"Closes {repo}#{number}")
+    return out
 
 
 def home_final_merge(plan_text):
@@ -250,8 +273,15 @@ def closeout_plan(home, slug, run=subprocess.run, fetch=True):
     if not blockers:
         items = [repo_action(row, clones[row["name"]], slug, recorded.get(row["name"]), run=run)
                  for row in repos]
+    origin = mr._git(home, "remote", "get-url", "origin", run=run)
+    home_repo = "/".join((mr.repo_slug(origin.stdout.strip()) or ("", "", ""))[1:]) if origin.returncode == 0 else ""
+    closes = closing_lines(home / ".plan", plan_text, home_repo.strip("/"))
+    for item in items:
+        item["closes"] = [] if item["action"] == "no-changes" else closes[item["name"]]
+        if item["action"] == "no-changes":  # it gets no PR to close them from
+            closes[""] += closes[item["name"]]
     items.append({"name": home.name, "home": True, "final_merge": home_final_merge(plan_text),
-                  "head": f"plan-{slug}", "action": "home"})
+                  "head": f"plan-{slug}", "action": "home", "closes": closes[""]})
     return {"multi": True, "ready": not blockers, "blockers": blockers, "repos": items}
 
 

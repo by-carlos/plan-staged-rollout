@@ -264,7 +264,10 @@ reason), orders the stages by the issues' blocks links, classes each one with
 the critical-class rules, and snapshots each issue's AI prompt verbatim into
 its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
 and the `final-merge` word `final_merge.py decide` returns, and lives on one
-integration branch, the plan branch. A run-to-end stage session works from
+integration branch, the plan branch. Issues of several repositories make one
+multi-repository plan: each issue is a stage of its own repository, held to
+that repository's critical list, and each repository has its own
+`final-merge` lookup and its own final PR, which closes its issues. A run-to-end stage session works from
 the snapshot and fetches no issue text. The local driver compares every
 unfinished stage's snapshot with its issue before the first stage and on
 `--resume`, and parks a stage whose issue changed since; when an issue cannot

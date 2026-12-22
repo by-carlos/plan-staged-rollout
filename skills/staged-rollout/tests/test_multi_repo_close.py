@@ -171,6 +171,33 @@ class TouchedAndOrderTest(CloseoutCase):
         for cmd in self.run_.gh_calls():
             self.assertNotIn(cmd[2], ("merge", "create"), cmd)
 
+    def link(self, name, ref):
+        path = self.home / ".plan" / name
+        title, rest = path.read_text(encoding="utf-8").split("\n", 1)
+        path.write_text(f"{title}\n\nIssue: {ref}\n{rest}", encoding="utf-8")
+
+    def closes(self):
+        return {r["name"]: r["closes"] for r in self.plan()["repos"]}
+
+    def test_each_pr_carries_the_closing_lines_of_its_own_repository(self):
+        git(self.home, "remote", "add", "origin", "https://git.example.invalid/acme/notify-hub.git")
+        self.advance("notify-client")
+        self.link("stage-0-payload-type.md", "acme/notify-client#4")
+        self.link("stage-1-webhook-sender.md", "#7")
+        self.assertEqual(self.closes(), {"notify-client": ["Closes acme/notify-client#4"], "notify-docs": [],
+                                         "notify-hub": ["Closes acme/notify-hub#7"]})
+
+    def test_an_issue_whose_work_is_not_all_in_its_repository_closes_with_home(self):
+        self.advance("notify-client")
+        self.link("stage-0-payload-type.md", "acme/notify-client#4")
+        self.link("stage-1-webhook-sender.md", "acme/notify-client#4")  # home work for the same issue
+        self.assertEqual(self.closes()["notify-hub"], ["Closes acme/notify-client#4"])
+
+    def test_a_repository_without_a_pr_leaves_its_lines_to_home(self):
+        self.link("stage-0-payload-type.md", "acme/notify-client#4")
+        out = self.closes()
+        self.assertEqual((out["notify-client"], out["notify-hub"]), ([], ["Closes acme/notify-client#4"]))
+
     def test_untouched_repository_is_no_changes_no_pr(self):
         self.advance("notify-client")
         out = self.plan()

@@ -1335,28 +1335,12 @@ TOKEN_FORMATS = (
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
 )
-ISSUE_VALUE_RE = re.compile(r"^(?:#|([\w.-]+/[\w.-]+)#|https://github\.com/([\w.-]+/[\w.-]+)/issues/)(\d+)/?$")
+stage_issue_target = mr.stage_issue_target
 
 
 def token_hits(text: str) -> list[str]:
     """The token formats found in `text`, by name; empty when it is clean."""
     return [name for name, rx in TOKEN_FORMATS if rx.search(text or "")]
-
-
-def stage_issue_target(text: str, repo: str) -> tuple[str, int] | None:
-    """A stage file's GitHub `Issue:` line as (repo, number): the first line
-    above the first `##` heading that starts with `Issue:`. None without one,
-    and for a Jira URL (Jira is reached only through MCP, which a to-end
-    session does not load)."""
-    for line in text.splitlines():
-        if line.startswith("## "):
-            return None
-        if line.startswith("Issue:"):
-            m = ISSUE_VALUE_RE.match(line[len("Issue:"):].strip())
-            if not m:
-                return None
-            return ((m.group(1) or m.group(2) or repo).lower(), int(m.group(3)))
-    return None
 
 
 def plan_prs(prs: list[dict], branch: str) -> set[int]:

@@ -91,7 +91,8 @@ repository:
 
 `plan-stages` can also turn a batch of GitHub issues you wrote, each carrying
 an AI prompt, into one such plan: one stage per issue, in the order their
-"blocks" links give, with the final PR closing them.
+"blocks" links give, with the final PR closing them. The issues may belong to
+several repositories; each then gets its own final PR.
 
 The driver is `skills/staged-rollout/scripts/plan_run_local.py`; the critical
 list, the run review and issue batches are `critical_paths.py`,

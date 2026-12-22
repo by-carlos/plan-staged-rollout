@@ -8,6 +8,14 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **The cloud-run example no longer pins an old model.** It showed
+  `claude-sonnet-5` in the call that books a stage, which a session could copy.
+  It now takes the newest full model id of the stage's family.
+
 ## [0.28.0] - 2026-12-20
 
 ### Added

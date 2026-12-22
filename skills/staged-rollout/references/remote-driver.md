@@ -68,6 +68,8 @@ the person can watch in the session.
    `RemoteTrigger {action: "list"}`), the repository as
    a `sources` entry, the stage prompt as the seeded user message in `events`,
    and the stage's `model` from the stage index in `session_context.model`.
+   Where the index names a family (`sonnet`, `opus`), book the newest full id of
+   that family the session knows of, such as the one its system prompt names.
    Booking the model this way is measured to work: the probe run reported the
    booked model from inside the container. Whether reasoning **effort** can be
    booked through `session_context` is unmeasured — the earlier scripted path
@@ -105,7 +107,7 @@ the person can watch in the session.
            }
          ],
          session_context: {
-           model: "claude-sonnet-5",
+           model: "<full model id for the stage's `model` — never copied from an example>",
            sources: [
              { git_repository: { url: "https://github.com/<owner>/<repo>" } }
            ]

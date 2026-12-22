@@ -69,9 +69,13 @@ changes:
   prompt snapshot with a sha256: a run-to-end stage session works from that
   snapshot and fetches no issue text. The plan branch is the one integration
   branch; nothing merges into the default branch without the user's yes.
-- **Before the run starts or resumes**, run `issue_batch.py check --plan-dir
-  .plan --park`: a stage whose issue's AI prompt changed since the snapshot is
-  parked in `PARKED.md` (exit 1) and is not run from the changed text.
+- **When the run starts or resumes**, the local driver (`/plan-run-local`)
+  compares each unfinished stage's snapshot with its issue itself. A stage
+  whose issue's AI prompt changed is set aside as a blocker and added to
+  `PARKED.md`, and the run does not start at all when an issue cannot be read.
+  Before running a batch's stages any other way (`/stage-run`, or the cloud
+  runner), run `issue_batch.py check --plan-dir .plan --park` yourself: exit 1
+  means it parked one, which is not run.
 
 Then work through these steps **in order**. The user is asked things at three
 points only — the playback (step 2), the one batch (step 3), and the review

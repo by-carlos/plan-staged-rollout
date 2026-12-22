@@ -97,6 +97,16 @@ same allow list and run marker), which opens the final PRs and merges none;
 the orchestrator then asks the merges. This is the one closeout a driver
 starts.
 
+A batch of issues (D-12). A stage built from an issue carries a snapshot of
+the issue's AI prompt with its hash (`issue_batch.py`). Before the first stage
+of a run, and on `--resume`, the driver reads the issue of every unfinished
+stage that has one and compares: a stage whose prompt changed is not started,
+`--resume` naming it included. Under `run: to-end` it is set aside as a
+blocker and an entry is added to `.plan/PARKED.md` on the plan branch; without
+the flag the run ends `issue-check`. The issues must be readable: when one is
+not, the run ends `issue-check` with nothing started. A plan with no snapshot
+is not checked and reads no issue.
+
 Partial close (D-6). A stopped run never closes itself: `final` records
 `close` -- an explicit `/plan-close` only -- and the driver never starts
 closeout for it. `close-gate` is that command's completion gate. Every row `done`
@@ -329,6 +339,7 @@ ALLOWED_TOOLS = (
 )
 EMPTY_MCP = '{"mcpServers":{}}'
 RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes
+SNAPSHOT_MARK = "\nSnapshot: sha256 `"  # a stage file built from an issue holds one (`issue_batch.stage_text`)
 QUEUE_SPOOL_VAR = "PSR_QUEUE_SPOOL"  # where they append them, for the driver to read after the unit
 DRIVER_MERGES_VAR = "PSR_DRIVER_MERGES"  # `1` when this driver lands the stage's PR (`driver_lands`)
 PROTECTED = {"main", "master", "release", "trunk", "develop"}
@@ -2072,6 +2083,74 @@ class Driver:
                            f"{', '.join(heads)} holds work no run saw end; finish or discard it "
                            "(its branch and any open PR), then resume the run", stage=sid)
 
+    def snapshots(self, source: PlanSource) -> tuple[dict[str, str], dict[str, str]]:
+        """The stage files of unfinished stages that hold an issue snapshot
+        (id -> text), and every stage's file name (id -> name)."""
+        files = index_files(source.read("PLAN.md") or "")
+        stages, ledger, _ = source.load()
+        texts = {}
+        for sid in (s["id"] for s in stages):
+            if sid in self.ended or ledger.get(sid, {}).get("status", "todo") in CLOSED:
+                continue
+            text = source.read(files[sid]) if files.get(sid) else None
+            if text and SNAPSHOT_MARK in text:
+                texts[sid] = text
+        return texts, files
+
+    def check_snapshots(self, source: PlanSource) -> str | None:
+        """An issue-batch plan's snapshots against its issues, before anything
+        starts (`issue_batch.compare`, the comparison of `check --park`). A
+        stage whose issue's AI prompt changed is parked under `run: to-end`.
+        Returns why the run must stop instead: an issue that cannot be read,
+        or a changed one in a plan without the flag."""
+        self.step("reading the plan's issue snapshots")
+        if not self.snapshots(source)[0]:  # the copy as last fetched tells a batch plan from any other
+            return None
+        source.refresh()
+        texts, files = self.snapshots(source)
+        import issue_batch as ib  # only a batch plan needs the ticket adapter it loads
+
+        def fetch(repo: str, number: int) -> dict:
+            self.step(f"reading issue {repo}#{number} for its snapshot check")
+            return ib.adapter_fetch(repo, number)
+
+        try:
+            results = ib.compare(texts, fetch)
+        except (ib.BatchError, OSError, subprocess.SubprocessError) as e:
+            return ("the plan's issues could not be checked against their snapshots, so no stage was "
+                    f"started: {e}")
+        self.event(f"issue snapshots checked: {len(results)} stage{'s' if len(results) != 1 else ''}, "
+                   f"{sum(r['parked'] for r in results)} changed")
+        changed = [r for r in results if r["parked"]]
+        if not changed:
+            return None
+        if not self.to_end:
+            return ("no stage was started: " + "; ".join(
+                f"{r['id']}'s issue {r['issue']} changed after its snapshot was taken" for r in changed)
+                + ". Approve the new prompt by building the stage again from the issue, or drop the stage")
+        try:
+            text = source.read("PARKED.md")
+            new = None if text is None else ib.with_entries(text, changed)
+        except ib.parked.ParkedError as e:
+            self.event(f"PARKED.md not updated: {e}")
+        else:
+            if new is None:
+                self.event("PARKED.md not updated: the plan has none")
+            elif new != text:
+                result = (rr.publish(self.repo, self.branch, new, f"{PLAN_DIR}/PARKED.md",
+                                     "chore(plan): park the stages whose issue changed")
+                          if source.remote() else "not pushed: the plan branch has no remote copy")
+                if result.startswith("not "):
+                    self.event(f"PARKED.md {result}")
+        for r in changed:
+            repo, number = r["issue"].split("#")
+            self.park(r["id"], f"the AI prompt of {r['issue']} changed after its snapshot was taken, so the "
+                      "stage was not started from the old text. Approve the new prompt by building the "
+                      "stage again from the issue, or drop the stage", issue=r["issue"],
+                      where=f"https://github.com/{repo}/issues/{number}, against the snapshot in "
+                            f"`{PLAN_DIR}/{files[r['id']]}`")
+        return None
+
     def stop_asked(self) -> bool:
         return (self.dir / STOP_FILE).exists()
 
@@ -2452,6 +2531,15 @@ class Driver:
             self.save()
             if resume is not None:  # an earlier driver died: what it left in flight is a blocker (D-6)
                 self.class_in_flight(source, first)
+        try:
+            stopped = self.check_snapshots(source)
+        except GitTimeout:
+            raise
+        except PlanError as e:
+            return self.finish("no-plan", str(e))
+        if stopped:
+            return self.finish("issue-check", stopped)
+        first = [sid for sid in first if sid not in self.parked]  # a changed issue holds a named stage too
         limit_runs: dict[str, int] = {}
         while True:
             self.relay_warning()

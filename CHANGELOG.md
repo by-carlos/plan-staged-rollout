@@ -31,6 +31,13 @@ elsewhere. See 0.4.0 for the split.
 - **The local driver lands a stage that was done again.** It checks and merges
   the newest `-redo-<K>` branch of the stage. Before, it looked only at the
   stage's first branch, so redone work was set aside as blocked.
+- **The local driver checks a batch plan's issues before it starts or resumes.**
+  A stage whose issue's AI prompt changed after its snapshot is set aside as a
+  blocker and added to `PARKED.md`, and nothing starts when an issue cannot be
+  read (`STATUS: issue-check`). Before, the check existed but nothing in an
+  unattended run called it.
+- **`issue_batch.py check --park` can be run twice.** A stage already in
+  `PARKED.md` is left as it is, where the second run used to fail.
 
 ## [0.30.0] - 2026-12-22
 

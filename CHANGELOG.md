@@ -32,6 +32,17 @@ elsewhere. See 0.4.0 for the split.
   message cost one reader call per attempt. Fixed questions such as `Post it?`
   are not tested. With no subagent available, it says so and asks anyway.
 
+- **`work-issue` can leave the merge question to your machine.** If a hook or
+  permission rule of yours already asks before `gh pr merge`, set
+  `merge_confirmation = "machine"` under `[work]` in your ticket template. The
+  **Merge?** question is then skipped, and your prompt is the one
+  confirmation. Turn it on only if that prompt exists: the plugin cannot
+  check, and without one the merge runs unasked. It is off by default, and
+  ignored in a template that only a repository's config names.
+- **Every pull request `work-issue` opens starts with a change description:** a
+  `Change description:` paragraph of at most 60 plain words, also shown when
+  the merge is confirmed. It comes first with a `pr_template` layout too.
+
 ### Fixed
 
 - **Stage time estimates now settle on measured times.** `estimates.py
@@ -80,6 +91,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`work-issue` no longer asks before it pushes.** Once its own checks have
+  passed, it pushes the branch and opens the pull request, unattended runs
+  included; a merge still needs a confirmation, and an unattended run never
+  merges. On GitHub it no longer comments on the issue, which already shows
+  the pull request; the pull request body names the session instead, and
+  `--resume` finds the work from the linked branch. On Jira the linking
+  comment now has its own **Post it?**.
 - **The starting ranges for stage estimates are much shorter.** They come from
   88 measured stages: most take 10 to 30 minutes, whatever their size. A stage
   judged longer than 1 hour (was 4) is now split.

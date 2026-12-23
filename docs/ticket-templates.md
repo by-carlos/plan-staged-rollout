@@ -80,8 +80,9 @@ pr_template = "templates/pr-body.md"
 
 A relative path resolves against the config file's own directory, and it is
 one path for both trackers, not a table. `work-issue` keeps its own required
-lines whatever the layout says: the ticket reference (`Closes #N`, a plain
-`#N`, or the Jira key, by base branch) and the attribution footer last. A
+lines whatever the layout says: the `Change description:` paragraph first, the
+ticket reference (`Closes #N`, a plain `#N`, or the Jira key, by base branch),
+the session's name, and the attribution footer last. A
 layout never loosens the rule that a body claims only what ran. With the key
 unset, the body is the built-in one and nothing is said; with the key set but
 the file missing, unreadable or empty, `work-issue` says so in one line and

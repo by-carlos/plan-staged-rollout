@@ -1105,7 +1105,9 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   exists, so the key is off by default and its documentation says what turning
   it on without one does. It states a fact about one machine, so it counts
   only in a template the user's own config names; from a repository's config it
-  is ignored with a notice. Rejected: removing the dialog for everyone (an
+  is ignored with a notice. The script honours it only when
+  `CLAUDE_CODE_SESSION_ATTENDED` is `1`: a live `claude -p` test did not
+  recognise by itself that nobody was watching. Rejected: removing the dialog for everyone (an
   installation with no prompt would merge unasked). Revisit: if Claude Code
   lets a plugin see that a prompt will fire. Source: #523
 

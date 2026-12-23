@@ -11,10 +11,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -264,6 +266,22 @@ class MergeGateTests(unittest.TestCase):
 class MachineConfirmationTests(unittest.TestCase):
     """`[work].merge_confirmation = "machine"`: the machine's prompt is the one confirmation."""
     DESC = MergeGateTests.DESC
+
+    def setUp(self):
+        attended = mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ATTENDED": "1"})
+        attended.start()
+        self.addCleanup(attended.stop)
+
+    def test_a_session_not_marked_attended_keeps_the_dialog(self):
+        for mark in ("0", "", None):
+            with mock.patch.dict(os.environ):
+                if mark is None:
+                    del os.environ["CLAUDE_CODE_SESSION_ATTENDED"]
+                else:
+                    os.environ["CLAUDE_CODE_SESSION_ATTENDED"] = mark
+                self.assertIn("options", wc.merge_ask(MACHINE, "https://x/pull/9", self.DESC, [], False))
+                with self.assertRaisesRegex(wc.Invalid, "not been answered yes"):
+                    wc.merge_command(MACHINE, "9", False)
 
     def test_unset_and_dialog_keep_the_dialog_and_its_yes(self):
         explicit = {**DEFAULT_GH, "work": {**DEFAULT_GH["work"], "merge_confirmation": "dialog"}}

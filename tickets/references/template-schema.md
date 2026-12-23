@@ -471,7 +471,9 @@ question, never removes it:
 - **`"machine"`**: a hook or permission rule on this machine already asks a
   person before `gh pr merge`. `work-issue` skips its dialog, shows its
   findings and warnings in a message, and runs the merge command as its own
-  tool call, so that prompt fires.
+  tool call, so that prompt fires. It counts only in a session Claude Code
+  marks as attended (`CLAUDE_CODE_SESSION_ATTENDED` is `1`); in any other,
+  such as `claude -p`, the dialog stays and the merge command is withheld.
 
 **Set `"machine"` only when such a prompt exists. The plugin cannot check
 that: without one, the merge runs with no question at all.** An allow rule for

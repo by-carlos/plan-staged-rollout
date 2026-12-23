@@ -18,8 +18,8 @@ that must not drift between runs:
                  an AskUserQuestion payload or, under `merge_confirmation =
                  "machine"`, the message to show before the merge command
   merge-command  the template's merge command, released only with --confirm or
-                 under `merge_confirmation = "machine"`; never to an
-                 unattended run
+                 under `merge_confirmation = "machine"` in an attended
+                 session; never to an unattended run
   status         a `github_adapter.py set-fields` payload for a [work].status
                  flip on a GitHub board
   stage-status   for `/stage-run`: a stage file's `Issue:` line plus the
@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -526,9 +527,12 @@ def pr_description(description: str) -> str:
 
 
 def machine_confirms(template: dict) -> bool:
-    """Whether the machine's own prompt is the merge's one confirmation. Any
-    value but "machine" keeps the dialog."""
-    return work_rules(template)["merge_confirmation"] == "machine"
+    """Whether the machine's own prompt is the merge's one confirmation: the
+    template says "machine" and Claude Code marks the session as attended (`1`;
+    it is `0` under `claude -p`). Anything else keeps the dialog, which a
+    session nobody is watching cannot show, so it cannot merge."""
+    return (work_rules(template)["merge_confirmation"] == "machine"
+            and os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "1")
 
 
 def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str],

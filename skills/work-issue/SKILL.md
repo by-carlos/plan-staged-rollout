@@ -65,8 +65,9 @@ and no `[work]` key can switch one off.
   not; automatic merges on an integration branch belong to a plan's own
   settings, not to this skill.
 - **An unattended run never merges**, whatever that key says. Unattended
-  means nobody can answer a question: `claude -p`, a schedule, or a launch
-  that says so. It leaves the pull request open.
+  means nobody can answer a question: `claude -p`, a schedule, a launch that
+  says so, `CLAUDE_CODE_SESSION_ATTENDED` reading `0`, or a session with no
+  `AskUserQuestion` tool. It leaves the pull request open.
 - **What asks and what does not.** A comment on a ticket always waits for its
   own yes (`Post it?`). The push and the pull request it opens are not asked
   about: they change nothing for anyone until a merge. The explicit request
@@ -543,7 +544,9 @@ An unattended run stops here: the pull request stays open (step 7), and
    Every risk the user should know before answering goes in as a
    `--warning`, so it sits inside the ask. The script refuses an empty, long
    or code-laden description: rewrite it, never skip the ask. Its answer
-   decides which of the next two steps runs, never both.
+   decides which of the next two steps runs, never both. It gives the dialog
+   even under `"machine"` when Claude Code does not mark the session as
+   attended.
 3. **It has `options`** (the default): the dialog is the confirmation.
    - **Findings first, in their own message:** the gap check, the acceptance
      state and the checks' result. The dialog follows as the next turn,

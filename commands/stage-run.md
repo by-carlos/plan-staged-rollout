@@ -410,7 +410,8 @@ Work through these steps **in order**:
      - GitHub: `gh-adapter set-fields --payload <status_file> --number <number> --moment <on_start|on_pr> --confirm`,
        then `gh-adapter comment --repo <repo> --number <number> --body-file <comment_file> --moment <on_start|on_pr> --confirm`.
        `--moment` names this moment: under a `run: to-end` session's run marker the
-       adapter sends the `on_start` pair and queues the `on_pr` pair.
+       adapter sends the `on_start` status write and queues the rest: the
+       `on_start` comment and the `on_pr` pair.
      - Jira: `jira-adapter detect --tools <tool list file> > env.json` once
        per session, then, each in a fresh run folder,
        `jira-adapter transition --run <dir> --key <key> --site <site> --env env.json --status "<status>" --refuse-done --confirm`

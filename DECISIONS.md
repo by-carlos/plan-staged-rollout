@@ -774,12 +774,29 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Rejected: filing the proposed set from the headless closeout (nothing is
   posted before the yes); a deny list over an auto-mode session (a blocklist
   misses what it does not name); hooks (nothing a run session loads may change them);
-  the session writing the queue itself. Not closed: a listed interpreter
-  (`python3`) can still start any program, which is why the adapters queue
-  under the marker rather than relying on the list alone. Revisit: if
-  Claude Code gains a mode where `--allowedTools` replaces every other allow
-  rule, or a stage needs a command the list lacks. Source: plan
-  `run-to-end`, D-5
+  the session writing the queue itself. A comment is queued at every moment,
+  `on_start` included. The list alone does not hold, since `python3` and
+  `git` can start any program: the next entry closes that. Revisit: if Claude
+  Code gains a mode where `--allowedTools` replaces every other allow rule, or
+  a stage needs a command the list lacks. Source: plan `run-to-end`, D-5
+- **Under `run: to-end`, a session has no GitHub login: it gets a dummy
+  `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
+  and runs reads, the unit's own pull request and its own issue's status
+  fields, and refuses the rest (`gh_proxy.py`, `gh_standin.py`).** — with the
+  allow list alone, a Python one-liner and a git `!` alias both reached
+  GitHub, by name and by `/usr/bin/gh`; now the stand-in refuses them by name
+  and GitHub answers 401 by path (headless sessions, Claude Code 2.1.357, on
+  Linux). It needs nothing installed and is meant to work the same on every
+  platform; Windows is not measured yet. Rejected: Claude Code's sandbox (does
+  not run on native Windows; its network filter cannot tell a read from a
+  post; with file isolation on, a stage cannot commit in its worktree, and
+  each script exempted is a new way out); narrower `git` and `python3`
+  patterns (no stage could run Python tests); a stand-in on the PATH alone
+  (`/usr/bin/gh` walks past it). Not closed: this is no sandbox, so a session
+  that sets out to recover the stored login still can, and `git push` still
+  publishes what it pushes. A tool added to the allow list needs no `gh` rule
+  of its own, since it finds no login either. Revisit: if a real run is seen
+  recovering the login, or the sandbox reaches native Windows. Source: #467
 - **Under `run: to-end`, the driver keeps `.plan/RUN-REVIEW.md` current and a
   completed run ends in one `Merge?` per repository: the driver regenerates
   the review after every unit (atomic temp file and rename in its state

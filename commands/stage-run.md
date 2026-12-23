@@ -610,6 +610,7 @@ Work through these steps **in order**:
      --source stage-run --repo <owner/repo> --target <plan-slug>/S<N> \
      --estimated-tier <the stage's model/effort from the index> \
      --estimate "<the stage's estimate from the index; omit it when —>" \
+     --estimate-scale <the number on PLAN.md's `Estimate scale:` line; omit the flag when there is no such line> \
      --outcome <stage-done|stage-blocked|stage-doing> [--tripped] \
      --note "<one line: what made this stage easy or hard>"
    ```

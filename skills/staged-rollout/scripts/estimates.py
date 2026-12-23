@@ -15,9 +15,10 @@ Four jobs, each a reading of files that already exist -- nothing here writes:
   check      Gate for the finish protocol: exit 1, naming the stage, when its
              ledger notes block has neither an `Actuals:` line nor an
              `Actuals waived: <reason>` line. Run before a stage is recorded `done`.
-  calibrate  Read the effort log's `stage-run` rows that carry both an
-             estimate and a measured span, and say by how much past estimates
-             ran long or short. `/plan-stages` scales its judged ranges by it.
+  calibrate  Read the effort log's `stage-run` rows that carry an estimate, the
+             scale it was multiplied by and a measured span, and say by how
+             much the ranges judged from the anchors ran long or short.
+             `/plan-stages` scales its judged ranges by it and records it.
 
 Why a script. Adding ranges across a dependency graph is arithmetic the model
 gets wrong quietly; a stage table that says "elapsed 4-7h" must be the same
@@ -37,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import statistics
@@ -422,14 +424,32 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 1
 
 
+def print_calibration(rows: int, unscaled: int, factor: float | None, line: str) -> None:
+    """`scale_line` goes into PLAN.md as is: the scale has to travel with the
+    plan, because the next calibration cannot be worked out without it."""
+    print(json.dumps({"rows": rows, "unscaled": unscaled, "factor": factor, "line": line,
+                      "scale_line": f"Estimate scale: {1 if factor is None else factor:g}"}))
+
+
+def logged_scale(row: dict) -> float | None:
+    scale = row.get("estimate_scale")
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0 < scale < math.inf:
+        return None
+    return float(scale)
+
+
 def cmd_calibrate(args: argparse.Namespace) -> int:
     path = args.log or os.environ.get("CLAUDE_EFFORT_LOG")
     if not path or not Path(path).is_file():
-        print(json.dumps({"rows": 0, "factor": None,
-                          "line": "No effort log to calibrate from; use the reference ranges as written."}))
+        print_calibration(0, 0, None, "No effort log to calibrate from; use the reference ranges as written.")
         return 0
     # A resumed stage logs one row per session, each a slice of one estimate:
     # sum a stage's sessions first, and count only stages that finished.
+    #
+    # The logged estimate is already multiplied by the scale its plan used. The
+    # ratio must be against the judged range before that, or each plan's scale
+    # corrects the last plan's instead of the anchors, and never settles (#476).
+    # A stage with no logged scale cannot be undone, so it is set aside.
     stages: dict = {}
     for raw in Path(path).read_text(encoding="utf-8").splitlines():
         try:
@@ -444,23 +464,24 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             continue
         if not est or sum(est) == 0:
             continue
-        entry = stages.setdefault(row.get("target") or id(row), {"est": est, "minutes": 0, "done": False})
+        entry = stages.setdefault(row.get("target") or id(row), {"est": est, "scale": None, "minutes": 0, "done": False})
+        entry["scale"] = entry["scale"] or logged_scale(row)
         entry["minutes"] += row["elapsed_minutes"]
         entry["done"] = entry["done"] or row.get("outcome") == "stage-done"
+    done = [e for e in stages.values() if e["done"]]
     ratios = [
-        (e["minutes"] / 60) / (sum(e["est"]) / 2) for e in stages.values() if e["done"]
+        (e["minutes"] / 60) / (sum(e["est"]) / 2 / e["scale"]) for e in done if e["scale"]
     ]
-    if len(ratios) < MIN_ROWS:
-        print(json.dumps({"rows": len(ratios), "factor": None,
-                          "line": f"{len(ratios)} measured stage(s), fewer than {MIN_ROWS}; use the reference ranges as written."}))
-        return 0
-    factor = round(statistics.median(ratios), 2)
-    print(json.dumps({
-        "rows": len(ratios),
-        "factor": factor,
-        "line": f"Past stages took {factor}x their estimate's midpoint (median of {len(ratios)}); "
-                f"scale judged ranges by {factor}.",
-    }))
+    unscaled = len(done) - len(ratios)
+    aside = f" {unscaled} stage(s) logged without an estimate scale were set aside." if unscaled else ""
+    # Two significant digits, so a small ratio never rounds to a zero scale.
+    factor = float(f"{statistics.median(ratios):.2g}") if len(ratios) >= MIN_ROWS else None
+    if factor is None:
+        line = f"{len(ratios)} measured stage(s), fewer than {MIN_ROWS}; use the reference ranges as written."
+    else:
+        line = (f"Past stages took {factor:g}x the midpoint judged from the anchors (median of {len(ratios)}); "
+                f"scale judged ranges by {factor:g}.")
+    print_calibration(len(ratios), unscaled, factor, line + aside)
     return 0
 
 

@@ -29,23 +29,31 @@ stage that stops at a gate will run over it.
   when every wave runs in parallel; it is the floor no amount of parallelism
   removes. With a ledger beside it, the same command prints `remaining_line`:
   what is left once `done` and `skipped` stages drop out.
+- **The scale.** The `Estimate scale:` line under the plan estimate: the one
+  number every range in the index was multiplied by, `1` when none was. It is
+  the `scale_line` that `calibrate` prints (see *Calibration*). A stage added
+  or re-estimated later uses this recorded scale, never a fresh one, so one
+  number stays true for the whole plan.
 
 ## The first rule: judged, anchored
 
 Before any actuals exist, the planner judges each stage's range from its
-Steps and Artifacts, against these anchors. They are starting values, meant
-to be replaced (see *Calibration*).
+Steps and Artifacts, against these anchors. They come from the measured times
+of 88 finished stages in one maintainer's effort log (November and December
+2026), so another setup may differ; *Calibration* corrects for that.
 
 | A stage that… | Range |
 |---|---|
-| edits one or two documents, no code | `0.25–0.5h` |
-| changes one script or module, with its tests | `0.5–1.5h` |
-| adds a component across several files, with tests | `1.5–3h` |
-| builds a keystone others depend on, or crosses repos | `2–4h` |
-| reviews the plan (`SF`) | `0.5–1h` |
+| edits one or two documents, no code | `0.1–0.25h` |
+| changes one script or module, with its tests | `0.2–0.5h` |
+| adds a component across several files, with tests | `0.25–0.5h` |
+| builds a keystone others depend on, or crosses repos | `0.3–0.5h` |
+| reviews the plan (`SF`) | `0.2–0.4h` |
 
 Widen the range rather than raise its middle when a stage is uncertain, and
-split a stage whose honest range runs past 4h. The `model` and `effort`
+split a stage whose honest range runs past 1h (8 of the 88 measured stages did).
+The rows sit close together because the measured times do: a bigger stage took
+only a little longer than a small one. The `model` and `effort`
 columns do not set the estimate: effort is reasoning depth, not amount of
 work.
 
@@ -129,7 +137,8 @@ report can still fill the gap:
 
 The ledger is deleted at closeout, so what later plans learn from is the
 effort log (`CLAUDE_EFFORT_LOG`, opt-in). Each `/stage-run` row carries the
-stage's `estimate`, its measured `elapsed_minutes` and its `tokens`.
+stage's `estimate`, the plan's `estimate_scale`, its measured
+`elapsed_minutes` and its `tokens`.
 `/plan-stages` runs, before estimating:
 
 ```
@@ -138,16 +147,26 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/estimates.py" calib
 
 - It groups the `stage-run` rows that carry both an estimate and a measured
   span by stage, sums each stage's sessions (a resumed stage logs one row per
-  session), keeps only stages that reached `stage-done`, divides each one's
-  actual hours by its estimate's midpoint, and reports the **median** ratio
-  as `factor`.
-- With fewer than three such rows, or no log, `factor` is null: use the
+  session), and keeps only stages that reached `stage-done`. It divides each
+  estimate's midpoint by its `estimate_scale`, which gives back the range as
+  judged from the anchors, divides the actual hours by that, and reports the
+  **median** ratio as `factor`.
+- **Why the scale is undone.** The factor is applied to the anchors, so it has
+  to be measured against them. Measured against ranges that were already
+  scaled, each plan's factor corrects the previous plan's factor instead, and
+  the estimates swing without settling.
+- A stage logged without a scale is set aside and counted in `unscaled`: what
+  its range was before scaling cannot be known.
+- With fewer than three usable stages, or no log, `factor` is null: use the
   anchors as written.
 - Otherwise judge the range from the anchors as before, then multiply both
-  ends by `factor`, and say so in the bootstrap's announcement ("estimates
-  scaled by 1.4 from 12 past stages").
-- Once the log is large enough to read by stage kind, replace the anchors'
-  ranges here with the observed medians, in a pull request of their own.
+  ends of **every** stage's range by `factor`, with no exceptions, and say so
+  in the bootstrap's announcement ("estimates scaled by 1.4 from 12 past
+  stages").
+- Either way, write `scale_line` under the plan estimate as printed.
+- **Replacing the anchors again** breaks the link to every scale logged so
+  far, since each one refers to the anchors of its day. The pull request that
+  does it must also make `calibrate` set those older rows aside.
 
 A token estimate is not made yet. The log now records tokens per stage, and
 one is added the same way once there are enough rows to base it on.

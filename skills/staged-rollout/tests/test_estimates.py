@@ -336,12 +336,55 @@ class Calibrate(unittest.TestCase):
     def test_too_few_rows_says_nothing(self):
         log = self.write_log([{"source": "stage-run", "estimate": "1-2h", "elapsed_minutes": 90}])
         _, out = run(est, "calibrate", "--log", log)
-        self.assertIsNone(json.loads(out)["factor"])
+        data = json.loads(out)
+        self.assertIsNone(data["factor"])
+        self.assertEqual(data["scale_line"], "Estimate scale: 1")
+
+    def stages(self, prefix, estimate, minutes, **extra):
+        return [
+            {"source": "stage-run", "target": f"{prefix}/S{i}", "estimate": estimate,
+             "elapsed_minutes": m, "outcome": "stage-done", **extra}
+            for i, m in enumerate(minutes)
+        ]
+
+    def test_scale_is_undone(self):
+        # Judged 2-4h (midpoint 3h), scaled by 0.5 to 1-2h, took 30 min: the
+        # ratio to the anchors is 1/6, not the 1/3 the logged range shows.
+        log = self.write_log(self.stages("p", "1-2h", (30, 30, 30), estimate_scale=0.5))
+        data = json.loads(run(est, "calibrate", "--log", log)[1])
+        self.assertEqual(data["factor"], 0.17)
+        self.assertEqual(data["scale_line"], "Estimate scale: 0.17")
+
+    def test_factor_settles_across_plans(self):
+        # Every stage is judged 2-4h and takes 36 min, 0.2x the midpoint. Each
+        # plan applies the factor the one before it left; it must stay 0.2.
+        rows, scale = [], 1.0
+        for plan in range(5):
+            rng = f"{2 * scale:g}-{4 * scale:g}h"
+            rows += self.stages(f"p{plan}", rng, (36, 36, 36), estimate_scale=scale)
+            scale = json.loads(run(est, "calibrate", "--log", self.write_log(rows))[1])["factor"]
+            self.assertEqual(scale, 0.2)
+
+    def test_rows_without_a_usable_scale_are_set_aside(self):
+        rows = self.stages("old", "1-3h", (6, 6, 6, 6))
+        rows += self.stages("bad", "1-3h", (6, 6), estimate_scale=0)
+        rows += self.stages("new", "1-3h", (120, 120, 120), estimate_scale=1)
+        data = json.loads(run(est, "calibrate", "--log", self.write_log(rows))[1])
+        self.assertEqual((data["rows"], data["unscaled"], data["factor"]), (3, 6, 1.0))
+        self.assertIn("6 stage(s) logged without an estimate scale were set aside", data["line"])
+
+    def test_log_row_carries_the_scale(self):
+        log = self.write_log([])
+        with mock.patch.dict(os.environ, {"CLAUDE_EFFORT_LOG": log, "CLAUDE_CODE_SESSION_ID": ""}):
+            run(el, "log", "--source", "stage-run", "--target", "p/S0", "--estimate", "0.1-0.2h",
+                "--estimate-scale", "0.4", "--outcome", "stage-done")
+        row = json.loads(Path(log).read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(row["estimate_scale"], 0.4)
 
     def test_median_ratio(self):
         rows = [
             {"source": "stage-run", "target": f"p/S{i}", "estimate": "1-3h",
-             "elapsed_minutes": m, "outcome": "stage-done"}
+             "elapsed_minutes": m, "outcome": "stage-done", "estimate_scale": 1}
             for i, m in enumerate((60, 120, 240))
         ]
         rows.append({"source": "work-issue", "target": "9", "estimate": "1-3h",
@@ -362,10 +405,10 @@ class Calibrate(unittest.TestCase):
             {"source": "stage-run", "target": "p/S0", "estimate": "1-3h",
              "elapsed_minutes": 60, "outcome": "stage-doing"},
             {"source": "stage-run", "target": "p/S0", "estimate": "1-3h",
-             "elapsed_minutes": 60, "outcome": "stage-done"},
+             "elapsed_minutes": 60, "outcome": "stage-done", "estimate_scale": 1},
         ] + [
             {"source": "stage-run", "target": f"p/S{i}", "estimate": "1-3h",
-             "elapsed_minutes": 120, "outcome": "stage-done"}
+             "elapsed_minutes": 120, "outcome": "stage-done", "estimate_scale": 1}
             for i in (1, 2)
         ]
         _, out = run(est, "calibrate", "--log", self.write_log(rows))

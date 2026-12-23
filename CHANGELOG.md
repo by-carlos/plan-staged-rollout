@@ -26,6 +26,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **Stage time estimates now settle on measured times.** `estimates.py
+  calibrate` compared past times with estimates that had already been scaled,
+  so each plan's factor corrected the last plan's and estimates stayed several
+  times too high. A plan now records its scale on an `Estimate scale:` line,
+  each `/stage-run` log row carries it, and the comparison is made with the
+  range before scaling. Stages logged without a scale are set aside, so
+  calibration starts again and applies after three new finished stages.
 - **A run to the end no longer loses a stage to a refused environment read.**
   A stage session has to read its effort setting before it starts work, and
   the run's fixed list of commands did not allow that read. A session could
@@ -55,6 +62,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **The starting ranges for stage estimates are much shorter.** They come from
+  88 measured stages: most take 10 to 30 minutes, whatever their size. A stage
+  judged longer than 1 hour (was 4) is now split.
+- **The plan-size check divides by 0.4 hours per session, not 1.5.** The new
+  figure is measured, and it keeps the 10-session line in about the same place
+  now that the judged hours are shorter.
 - **`create-issue` asks fewer and clearer questions.** Questions now come
   under the drafted ticket, and each one quotes the line it is about. A claim
   that neither you nor a checked source made is taken out instead of asked

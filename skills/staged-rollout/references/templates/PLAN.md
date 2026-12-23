@@ -146,18 +146,22 @@ skill's `scripts/multi_repo.py`.
 | S0 <keystone stage — the piece everything needs> | `stage-0-<slug>.md` | — | direct | inline | <model> | <effort> | auto | <lo>–<hi>h | |
 | S1 <stage name> | `stage-1-<slug>.md` | S0 | direct | inline | <model> | <effort> | auto | <lo>–<hi>h | <name, or empty for home> |
 | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... |
-| SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.5–1h | |
+| SF Plan review | `stage-f-review.md` | <last impl stage> | direct | inline | <model> | <effort> | auto | 0.2–0.4h | |
 
 Plan flags: `run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge: <merge | squash | squash-rule | unchecked>`
 
 Plan estimate: summed <lo>–<hi>h · elapsed <lo>–<hi>h
+
+Estimate scale: <the number every range above was multiplied by, 1 when none was>
 
 This table is the **single authoritative home** for every stage's `depends` /
 `mode` / `exec` / `model` / `effort` / `gate` / `estimate`, and the **plan
 flags** line under it is the home of the plan-level `run`, `merge`, `plan-dir`
 and `final-merge` flags. The **plan estimate** line is computed from the `estimate` column by
 the `staged-rollout` skill's `scripts/estimates.py plan`, never added up by
-hand, and recomputed whenever a row's estimate or `depends` changes. Stage
+hand, and recomputed whenever a row's estimate or `depends` changes. The
+**estimate scale** line never changes after bootstrap: a stage added or
+re-estimated later is multiplied by the same number. Stage
 files never restate them (a copy is what drifts), and the tooling reads them
 from here: `/stage-run`'s weight check reads `model`/`effort` from this index,
 the runnable-set logic (below) reads `depends` from it, an unattended runner

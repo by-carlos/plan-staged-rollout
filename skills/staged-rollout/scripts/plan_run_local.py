@@ -80,7 +80,8 @@ run, each with what it waits on; the plan is left open, nothing is closed or
 deleted. With blockers the run ends `run-blocked`. `run --resume`, which may
 then be given bare, first sets aside every unfinished stage whose stage
 branch holds commits (an open PR has one too) and that it does not name: an
-earlier driver died with it in flight. Such a run writes one notice to the
+earlier driver died with it in flight. A stage whose branch tip a PR into the
+plan branch already landed is taken as done instead. Such a run writes one notice to the
 events file and to `next` (`notice`): keep the machine awake until the run
 ends. Without the flag every stop above works as it always has.
 
@@ -2137,7 +2138,7 @@ class Driver:
         """`--resume` under `run: to-end` (D-6): an earlier driver died mid-run.
         Every unfinished stage with a stage branch holding commits -- an open
         PR has one too -- was in flight then, and is set aside as a blocker
-        rather than run over. Stages named by `--resume` are the operator's
+        rather than run over, unless that branch tip already landed. Stages named by `--resume` are the operator's
         pick and run as asked."""
         self.step("looking for stages an earlier run left in flight")
         source.refresh()

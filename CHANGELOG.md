@@ -36,7 +36,6 @@ elsewhere. See 0.4.0 for the split.
   When an earlier run had merged a stage and stopped before the plan recorded
   it, the resumed run listed that stage as in flight, in its status line and in
   the run review of the final pull request. It now sees the merge.
-
 - **A session of a `run: to-end` plan can no longer post to GitHub through a
   Python one-liner or a git alias.** Its allowed tools include `python3` and
   `git`, which can start `gh`. Such a session now has no GitHub login: the

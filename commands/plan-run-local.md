@@ -233,7 +233,8 @@ only. Work through these steps **in order**:
    be given with no stage: use it when an earlier driver of this run died or
    the run ended `run-blocked` and the user has cleared the blockers. Every
    unfinished stage whose stage branch holds commits is then set aside as a
-   blocker rather than run over; name the stages the user wants picked up
+   blocker rather than run over, unless a pull request into the plan branch
+   has already landed that exact branch tip; name the stages the user wants picked up
    (`--resume S3`) to run those instead.
 
    **Override: `--ignore-usage-gate`.** Add it to `driver run` only when the

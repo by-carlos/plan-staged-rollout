@@ -948,8 +948,8 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   losing information that later comes back as a question. Source: sample of
   20 AI-written tickets, 2026-11-11
 - **A `create-issue` question reaches the user only when the work cannot start
-  without the answer, or when it is about the ticket itself (a duplicate, a
-  split) or a guarded field. A claim with no source is taken out, a handoff
+  without the answer, or when it is about an acceptance criterion, the ticket
+  itself (a duplicate, a split) or a guarded field. A claim with no source is taken out, a handoff
   or findings file is not proof that the user said something, and everything
   settled without asking is named in the preview.** — in a real run the
   reviewer raised four questions and most were noise: they defended claims a
@@ -959,6 +959,15 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   user's wish), and lowering the number of questions alone (it cuts by count,
   not by worth). Revisit: if claims taken out are often put back at the
   approval gate. Source: maintainer review of a failed run, 2026-12-23
+- **An acceptance criterion is never "not decided yet": an unknown that
+  decides whether one is met is asked, and every other open point goes in its
+  own `To be confirmed` section.** — a dry run settled the reviewer's only
+  blocker, where a list would be kept, by writing "not decided yet", so the
+  ticket could be approved with a criterion nobody could check. Rejected:
+  asking about every unknown (brings back the noise the rule above removed);
+  open points inside Context (they read as background). Revisit: if points
+  listed as to be confirmed often turn out to change a criterion. Source:
+  maintainer, 2026-12-23
 - **The gap review cuts no question. A ticket with more than
   `review.max_questions` (5) still open after the session has settled what it
   can is called not ready, and the ways on are to answer them, investigate,

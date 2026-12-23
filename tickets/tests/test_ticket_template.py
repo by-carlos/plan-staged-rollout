@@ -43,6 +43,12 @@ class ConfigLookup(unittest.TestCase):
     def resolve(self, tracker: str | None) -> dict:
         return ticket_template.resolve(tracker, self.project, self.cfg, None)
 
+    def test_default_has_an_optional_open_points_section_after_the_criteria(self):
+        sections = self.resolve("github")["template"]["body"]["sections"]
+        titles = [s["title"] for s in sections]
+        self.assertEqual(titles.index("To be confirmed"), titles.index("Acceptance Criteria") + 1)
+        self.assertFalse(sections[titles.index("To be confirmed")]["required"])
+
     def test_default_types_differ_by_tracker(self):
         github = self.resolve("github")["template"]["types"]
         self.assertEqual((github["allowed"], github["default"]), (["Task", "Bug", "Feature"], "Task"))

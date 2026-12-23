@@ -166,8 +166,12 @@ list_style = "bullets"         # "bullets" | "free"
 - `list_style` on a section overrides the body's: `"bullets"`,
   `"numbered"` or `"free"`. An acceptance section is `"numbered"` unless it
   says otherwise, and `check` refuses bullets in a numbered section.
-- Built-in default: In plain terms / Context / Out of scope / Acceptance
-  Criteria / AI prompt (optional), all at H2, bullets.
+- Built-in default: In plain terms / Context / Out of scope (optional) /
+  Acceptance Criteria / To be confirmed (optional) / AI prompt (optional), all
+  at H2, bullets.
+- `create-issue` puts open points in the section titled `To be confirmed`. A
+  template that sets its own `body.sections` adds one to get it; without it,
+  open points go in a last bullet of Context.
 
 ```toml
 [body.ai_prompt]

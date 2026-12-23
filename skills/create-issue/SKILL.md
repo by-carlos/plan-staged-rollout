@@ -176,6 +176,11 @@ never rendered or posted.
   the AI prompt, or Context when the ticket has neither, never in the
   acceptance criteria. A small ticket can carry a
   single Context bullet; there is no word target in either direction.
+- **Open points:** an acceptance criterion states a settled result. A point
+  that is still open and does not decide whether a criterion is met (where it
+  runs, which repo, who manages an identity) is one bullet in the template's
+  `To be confirmed` section, or in a last `To be confirmed:` bullet of Context
+  when the template has none, and nowhere else outside the AI prompt.
 - **Type:** the template's `[types].default`, unless the user named a type
   (a bug report names the template's bug type), the ask rewrites an
   existing ticket (keep its type) or step 5 proposes a spike the template
@@ -246,7 +251,8 @@ never rendered or posted.
   how to verify the change. Name the repository and base branch whenever
   the work lands in one, required or not. It is the one place where
   repetition is required: restate every guardrail the description carries
-  (what must not be touched, rollback, when to stop), because `work-issue`
+  (what must not be touched, rollback, when to stop) and every open point,
+  each marked "ask before you build on it", because `work-issue`
   follows no instruction outside the prompt, and include the line "If this
   prompt and the ticket description disagree, stop and ask."
 - **Acceptance Criteria** are a numbered list (`1.`, `2.`); `check` refuses
@@ -294,11 +300,14 @@ every other check.
    - It is about a **claim with no source**: take the claim out of every
      section. "Keep it, the handoff said so" is never an answer and never a
      default. Ask only when the ticket has no outcome left without the claim.
-   - It is about an **unknown** that does not stop the work from starting
-     (where something will run, how to go back, whether a standard was
-     checked): leave it out, or write "not decided yet" when the reader needs
-     to know that it is open. An unknown is not a question.
-   - Otherwise **ask** it: the work cannot start without the answer, or the
+   - It is about an **acceptance criterion**: nobody could tell whether the
+     criterion is met without the answer. **Ask** it. The answer goes into the
+     criterion; it never becomes an open point.
+   - It is about any other **unknown** that does not stop the work from
+     starting (where something will run, which repo, who manages it, how to go
+     back): put it under `To be confirmed` (step 3, **Open points**) when the
+     reader needs to know that it is open, and leave it out otherwise.
+   - Anything else, **ask**: the work cannot start without the answer, or the
      choice is about the ticket itself (a likely duplicate, a split).
 
    The preview names everything settled this way, in a few words each, so the
@@ -420,7 +429,7 @@ Show the preview first, in its own message:
   shown as it will land
 - the review outcome, a few words per item: answers given, defaults applied,
   waivers, nits applied, and what step 4.5 settled without asking (claims
-  taken out, unknowns left out)
+  taken out, unknowns left out or listed as to be confirmed)
 - each claim step 3 left out because nothing sourced it
 - with a `findings.md`, each finding the ticket leaves out, and why
 

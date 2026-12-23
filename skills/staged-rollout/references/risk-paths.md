@@ -38,7 +38,8 @@ point here rather than keeping their own copy.
 Files that steer the agent itself. They are not a tier trigger, but a run
 to the end treats them as critical whatever the stage, the docs and
 tests exclusion included: `.claude/` (in any folder), `.mcp.json`, hook
-folders (`hooks/`, `.githooks/`, `.husky/`) and `CLAUDE.md` in any folder.
+folders (`hooks/`, `.githooks/`, `.husky/`), `CLAUDE.md` in any folder, and the
+run's approved command list (`.plan/RUN-TOOLS.md`).
 A skill's SKILL.md is deliberately not one: this plugin's own runs edit it.
 Every backticked text in this section is read as a pattern.
 

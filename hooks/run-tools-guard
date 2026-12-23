@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# PreToolUse guard: a session of a run to the end cannot edit the run's
+# approved command list (.plan/RUN-TOOLS.md) or its approval record.
+#
+# Only for sessions that carry the local driver's run marker; every other
+# session passes through on the first test below, planning included, which is
+# where the list is written. skills/staged-rollout/scripts/run_tools.py holds
+# the rule.
+#
+# A second layer only: `python3` and `git` can write files without naming
+# them here. What keeps a changed list from taking effect is the driver, which
+# reads the approved list once and refuses one that no longer matches.
+#
+# Never emits "allow", only "deny" or nothing.
+
+set -uo pipefail
+
+[ -n "${PSR_RUN_MARKER:-}" ] || exit 0
+
+# No forks on the pass-through path: this runs before every edit and Bash call.
+IFS= read -r -d '' input || true
+shopt -s nocasematch
+case "$input" in
+  *run-tools*) ;;
+  *) exit 0 ;;
+esac
+
+script="$(cd "$(dirname "$0")/.." && pwd)/skills/staged-rollout/scripts/run_tools.py"
+for py in python3 python; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    printf '%s' "$input" | "$py" "$script" hook
+    exit 0
+  fi
+done
+exit 0

@@ -26,6 +26,16 @@
         ]
       },
       {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" run-tools-guard",
+            "async": false
+          }
+        ]
+      },
+      {
         "matcher": "Bash|mcp__.*__createJiraIssue|mcp__.*__executeWrite",
         "hooks": [
           {

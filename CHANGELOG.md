@@ -10,6 +10,20 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A plan that runs to the end can use your project's own build tool.** Its
+  stage sessions were held to a fixed list of tools, so a project that needs
+  `npm`, `dotnet`, `make` or `cargo` could not check its work. Planning now
+  writes every extra command to `.plan/RUN-TOOLS.md`, shows you the list, and
+  asks you to approve it in a question of its own; missing tools are installed
+  then, not during the run. The run uses only the list you approved: editing
+  the file later has no effect on a run in progress, and the next start stops
+  with `tools-unapproved` until you approve the change. `gh`, shells, network
+  clients and publishing commands are refused even if you approve them. An
+  approved build tool can run any script in your project, which the question
+  says. Plans that need nothing extra are asked nothing.
+
 ### Fixed
 
 - **A session of a `run: to-end` plan can no longer post to GitHub through a

@@ -116,7 +116,7 @@ yes/no stands.
 past a stage that needs a person instead of stopping there, so the notice
 alone is not the whole story. `driver next` reads the checked-out plan
 branch: when the clone is not on it yet, offer step 1's checkout first. Use
-three of its keys:
+four of its keys:
 
 - **`run_to_end`** — `false`: show the notice as it is and skip the rest of
   this list. `true`: add under the notice that a blocked stage is set aside
@@ -129,6 +129,16 @@ three of its keys:
   question itself, in words before its code and with its `why`, as left for a
   person: "The billing webhook stage (S4) is left for you: <why>. Continue?"
   An empty list adds nothing.
+- **`tools`** — the commands the plan adds to the run's fixed list. With
+  `problem` empty and `commands` not, name them in the notice, as approved
+  earlier: every stage session may run them. With a `problem`, the list was
+  never approved on this machine, or it changed since: relay the problem, and
+  **before** the notice's question get it approved, in a turn of its own,
+  exactly as
+  [`references/run-tools.md`](../skills/staged-rollout/references/run-tools.md)
+  says. When commands were added since the last approval, say which. Never
+  approve it yourself, and never edit the list to make the problem go away.
+  Without the approval the driver starts nothing.
 
 When `driver next` refuses the plan flags instead (exit 2, naming the flag),
 there is no question to ask: handle it as the `bad-plan-flag` row in step 6.
@@ -297,6 +307,7 @@ only. Work through these steps **in order**:
    | `stage-location` | A stage in another repository could not be placed: its worktree path is taken by something else, its branch cannot be cut or resumed, or its location row could not be committed or pushed on the plan branch. Report the message as it is; the stage never started. Step 8. |
    | `issue-check` | The plan was built from a batch of issues, and the driver could not check them before the first stage: an issue could not be read, or, in a plan without `run: to-end`, an issue's AI prompt changed after its snapshot was taken. No stage was started. Report the message as it is. An unreadable issue is usually `gh`'s login or the network; a changed one needs the user to approve the new prompt (build the stage again from the issue) or drop the stage. Never edit a snapshot to make the check pass. Step 8. |
    | `bad-plan-flag` | The plan flags line carries a `run` value the driver refuses: one that is neither `to-end` nor `watch`, or `run: to-end` without `merge: auto`. No stage was started. Name the flag and what the message says is wrong with it, and stop: which value the plan should carry is the user's call, so never edit the line yourself. A fresh `/plan-run-local` carries on once the corrected line is pushed. Step 8. |
+   | `tools-unapproved` | Only under `run: to-end`: the plan's extra commands (`.plan/RUN-TOOLS.md`) were not approved on this machine, are no longer the ones approved, or hold a command that is refused. No stage was started. Say what the message says changed, then ask for the approval as the `tools` key above describes; on a yes, go back to step 4 and start the driver again, with the same `--resume` if it had one. On a change the user did not make, say so plainly: a session may have written it. Otherwise step 8. |
    | `several-plans` | The clone is on a protected branch and holds several `plan-*` branches. Name them as the message does and tell the user to `git switch` to the one to run, then run `/plan-run-local` again. Step 8. |
    | anything else | `not-logged-in`, `launcher-missing`, `version-too-old`, `bad-setting`, `bad-index`, `no-plan`, `protected-branch`, `branch-changed`, `already-running`: report the message as it is, with the fix it names. Step 8. |
 

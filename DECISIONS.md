@@ -777,8 +777,9 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   the session writing the queue itself. A comment is queued at every moment,
   `on_start` included. The list alone does not hold, since `python3` and
   `git` can start any program: the next entry closes that. Revisit: if Claude
-  Code gains a mode where `--allowedTools` replaces every other allow rule, or
-  a stage needs a command the list lacks. Source: plan `run-to-end`, D-5
+  Code gains a mode where `--allowedTools` replaces every other allow rule.
+  Commands a project needs beyond the list: the entry on `RUN-TOOLS.md`,
+  below. Source: plan `run-to-end`, D-5
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status
@@ -797,6 +798,26 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   publishes what it pushes. A tool added to the allow list needs no `gh` rule
   of its own, since it finds no login either. Revisit: if a real run is seen
   recovering the login, or the sandbox reaches native Windows. Source: #467
+- **A `run: to-end` plan names the commands it needs beyond the fixed allow
+  list in `.plan/RUN-TOOLS.md`, and a person approves exactly that list, in a
+  turn of its own, before the run. The approval is a record beside the
+  driver's status file, tied to the list's hash; the driver reads it once per
+  start, `--resume` included, uses its own copy in memory, puts a changed
+  record back, and starts nothing on a list that does not match.** — without
+  it a project with its own build tool could not check its work unattended.
+  Installs happen at the approval, so none waits on a person mid-run, and a
+  record per machine asks again where the tools may be missing. `gh`, shells,
+  wrappers, network clients and publishing commands are refused even when
+  approved (`run_tools.py`). That is a list of names and misses what it does
+  not name, so the approval is the other half, and its text says that a build
+  tool can run any project script. A hook blocks a session's edits to both
+  files and the list is a critical path; both are second layers, since
+  `python3` and `git` write files too. Rejected: a protected file alone (an
+  interpreter gets around the hook); widening the fixed list for everyone; the
+  approval kept in `.plan/` (a session can write to the plan branch, so it
+  could approve its own list). Not closed: a session that outlives a dead
+  driver could forge both files; the list is shown again at the next start.
+  Revisit: if real plans keep needing a refused command. Source: #473
 - **Under `run: to-end`, the driver keeps `.plan/RUN-REVIEW.md` current and a
   completed run ends in one `Merge?` per repository: the driver regenerates
   the review after every unit (atomic temp file and rename in its state

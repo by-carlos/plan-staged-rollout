@@ -617,7 +617,7 @@ The class comes from the stage's `gate`: `auto` and `local` are standard,
 `live` and `human` critical, anything else unclear. The local driver freezes
 a critical list at the run's start — the plugin's risk paths, an
 agent-control class (`.claude/`, `.mcp.json`, hook folders, `CLAUDE.md` in
-any folder) and `Critical:` lines from the plan, the repository and the
+any folder, the run's approved command list) and `Critical:` lines from the plan, the repository and the
 owner; [`references/risk-paths.md`](references/risk-paths.md) is the format
 and the only list. It is anchored to the default branch's commit at the start
 and rebuilt from that anchor on every check and on `--resume`, so nothing a
@@ -662,9 +662,20 @@ no servers, and `--setting-sources ""` with the plugin loaded by
 `--plugin-dir`. `--allowedTools` adds to the settings files' allow rules
 rather than replacing them, so a user-level rule would otherwise let an
 issue comment through. Anything not listed is refused: no issue or PR
-comment, no `gh api`, and the PR-landing command is the driver's (above). A
-stage that needs another command is not runnable to the end as it stands.
-The list alone does not hold a post back, because `git` and `python3` can
+comment, no `gh api`, and the PR-landing command is the driver's (above).
+**A plan that needs other commands names them in `.plan/RUN-TOOLS.md`**, and a
+person approves exactly that list, installs included, in a turn of its own:
+at bootstrap, or at the start of a run on a machine that has no approval yet.
+The driver reads the approved list once at the start, keeps it in memory, and
+refuses to start or resume on a list that no longer matches
+(`tools-unapproved`). `gh`, shells, wrappers, network clients and publishing
+commands are refused even when approved. An allowed build tool can still run
+any script in the project, which the approval text says. A stage that finds
+it needs a command not on the list records itself as blocked and names it.
+[`references/run-tools.md`](references/run-tools.md) is the format, the
+refusals and the steps (`scripts/run_tools.py`).
+
+The allow list alone does not hold a post back, because `git` and `python3` can
 start any program, `gh` included. So the session has no GitHub login either:
 it gets a dummy one, and its `gh` is a stand-in that asks the driver
 (`scripts/gh_proxy.py`), which runs reads, this stage's own pull request and

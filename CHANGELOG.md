@@ -10,6 +10,17 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Jira creates that set a custom field are no longer refused.** The adapter
+  put custom fields in `additional_fields`, which Atlassian's create tool no
+  longer has, so with `guard_tracker_creates` on the printed call could not be
+  made as issued. Custom fields now go in the `fields` list, edits and repairs
+  send their fields the same way, and an assignee is sent as `{"id": ...}`.
+- **A create the write guard denies now says why.** It names the hash of the
+  arguments it received and which arguments differ from the closest issued
+  call. The one-use check itself is unchanged.
+
 ### Changed
 
 - **`create-issue` asks fewer and clearer questions.** Questions now come

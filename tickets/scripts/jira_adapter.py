@@ -364,6 +364,12 @@ def result_path(run: Path, name: str) -> Path:
     return run / "results" / f"{name}.json"
 
 
+def field_list(fields: dict) -> list[dict]:
+    """`fields` as createJiraIssue and editJiraIssue take it: a list of
+    {id, value}. Neither has `additional_fields`; both schemas are closed."""
+    return [{"id": fid, "value": value} for fid, value in fields.items()]
+
+
 def create_spec(run: Path, payload: dict) -> dict:
     exp = payload["expected"]
     args = {"cloudId": payload["cloudId"], "projectKey": payload["project"],
@@ -376,15 +382,14 @@ def create_spec(run: Path, payload: dict) -> dict:
     if exp["parent"]:
         args["parent"] = exp["parent"]
     if payload.get("assignee"):
-        args["assignee"] = payload["assignee"]
-    extra = dict(payload["additional_fields"])
-    if extra:
-        args["additional_fields"] = extra
+        args["assignee"] = {"id": payload["assignee"]}
+    if payload["additional_fields"]:
+        args["fields"] = field_list(payload["additional_fields"])
     return spec(run, "create", tool(payload, "create"), args)
 
 
 def edit_spec(run: Path, payload: dict, key: str, fields: dict, name: str) -> dict:
-    args = {"cloudId": payload["cloudId"], "issueIdOrKey": key, "fields": fields}
+    args = {"cloudId": payload["cloudId"], "issueIdOrKey": key, "fields": field_list(fields)}
     if "description" in fields:
         args["contentFormat"] = "markdown"
     return spec(run, name, tool(payload, "edit"), args)

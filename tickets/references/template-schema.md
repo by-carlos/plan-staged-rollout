@@ -66,6 +66,9 @@ it to `true`, a tracker create can only happen at the end of create-issue
   or a `gh api` POST to an issues endpoint from the Bash tool, judged on the
   commands the shell will run (`tickets/scripts/shell_cmd.py`), not on words
   inside quotes or heredocs.
+- a denied `createJiraIssue` says the hash of the arguments it received and
+  which arguments differ from the closest unused issued call, by name and
+  type, never by value.
 - the hook never answers "allow": a call it lets through gets no decision
   from it, so the user's own permission rules still apply.
 

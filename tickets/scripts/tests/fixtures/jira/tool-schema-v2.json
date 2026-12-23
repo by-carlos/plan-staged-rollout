@@ -1,0 +1,44 @@
+{
+  "_source": "Top-level parameter names and types of the Atlassian v2 MCP tools, copied from a snapshot of the live server captured 2026-12-15 (MatthewMaker/lean-atlassian, plugins/lean-atlassian/hooks/mcp-parameters.json). The `fields` entry shape is from the same project's skills/atlassian-mediation/references/jira-writes.md and issue #507. The `required` lists are from an older tools/list capture (2026-11-04, Team-Commonly/commonly, backend/integrations/hostedMcp/atlassian.ts). Refresh it from a session with the connector when Atlassian changes a tool.",
+  "createJiraIssue": {
+    "additionalProperties": false,
+    "required": ["cloudId", "projectKey", "summary", "issueType"],
+    "properties": {
+      "assignToSprint": "string",
+      "assignee": "object",
+      "cloudId": "string",
+      "contentFormat": "string",
+      "description": "string",
+      "fields": "array",
+      "issueType": "string",
+      "labels": "array",
+      "parent": "string",
+      "priority": "string",
+      "projectKey": "string",
+      "summary": "string"
+    }
+  },
+  "editJiraIssue": {
+    "additionalProperties": false,
+    "required": ["cloudId", "issueIdOrKey"],
+    "properties": {
+      "actionSource": "string",
+      "assignee": "object",
+      "cloudId": "string",
+      "contentFormat": "string",
+      "fields": "array",
+      "inlineFileCollection": "array",
+      "inlineFileId": "array",
+      "inlineFileName": "array",
+      "issueIdOrKey": "string",
+      "rankAfterIssue": "string",
+      "rankBeforeIssue": "string",
+      "rankCustomFieldId": "integer",
+      "responseContentFormat": "string"
+    }
+  },
+  "fieldEntry": {
+    "selectors": ["id", "key", "name"],
+    "value": "value"
+  }
+}

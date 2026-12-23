@@ -80,7 +80,8 @@ run, each with what it waits on; the plan is left open, nothing is closed or
 deleted. With blockers the run ends `run-blocked`. `run --resume`, which may
 then be given bare, first sets aside every unfinished stage whose stage
 branch holds commits (an open PR has one too) and that it does not name: an
-earlier driver died with it in flight. Such a run writes one notice to the
+earlier driver died with it in flight. A stage whose branch tip a PR into the
+plan branch already landed is taken as done instead. Such a run writes one notice to the
 events file and to `next` (`notice`): keep the machine awake until the run
 ends. Without the flag every stop above works as it always has.
 
@@ -363,7 +364,9 @@ ALLOWED_TOOLS = (
     "Bash(gh issue view *)", "Bash(gh issue list *)", "Bash(gh auth status *)", "Bash(gh repo view *)",
     "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)",
     "Bash(sort *)", "Bash(diff *)", "Bash(mkdir *)",
-    "Bash(printenv PSR_DRIVER_MERGES)",  # this one variable: who merges the stage PR
+    # One variable each, matched exactly, for the three a stage's instructions read:
+    # who merges the stage PR, the weight check's effort, and whether this is a cloud session.
+    "Bash(printenv PSR_DRIVER_MERGES)", "Bash(printenv CLAUDE_EFFORT)", "Bash(printenv CLAUDE_CODE_REMOTE)",
 )
 EMPTY_MCP = '{"mcpServers":{}}'
 RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes
@@ -2002,6 +2005,7 @@ class Driver:
         self.start_unclear: dict[str, str] = {}
         self.parked: dict[str, dict] = {}
         self.merged: set[str] = set()
+        self.landed: set[str] = set()  # landed under an earlier driver, not yet `done` in the ledger
         self.reviewed = False           # the run's last review is published (before closeout)
         self.conf: dict = {}
         self.approval: dict | None = None  # the approved extra commands, as read at the start (#473)
@@ -2134,7 +2138,7 @@ class Driver:
         """`--resume` under `run: to-end` (D-6): an earlier driver died mid-run.
         Every unfinished stage with a stage branch holding commits -- an open
         PR has one too -- was in flight then, and is set aside as a blocker
-        rather than run over. Stages named by `--resume` are the operator's
+        rather than run over, unless that branch tip already landed. Stages named by `--resume` are the operator's
         pick and run as asked."""
         self.step("looking for stages an earlier run left in flight")
         source.refresh()
@@ -2150,13 +2154,34 @@ class Driver:
                 where = stage_clone(self.repo, self.branch, sid, plan_text, ledger_text)
             except (mr.StageStop, mr.PlanFormatError):
                 continue  # where it lives cannot be told; its own session will say
-            heads = sorted(r.removeprefix("refs/heads/") for r, sha in stage_heads(where, self.branch, sid).items()
-                           if sha != tip)
+            found = {r.removeprefix("refs/heads/"): sha
+                     for r, sha in stage_heads(where, self.branch, sid).items() if sha != tip}
+            heads = sorted(b for b, sha in found.items() if not self.merged_at(where, plan_text, b, sha))
+            if found and not heads:  # a driver merged it and died before a preflight recorded `done`
+                self.landed.add(sid)
+                self.event(f"{sid} is already merged into {self.branch}; not set aside")
             if heads:
                 self.ended.add(sid)
                 self.block("in-flight", f"{sid} was in flight when an earlier run stopped: "
                            f"{', '.join(heads)} holds work no run saw end; finish or discard it "
                            "(its branch and any open PR), then resume the run", stage=sid)
+
+    def merged_at(self, where: Path, plan_text: str | None, branch: str, sha: str) -> bool:
+        """Whether a merged PR into the plan branch has exactly `sha` as the
+        head of `branch`. False whenever that cannot be read."""
+        args = []
+        if where != self.repo:
+            row = next((r for r in mr.parse_repos(plan_text or "") if r["name"] == where.name), None)
+            if row is None:
+                return False
+            args = ["--repo", mr.gh_repo(row)]
+        r = self.gh("pr", "list", *args, "--head", branch, "--base", self.branch, "--state", "merged",
+                    "--json", "headRefOid", "--limit", "20")
+        try:
+            prs = json.loads(r.stdout or "[]") if r.returncode == 0 else []
+        except ValueError:
+            return False
+        return any(pr.get("headRefOid") == sha for pr in prs)
 
     def snapshots(self, source: PlanSource) -> tuple[dict[str, str], dict[str, str]]:
         """The stage files of unfinished stages that hold an issue snapshot
@@ -2658,7 +2683,7 @@ class Driver:
             except PlanError as e:
                 self.halt("no-plan", str(e))
                 continue
-            for sid in self.merged:  # merged by the driver: the next preflight records `done`
+            for sid in self.merged | self.landed:  # merged by a driver: the next preflight records `done`
                 if ledger.get(sid, {}).get("status") not in CLOSED:
                     ledger[sid] = {"status": "done", "result": "stage PR merged by the driver"}
             by_id = {s["id"]: s for s in stages}

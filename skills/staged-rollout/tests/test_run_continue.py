@@ -17,6 +17,7 @@ import json
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_plan_run_local import LoopBase, prl
 
@@ -120,6 +121,7 @@ class ResumeInFlight(LoopBase):
                               "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "wip"],
                              check=True, capture_output=True, text=True).stdout.strip()
         self.git("branch", "plan-demo-s2", sha)
+        self.sha = sha
 
     def test_resume_sets_the_in_flight_stage_aside(self):
         line, state = self.drive(resume=[""])
@@ -129,6 +131,18 @@ class ResumeInFlight(LoopBase):
         self.assertEqual([(b["id"], b["outcome"]) for b in state["final"]["blocked"]], [("S2", "in-flight")])
         self.assertIn("plan-demo-s2", state["final"]["blocked"][0]["message"])
         self.assertEqual([e["id"] for e in state["final"]["not_run"]], ["S4"])
+
+    def test_a_stage_that_already_landed_is_not_set_aside(self):
+        def gh(_driver, *args):
+            prs = [{"headRefOid": self.sha}] if "merged" in args and "plan-demo-s2" in args else []
+            return subprocess.CompletedProcess(args, 0, json.dumps(prs), "")
+
+        with mock.patch.object(prl.Driver, "gh", gh):
+            line, state = self.drive(resume=[""])
+        self.assertTrue(line.startswith("STATUS: plan-complete"), line)
+        self.assertEqual(state["final"]["blocked"], [])
+        self.assertNotIn("S2", dict(self.outcomes(state)))  # not run a second time
+        self.assertIn("S4", dict(self.outcomes(state)))  # what waited on it runs
 
     def test_a_stage_named_by_resume_runs_as_asked(self):
         line, state = self.drive(resume=["S2"])

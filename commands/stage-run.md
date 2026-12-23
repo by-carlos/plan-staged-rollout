@@ -25,6 +25,14 @@ line (`merge`) or becomes `blocked` + runbook (the `staged-rollout` skill,
 where that runbook is committed). Without the token, nothing changes —
 every gate and offer below works exactly as it always has.
 
+Under `--unattended`, a session that may run only listed commands refuses
+anything else. Read each environment variable as a command of its own
+(`printenv CLAUDE_EFFORT`, `printenv CLAUDE_CODE_REMOTE`, `printenv
+PSR_DRIVER_MERGES`): never several names in one, never chained to another
+command. **A refused command is not by itself a stop:** run its parts one at
+a time, or read the files with the file tools, and stop only when a step the
+protocol needs is itself refused.
+
 A second token, **`--runner local`**, comes only after `--unattended`: the
 session was launched by `/plan-run-local`'s driver, a process on this same
 machine. Strip it too. It changes exactly one thing, in step 3's gate check:

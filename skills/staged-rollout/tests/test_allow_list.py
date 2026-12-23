@@ -17,6 +17,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -98,6 +99,13 @@ class LaunchArguments(unittest.TestCase):
         self.assertNotIn("Bash", prl.ALLOWED_TOOLS)  # a bare Bash would allow every command
         for wrapper in ("timeout", "xargs", "find", "env", "sh", "bash"):  # each runs any command
             self.assertNotIn(f"Bash({wrapper} *)", prl.ALLOWED_TOOLS)
+
+    def test_every_variable_a_stage_is_told_to_read_is_allowed(self):
+        text = (prl.PLUGIN_ROOT / "commands" / "stage-run.md").read_text(encoding="utf-8")
+        named = set(re.findall(r"printenv\s+([A-Z_]+)", text))
+        self.assertLessEqual({"CLAUDE_EFFORT", "CLAUDE_CODE_REMOTE", "PSR_DRIVER_MERGES"}, named)
+        for name in named:
+            self.assertIn(f"Bash(printenv {name})", prl.ALLOWED_TOOLS)
 
     def test_opening_line_check_expects_dont_ask(self):
         conf = prl.to_end_conf(prl.settings({}))

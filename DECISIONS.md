@@ -779,7 +779,10 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   `git` can start any program: the next entry closes that. Revisit: if Claude
   Code gains a mode where `--allowedTools` replaces every other allow rule.
   Commands a project needs beyond the list: the entry on `RUN-TOOLS.md`,
-  below. Source: plan `run-to-end`, D-5
+  below. The list also holds an exact `printenv` entry for each variable the
+  plugin's own instructions tell a session to read: a real run ended at its
+  final review because reading the effort was refused. Source: plan
+  `run-to-end`, D-5; #468
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status
@@ -839,7 +842,11 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   closeout alone (nothing readable while the run is going); closeout asking
   the merge (a headless session cannot ask). Revisit: if the per-unit push
   noise is unwelcome on the plan branch, or `/plan-close` becomes invocable
-  by a session. Source: plan `run-to-end`, D-7
+  by a session. A real driver-started closeout passed on 2026-12-23 (a
+  throwaway repository, one stage and the final review, after the read above
+  was allowed): closeout finished, the run review was in the final PR body as
+  generated, and the queued comment was still unposted before the merge yes.
+  Source: plan `run-to-end`, D-7; #468
 - **Under `run: to-end`, a stage may take a default on a question that touches
   no frozen decision, risk path or shared contract, and may build two variants
   only when the choice is decided by looking, both fit behind one switch or as

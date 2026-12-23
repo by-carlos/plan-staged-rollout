@@ -124,6 +124,14 @@ CARD_HEADING = {"default": "Default", "side": "Side by side"}
 # A question of one of these kinds is never defaulted (D-9): it stays a block.
 HARD_STOPS = ("frozen-decision", "risk-path", "shared-contract")
 REJECTED = "Rejected card"
+# What to do before resuming a stage whose session ended with nothing written on
+# its behalf, or short of `done`: such a stage left no runbook that says it.
+BEFORE_RESUMING = {
+    "stage-dead": "find out why its session ended (the last lines of its log) and put that right.",
+    "stage-stopped": "if its pull request into the plan branch is open, its checks pass and only the merge is "
+                     "missing, merge it; otherwise put right what stopped the stage (the last lines of its log).",
+}
+BEFORE_LINE = "Before you resume"
 PUSH_TRIES = 3
 # Review findings and the one fix round (D-11). The rework limit is D-10's.
 PLAN_DIR = ".plan"
@@ -197,6 +205,17 @@ def last_record(f: dict, sid: str) -> dict:
     return out
 
 
+def log_place(record: dict) -> str:
+    """Where a stage's session log is, for a reader of a file that lands in a
+    pull request: the path inside the clone's git folder (the driver's
+    `state_dir()`), never the machine's own path. '' when no log is there."""
+    log = record.get("log")
+    if not log or not Path(log).is_file():
+        return ""
+    return (f"the session's log, `{'/'.join(Path(log).parts[-3:])}` in the clone's git folder on the machine that "
+            "ran the plan (`git rev-parse --git-common-dir` prints that folder); resuming the stage overwrites it")
+
+
 # --- decision cards --------------------------------------------------------------
 
 def may_default(touches: str) -> bool:
@@ -263,7 +282,8 @@ def rejected(f: dict, sid: str, card: dict) -> list[str]:
 
 def card_errors(review: str) -> list[str]:
     """The card rule over a rendered review: every blocker and default has a
-    where-to-look line, every side-by-side the whole card. One line per miss."""
+    where-to-look line, a dead or stopped stage also what to do before
+    resuming, every side-by-side the whole card. One line per miss."""
     needs = {
         TITLES["blockers"]: ("Where to look",),
         TITLES["defaults"]: ("Where to look",),
@@ -286,7 +306,10 @@ def card_errors(review: str) -> list[str]:
         if lines[0].startswith(f"- **{REJECTED}"):
             errors.append(label)
             continue
-        for need in needs[where]:
+        need_here = needs[where]
+        if where == TITLES["blockers"] and re.search(rf"\*\* — ({'|'.join(BEFORE_RESUMING)}):", lines[0]):
+            need_here = (*need_here, BEFORE_LINE)
+        for need in need_here:
             if not any(re.match(rf"\s+- {need}\b[^:]*:\s*\S", x) for x in lines[1:]):
                 errors.append(f"{label} -- no `{need}` line")
         if where == TITLES["side_by_side"] and not re.search(
@@ -432,10 +455,19 @@ def blockers(f: dict) -> list[str]:
     for b in final["blocked"]:
         sid = b["id"]
         unit = parked.get(sid, {})
-        where = unit.get("pr") or unit.get("where") or last_record(f, sid).get("pr") or ""
+        record = last_record(f, sid)
+        where = unit.get("pr") or unit.get("where") or record.get("pr") or ""
         look = where or f"`.plan/LEDGER.md` › notes of {sid}, and `.plan/BLOCKED.md` › {sid} if present"
+        before = BEFORE_RESUMING.get(b["outcome"])
+        log = log_place(record) if before else ""
+        if log and not where and b["outcome"] == "stage-dead":  # it wrote no notes and no block
+            look = log
+        elif log:
+            look += f"; {log}"
         lines.append(f"- **{name_of(f, sid)}** — {b['outcome']}: {b['message']}")
         lines.append(f"  - Where to look: {look}")
+        if before:
+            lines.append(f"  - {BEFORE_LINE}: {before}")
     waiting = [e for e in final.get("not_run", []) if e.get("waits_on")]
     if waiting:
         lines.append("")

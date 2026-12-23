@@ -481,8 +481,11 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 - **A stopped or dead local stage's halt text carries the stage session's
   last words; the orchestrator relays them and still never opens a stage's
   log or transcript.** — the driver already keeps the final message, capped
-  at 500 characters, so the run can say what happened without its context
-  growing. Its merge question adds resuming the stage as a `start_session`
+  at 500 characters (cut after a whole word and marked), so the run can say
+  what happened without its context growing. The run review's card for such a
+  stage is read by a person, so it names the log, by its path inside the git
+  folder since the review lands in a pull request, and says what to do before
+  resuming. Its merge question adds resuming the stage as a `start_session`
   card, never in the orchestrator's session (the fresh-session rule). That
   question recommends the merge only on evidence that the stage finished
   and only its merge is missing: an open PR, every check passed, no

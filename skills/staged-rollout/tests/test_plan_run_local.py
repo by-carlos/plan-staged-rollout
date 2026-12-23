@@ -763,7 +763,7 @@ FAKE = textwrap.dedent('''\
     if trace:
         open(trace, "a").write("end " + repr(time.time()) + "\\n")
     print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
-                      "result": "stage " + stage + " " + mode, "session_id": "fake-" + stage}), flush=True)
+                      "result": os.environ.get("FAKE_RESULT") or "stage " + stage + " " + mode, "session_id": "fake-" + stage}), flush=True)
 ''')
 
 
@@ -777,6 +777,25 @@ class LastWordsTest(unittest.TestCase):
     def test_none_left(self):
         for empty in (None, "", "  \n"):
             self.assertEqual(prl.last_words(empty), "; its session left no final message")
+
+    def test_a_long_message_is_cut_after_a_whole_word_and_says_so(self):
+        for text in ("word " * 200, "The merge\nwas  refused because of " + "checks, " * 100,
+                     "a" * (prl.FINAL_MESSAGE_CAP - len(prl.SHORTENED)) + " bb " + "c" * 40, "a" * 480 + " bbbbb " + "c" * 40):
+            cut = prl.shortened(text)
+            self.assertLessEqual(len(cut), prl.FINAL_MESSAGE_CAP)
+            self.assertTrue(cut.endswith(prl.SHORTENED), cut[-40:])
+            kept = cut[:-len(prl.SHORTENED)]
+            self.assertTrue(text.startswith(kept))
+            self.assertTrue(text[len(kept)].isspace(), f"cut inside a word: {cut[-40:]!r}")
+
+    def test_a_message_that_fits_is_left_alone(self):
+        for text in ("", "Merge is yours.", "x" * prl.FINAL_MESSAGE_CAP):
+            self.assertEqual(prl.shortened(text), text)
+
+    def test_one_word_longer_than_the_cap_is_cut_and_marked(self):
+        cut = prl.shortened("x" * 2000)
+        self.assertEqual(len(cut), prl.FINAL_MESSAGE_CAP)
+        self.assertTrue(cut.startswith("xxx") and cut.endswith(prl.SHORTENED))
 
 
 class LoopBase(unittest.TestCase):

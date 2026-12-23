@@ -26,6 +26,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **The run review says how to act on a stage that died or stopped short.**
+  Its card pointed at notes nobody had written and gave the resume command
+  without saying what to do first. It now names the session's log, by its path
+  inside the clone's git folder, and what to check before resuming. A
+  session's last message that is too long to keep whole ends on a whole word
+  and says `[shortened]`, in the review and in the driver's status line.
 - **Stage time estimates now settle on measured times.** `estimates.py
   calibrate` compared past times with estimates that had already been scaled,
   so each plan's factor corrected the last plan's and estimates stayed several

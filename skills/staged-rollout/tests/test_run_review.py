@@ -76,6 +76,44 @@ class Render(unittest.TestCase):
         self.assertIn("/plan-run-local", block)
         self.assertIn("Dependent (S1) (waits on S0)", block)
 
+    def stopped_card(self, outcome, **record):
+        """The blocker card of S0, stopped with `outcome`, and the review it is in."""
+        facts = self.facts(records=[{"id": "S0", **record}])
+        facts["final"]["blocked"] = [{"id": "S0", "outcome": outcome, "message": "S0 ended"}]
+        text = rr.render(facts)
+        return text.split("## Blockers", 1)[1].split("\n## ", 1)[0], text
+
+    def test_a_pull_request_is_named_beside_the_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "plan-run-local" / "demo" / "S0.jsonl"
+            log.parent.mkdir(parents=True)
+            log.write_text("{}\n", encoding="utf-8")
+            card, text = self.stopped_card("stage-stopped", log=str(log), pr="https://github.com/o/r/pull/7")
+            self.assertIn("Where to look: https://github.com/o/r/pull/7; the session's log, "
+                          "`plan-run-local/demo/S0.jsonl`", card)
+            self.assertNotIn(tmp, text)
+
+    def test_a_log_that_is_gone_is_not_named(self):
+        for outcome in rr.BEFORE_RESUMING:
+            card, text = self.stopped_card(outcome, log="/gone/plan-run-local/demo/S0.jsonl")
+            self.assertNotIn("the session's log", card)
+            self.assertIn("Where to look: `.plan/LEDGER.md`", card)
+            self.assertIn(rr.BEFORE_LINE, card)
+            self.assertEqual(rr.card_errors(text), [])
+
+    def test_the_other_blockers_keep_their_card(self):
+        for outcome in ("stage-blocked", "parked", "in-flight", "stage-location"):
+            card, text = self.stopped_card(outcome, log=__file__)
+            self.assertNotIn("the session's log", card)
+            self.assertNotIn(rr.BEFORE_LINE, card)
+            self.assertEqual(rr.card_errors(text), [])
+
+    def test_the_card_rule_wants_what_to_do_before_resuming(self):
+        _card, text = self.stopped_card("stage-dead")
+        without = "\n".join(x for x in text.splitlines() if rr.BEFORE_LINE not in x)
+        self.assertEqual(len(rr.card_errors(without)), 1)
+        self.assertIn("no `Before you resume` line", rr.card_errors(without)[0])
+
     def test_not_verified_and_queued_full_text(self):
         text = rr.render(self.facts())
         self.assertIn("**Independent (S2)** — the ledger records it verified `no`", text)
@@ -199,6 +237,24 @@ class DriverReview(LoopBase):
         self.assertEqual(first, "## Blockers")
         self.assertIn("Blocker (S0)", text.split("## What was built")[0])
         self.assertIn("/plan-run-local", text)
+
+    def test_a_dead_or_stopped_stage_names_a_log_that_exists_and_what_to_do(self):
+        long = "I could not finish because " + "the checks failed " * 60
+        for mode, outcome in (("crash", "stage-dead"), ("stop", "stage-stopped")):
+            with self.subTest(outcome):
+                _line, state = self.drive({"FAKE_MODE": mode, "FAKE_STAGE": "S0", "FAKE_RESULT": long})
+                self.assertEqual(state["final"]["blocked"][0]["outcome"], outcome)
+                text = self.review()
+                card = text.split("## Blockers", 1)[1].split("\n## ", 1)[0]
+                inside = card.split("the session's log, `", 1)[1].split("`", 1)[0]
+                self.assertEqual(inside, "plan-run-local/demo/S0.jsonl")
+                self.assertTrue((self.repo / ".git" / inside).is_file())
+                self.assertNotIn(str(self.repo), text)  # the review lands in a pull request
+                self.assertEqual(".plan/BLOCKED.md" in card, outcome == "stage-stopped")
+                self.assertIn(f"  - Before you resume: {rr.BEFORE_RESUMING[outcome]}", card)
+                self.assertRegex(card, r"(the|checks|failed) … \[shortened\]\"")
+                self.assertEqual(rr.card_errors(text), [])
+                subprocess.run(["git", "-C", str(self.repo), "checkout", "-q", "--", ".plan"], check=True)
 
     def test_a_watch_plan_writes_no_review(self):
         (self.repo / ".plan" / "PLAN.md").write_text(TO_END_PLAN.replace("`run: to-end` · ", ""), encoding="utf-8")

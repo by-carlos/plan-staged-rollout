@@ -14,6 +14,11 @@ that list, anchors it, and answers the two questions the local driver asks:
   `git diff --no-renames --name-status <merge-base>..<head>`, so a rename
   shows as a delete of the old path plus an add of the new one, and a
   file-mode change (`M`) or a symlink replacing a file (`T`) is listed too.
+  One change to a listed file is let through (#527): the final review adding
+  the decisions pointer line, and nothing else, to a `CLAUDE.md` or an
+  `AGENTS.md` (`pointer_only()`). The caller says it is the final review.
+  `pointer` writes that line, so its wording cannot drift from what is let
+  through.
 
 The list has four sources (the format is `references/risk-paths.md`):
 
@@ -34,7 +39,8 @@ builds the list again from that record, reading the repository's own
 on `--resume`, so neither a moved default branch nor a stage that edits a
 `Critical:` line changes the list mid-run.
 
-Standard library only. Exit codes when run as a script: 0 printed, 2 failure.
+Standard library only. Exit codes when run as a script: 0 printed, 2 failure;
+`pointer`: 0 written or already there, 3 when a person has to add the line.
 """
 
 from __future__ import annotations
@@ -42,6 +48,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -56,6 +63,16 @@ CRITICAL_RE = re.compile(r"^\s*(?:[-*]\s+)?Critical:\s*(.*)$")
 SOURCES = {"risk": "the plugin's risk paths", "agent": "the agent-control class",
            "plan": "the plan's `Critical:` line", "repo": "the repository's `Critical:` line",
            "owner": "the owner's `Critical:` line"}
+# The decisions pointer line (`references/decisions-format.md`, *The pointer
+# line*; a test holds the two together). Kept here, not read from that file, so
+# a file edited during a run cannot change what the driver lets through.
+POINTER_LINE = ("- **Decisions in force live in [`{doc}`]({doc}).** Read the area covering a path before changing "
+                "it, and add or edit an entry in the same pull request when a change settles something future work "
+                "must respect.")
+POINTER_FILES = ("CLAUDE.md", "AGENTS.md")
+DOC_RE = r"[A-Za-z0-9._/-]+"  # plain relative paths only: no web address, no words
+POINTER_RE = re.compile(re.escape(POINTER_LINE).replace(re.escape("{doc}"), f"(?P<doc>{DOC_RE})", 1)
+                        .replace(re.escape("{doc}"), "(?P=doc)").encode())
 
 
 class CriticalError(Exception):
@@ -235,17 +252,18 @@ def load_anchor(path: Path) -> dict | None:
 
 # --- classing ------------------------------------------------------------------
 
-def match(path: str, frozen: dict) -> dict | None:
-    """The first list entry a path falls under, or None. Risk-path areas skip
-    the *never* exclusions (docs, tests, lockfiles); agent-control patterns
-    and `Critical:` lines do not."""
+def every_match(path: str, frozen: dict) -> list[dict]:
+    """Every list entry a path falls under, in the list's order. Risk-path
+    areas skip the *never* exclusions (docs, tests, lockfiles); agent-control
+    patterns and `Critical:` lines do not."""
     excluded = any(matches(path, n) for n in frozen.get("never", []))
-    for entry in frozen["entries"]:
-        if entry["source"] == "risk" and excluded:
-            continue
-        if matches(path, entry["pattern"]):
-            return entry
-    return None
+    return [e for e in frozen["entries"]
+            if not (e["source"] == "risk" and excluded) and matches(path, e["pattern"])]
+
+
+def match(path: str, frozen: dict) -> dict | None:
+    """The first list entry a path falls under, or None (`every_match()`)."""
+    return next(iter(every_match(path, frozen)), None)
 
 
 def why(path: str, entry: dict) -> str:
@@ -267,28 +285,134 @@ def classify(gate: str | None, paths: list[str], frozen: dict) -> dict:
     return {"class": "standard", "why": f"gate `{gate}`"}
 
 
+# --- the decisions pointer line -------------------------------------------------
+
+def _lines(data: bytes) -> list[bytes]:
+    """The lines as git counts them, each with its line break."""
+    return re.findall(rb"[^\n]*\n|[^\n]+", data)
+
+
+def pointer_doc(line: bytes) -> str | None:
+    """The document a pointer line names, or None when `line` is not exactly
+    that line (its line break aside)."""
+    m = POINTER_RE.fullmatch(line.removesuffix(b"\n").removesuffix(b"\r"))
+    return m["doc"].decode() if m else None
+
+
+def added_pointer(before: bytes | None, after: bytes) -> str | None:
+    """The document named by the pointer line when adding that one line is all
+    that turned `before` (None: no file) into `after`; else None. A line above
+    it that gained a line break was changed, so that is None too."""
+    old, new = _lines(before or b""), _lines(after)
+    if len(new) != len(old) + 1 or any(pointer_doc(x) for x in old):
+        return None
+    at = next((i for i, x in enumerate(old) if new[i] != x), len(old))
+    return pointer_doc(new[at]) if new[at + 1:] == old[at:] else None
+
+
+def _file_at(repo: Path, commit: str, path: str) -> tuple[str, bytes] | None:
+    """(mode, content) of a path at a commit, or None when it is not a plain
+    file there (missing, a symlink, a folder, a submodule)."""
+    row = _git(repo, "ls-tree", "--full-tree", "-z", commit, "--", path).stdout.split("\0")[0]
+    mode, _, rest = row.partition(" ")
+    if mode not in ("100644", "100755") or row.partition("\t")[2] != path:
+        return None
+    r = subprocess.run(["git", "-C", str(repo), "cat-file", "blob", rest.split()[1]], check=False,
+                       capture_output=True, timeout=120)
+    return (mode, r.stdout) if r.returncode == 0 else None
+
+
+def pointer_only(repo: Path, base: str, head: str, status: str, path: str, frozen: dict) -> bool:
+    """Whether the change to `path` between the commits `base` and `head` is
+    the decisions pointer line and nothing else. Only for a file the list holds
+    solely as a `CLAUDE.md` or an `AGENTS.md`: a `Critical:` line naming it, or
+    a folder pattern such as `.claude/`, still holds it. The document the line
+    names has to be a file in the repository."""
+    if not all(e["source"] == "agent" and e["pattern"] in POINTER_FILES for e in every_match(path, frozen)):
+        return False
+    after = _file_at(repo, head, path)
+    if after is None or status not in ("A", "M"):
+        return False
+    before = _file_at(repo, base, path) if status == "M" else ("100644", None)
+    if before is None or before[0] != after[0]:
+        return False
+    doc = added_pointer(before[1], after[1])
+    if doc is None:
+        return False
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(path), doc))
+    return not doc.startswith("/") and _file_at(repo, head, target) is not None
+
+
+def write_pointer(repo: Path, rel: str, doc: str) -> str:
+    """Add the pointer line to the instructions file `rel`, naming the
+    decisions document `doc` (both relative to the repository's root), and say
+    what was done. Refuses, changing nothing, wherever the driver would not let
+    the change through."""
+    path, name = repo / rel, posixpath.basename(rel)
+    for given in (rel, doc):
+        if given.startswith("/") or ".." in given.split("/") or Path(given).is_absolute():
+            raise CriticalError(f"give {given} as a path from the repository's root")
+    if name not in POINTER_FILES:
+        raise CriticalError(f"{rel} is not a {' or an '.join(POINTER_FILES)}; add the line by hand")
+    if path.is_symlink():
+        raise CriticalError(f"{rel} is a symlink; name the file it points at")
+    if not (repo / doc).is_file():
+        raise CriticalError(f"there is no {doc} in the repository to point at")
+    shown = posixpath.relpath(doc, posixpath.dirname(rel) or ".")
+    if not re.fullmatch(DOC_RE, shown):
+        raise CriticalError(f"the path {shown} holds characters the line may not carry")
+    before = path.read_bytes() if path.exists() else None
+    lines = _lines(before or b"")
+    if any(pointer_doc(x) for x in lines):
+        return f"{rel} already carries the pointer line"
+    eol = b"\r\n" if lines and lines[0].endswith(b"\r\n") else b"\n"
+    at = len(lines)
+    if lines and not lines[-1].endswith(b"\n"):  # appending would change the last line: go to the top
+        if lines[0].startswith(b"---"):
+            raise CriticalError(f"{rel} opens with front matter and its last line has no line break; "
+                                "a person adds the line")
+        at = 1 if lines[0].startswith(b"#") and len(lines) > 1 else 0
+    lines.insert(at, POINTER_LINE.format(doc=shown).encode() + eol)
+    after = b"".join(lines)
+    if added_pointer(before, after) != shown:
+        raise CriticalError(f"the line could not be added to {rel} without changing another; a person adds it")
+    path.write_bytes(after)
+    return f"added the pointer line to {rel}, naming {shown}"
+
+
+# --- the diff check ---------------------------------------------------------------
+
+def merge_base(repo: Path, base: str, head: str) -> str:
+    mb = _git(repo, "merge-base", base, head)
+    if mb.returncode != 0 or not mb.stdout.strip():
+        raise CriticalError(f"no merge base between {base} and {head}: {mb.stderr.strip()[:200]}")
+    return mb.stdout.strip()
+
+
 def diff_paths(repo: Path, base: str, head: str) -> list[tuple[str, str]]:
     """(status, path) for every path the head changed since its merge base with
     `base`: `git diff --no-renames --name-status`, so renames are a delete plus
     an add, and mode and type changes are listed."""
-    mb = _git(repo, "merge-base", base, head)
-    if mb.returncode != 0 or not mb.stdout.strip():
-        raise CriticalError(f"no merge base between {base} and {head}: {mb.stderr.strip()[:200]}")
-    r = _git(repo, "diff", "--no-renames", "--name-status", "-z", mb.stdout.strip(), head)
+    r = _git(repo, "diff", "--no-renames", "--name-status", "-z", merge_base(repo, base, head), head)
     if r.returncode != 0:
         raise CriticalError(f"git diff {base}..{head} failed: {r.stderr.strip()[:200]}")
     tokens = [t for t in r.stdout.split("\0") if t]
     return [(tokens[i], tokens[i + 1]) for i in range(0, len(tokens) - 1, 2)]
 
 
-def check_diff(repo: Path, base: str, head: str, frozen: dict) -> dict:
+def check_diff(repo: Path, base: str, head: str, frozen: dict, final_review: bool = False) -> dict:
     """{"paths": [(status, path)], "matches": [{"path", "status", "pattern",
-    "source"}], "line": str}: the one result line names the first match."""
+    "source"}], "line": str}: the one result line names the first match. With
+    `final_review`, a file that only gained the decisions pointer line is no
+    match, and the line names it (`pointer_only()`)."""
     paths = diff_paths(repo, base, head)
-    found = []
+    since = merge_base(repo, base, head) if final_review else ""
+    found, pointed = [], []
     for status, path in paths:
         entry = match(path, frozen)
-        if entry:
+        if entry and final_review and pointer_only(repo, since, head, status, path, frozen):
+            pointed.append(path)
+        elif entry:
             found.append({"path": path, "status": status, **entry})
     if found:
         first = found[0]
@@ -297,6 +421,8 @@ def check_diff(repo: Path, base: str, head: str, frozen: dict) -> dict:
                 f"{more}; not merged")
     else:
         line = f"diff check: no frozen critical path among {len(paths)} changed path(s)"
+        if pointed:
+            line += f", bar the decisions pointer line added to {', '.join(f'`{p}`' for p in pointed)}"
     return {"paths": paths, "matches": found, "line": line}
 
 
@@ -311,8 +437,19 @@ def main(argv: list[str] | None = None) -> int:
     diff.add_argument("--plan", help="the plan's PLAN.md")
     diff.add_argument("--base", required=True)
     diff.add_argument("--head", required=True)
+    point = sub.add_parser("pointer", help="add the decisions pointer line to an agent instructions file")
+    point.add_argument("--repo", default=".")
+    point.add_argument("--file", required=True, help="the CLAUDE.md or AGENTS.md, from the repository's root")
+    point.add_argument("--doc", default="DECISIONS.md", help="the decisions document, from the repository's root")
     args = p.parse_args(argv)
     repo = Path(args.repo).resolve()
+    if args.cmd == "pointer":
+        try:
+            print(write_pointer(repo, Path(args.file).as_posix(), Path(args.doc).as_posix()))
+        except (CriticalError, OSError) as e:
+            print(f"critical-paths: {e}", file=sys.stderr)
+            return 3
+        return 0
     try:
         plan = _read(Path(args.plan)) if args.plan else None
         frozen = rebuild(repo, anchor(repo, plan, dict(os.environ)))

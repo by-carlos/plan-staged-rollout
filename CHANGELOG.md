@@ -24,8 +24,20 @@ elsewhere. See 0.4.0 for the split.
   approved build tool can run any script in your project, which the question
   says. Plans that need nothing extra are asked nothing.
 
+### Changed
+
+- **A run to the end now protects `AGENTS.md` as it does `CLAUDE.md`.** A
+  stage that changes an `AGENTS.md`, in any folder, is left for a person to
+  merge. Until now only `CLAUDE.md` was held.
+
 ### Fixed
 
+- **A plan that runs to the end no longer stops at its own final review over
+  one line.** That review adds a line to the project's `CLAUDE.md` or
+  `AGENTS.md` saying where decisions are kept, and the run held any change to
+  the file for a person. The driver now merges exactly that line, written by a
+  script, from the final review only. Any other change to either file is still
+  held, and so is this one when a `Critical:` line of yours names the file.
 - **The run review says how to act on a stage that died or stopped short.**
   Its card pointed at notes nobody had written and gave the resume command
   without saying what to do first. It now names the session's log, by its path

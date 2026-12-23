@@ -3524,7 +3524,7 @@ class Driver:
         self.step(f"checking {sid}'s diff against the frozen critical list")
         try:  # rebuilt from the anchor on every check, never from the default branch's tip
             frozen = cp.rebuild(clone, cp.load_anchor(at["anchor"]) or {})
-            checked = cp.check_diff(clone, f"{prefix}{self.branch}", head, frozen)
+            checked = cp.check_diff(clone, f"{prefix}{self.branch}", head, frozen, final_review=sid == REVIEW_ID)
         except (cp.CriticalError, OSError, subprocess.SubprocessError) as e:
             return f"the diff check could not run: {e}"
         record["diff_check"] = checked["line"]

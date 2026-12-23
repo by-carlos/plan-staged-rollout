@@ -38,8 +38,8 @@ point here rather than keeping their own copy.
 Files that steer the agent itself. They are not a tier trigger, but a run
 to the end treats them as critical whatever the stage, the docs and
 tests exclusion included: `.claude/` (in any folder), `.mcp.json`, hook
-folders (`hooks/`, `.githooks/`, `.husky/`), `CLAUDE.md` in any folder, and the
-run's approved command list (`.plan/RUN-TOOLS.md`).
+folders (`hooks/`, `.githooks/`, `.husky/`), `CLAUDE.md` and `AGENTS.md` in
+any folder, and the run's approved command list (`.plan/RUN-TOOLS.md`).
 A skill's SKILL.md is deliberately not one: this plugin's own runs edit it.
 Every backticked text in this section is read as a pattern.
 
@@ -59,6 +59,15 @@ list is exactly:
 file name in any folder (`*.sql`, `CLAUDE.md`); any other pattern is a path
 glob that may start in any folder, or only at the repository root when it
 starts with `/`. `*` stops at `/`, `**` does not.
+
+**The one change let through.** The final review (`SF`) may add the decisions
+pointer line (`decisions-format.md`, *The pointer line*) to a `CLAUDE.md` or an
+`AGENTS.md`, and the driver still merges it: only when that one line is the
+file's whole change, or a new file's whole content, and it names a document
+that exists in the repository. The line's wording is fixed; `critical_paths.py
+pointer` writes it. Any other change to either file, the same line from
+another stage, or a file that a `Critical:` line or a folder pattern such as
+`.claude/` also covers, is held like the rest.
 
 **The `Critical:` line.** One line, starting `Critical:`, listing backticked
 patterns and, after them, the reason in prose:

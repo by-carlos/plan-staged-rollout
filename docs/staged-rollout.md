@@ -501,8 +501,9 @@ merging that PR is the approval. The stage records the list under
 `#### Kept decisions` in its ledger notes.
 
 It then updates the README (or the module's own doc), adds one line to
-`CLAUDE.md` so agents read `DECISIONS.md` before changing a covered path, and
-runs a **cold-reader check**: a subagent that sees only the repo, never
+`CLAUDE.md` or `AGENTS.md` so agents read `DECISIONS.md` before changing a
+covered path (the one change to those files that a plan running to the end
+merges without you), and runs a **cold-reader check**: a subagent that sees only the repo, never
 `.plan/`, tries to answer how to test it, where something lives and why it
 was built that way. Every miss is fixed and asked again.
 

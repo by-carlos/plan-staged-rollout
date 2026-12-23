@@ -779,6 +779,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   a list read live from the default branch (a mid-run edit would move it).
   Revisit: if real runs park stages for paths that were never risky. Source:
   plan `run-to-end`, D-4; #466
+- **One change to an agent-control file merges without a person: the final
+  review of a `run: to-end` plan adding the decisions pointer line to a
+  `CLAUDE.md` or an `AGENTS.md`, when that line, written by
+  `critical_paths.py pointer` and naming a document in the repository, is the
+  file's whole change. Both files stay in the class, a `Critical:` line or a
+  protected folder that covers one still holds it, and anything wider needs a
+  new approval from the maintainer.** — without it every project lacking the
+  line stops one step before its closeout. The wording is a constant in the
+  script, not read from the format file, so nothing edited during a run moves
+  what is let through. Rejected: leaving the line for a person at the merge (a
+  manual step per project); taking `CLAUDE.md` out of the class (a stage could
+  then rewrite the instructions that steer the next one). Revisit: if a run is
+  held over another line it was told to write. Source: #527
 - **Under `run: to-end`, a stage session is launched on an allow list and
   posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
   file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,

@@ -61,7 +61,7 @@ class Patterns(unittest.TestCase):
         parsed = cp.parse_risk_paths(RISK_TEXT)
         self.assertIn(".github/workflows/", parsed["risk"])
         self.assertEqual(parsed["agent"], [".claude/", ".mcp.json", "hooks/", ".githooks/", ".husky/",
-                                           "CLAUDE.md", ".plan/RUN-TOOLS.md"])
+                                           "CLAUDE.md", "AGENTS.md", ".plan/RUN-TOOLS.md"])
         self.assertIn("*.md", parsed["never"])
 
     def test_a_file_without_agent_control_is_refused(self):
@@ -71,7 +71,8 @@ class Patterns(unittest.TestCase):
     def test_agent_control_paths_match(self):
         f = frozen()
         for path in (".claude/settings.json", "sub/.claude/agents/x.md", ".mcp.json",
-                     "hooks/session-start", "pkg/CLAUDE.md", "CLAUDE.md", ".husky/pre-commit"):
+                     "hooks/session-start", "pkg/CLAUDE.md", "CLAUDE.md", "AGENTS.md", "pkg/sub/AGENTS.md",
+                     ".husky/pre-commit"):
             entry = cp.match(path, f)
             self.assertIsNotNone(entry, path)
             self.assertEqual(entry["source"], "agent", path)
@@ -188,6 +189,207 @@ class DiffCheck(RepoBase):
         result = self.branch_check(lambda: self.write("app.py", "print('app 2')\n"))
         self.assertEqual(result["matches"], [])
         self.assertIn("no frozen critical path", result["line"])
+
+
+class PointerLine(RepoBase):
+    """The one change to an agent instructions file a final review may land:
+    the decisions pointer line and nothing else (#527)."""
+    LINE = cp.POINTER_LINE.format(doc="DECISIONS.md") + "\n"
+    UP = cp.POINTER_LINE.format(doc="../DECISIONS.md") + "\n"  # from a folder one level down
+    TEXT = "# Agents\n\nRun the tests.\n\n- Keep it short.\n"
+
+    def setUp(self):
+        super().setUp()
+        self.write("DECISIONS.md", "# Decisions\n")
+        self.write("docs/adr.md", "# ADRs\n")
+        for rel in cp.POINTER_FILES:
+            self.write(rel, self.TEXT)
+        self.commit("instructions")
+        self.n = 0
+
+    def checked(self, change, final_review=True, **frozen_from):
+        """`check_diff` over a branch holding `change`, cut from main."""
+        self.n += 1
+        name = f"work-{self.n}"
+        run_git(self.repo, "checkout", "-q", "-b", name)
+        change()
+        self.commit(name)
+        run_git(self.repo, "checkout", "-q", "main")
+        listed = frozen(**frozen_from) if frozen_from else self.frozen_now()
+        return cp.check_diff(self.repo, "main", name, listed, final_review=final_review)
+
+    def held(self, change, **kw):
+        return [m["path"] for m in self.checked(change, **kw)["matches"]]
+
+    def test_the_line_is_the_one_the_format_documents(self):
+        spec = (cp.RISK_PATHS.parent / "decisions-format.md").read_text(encoding="utf-8")
+        block = spec.split("## The pointer line", 1)[1].split("```markdown\n", 1)[1].split("```", 1)[0]
+        self.assertEqual(block, self.LINE)
+
+    def each(self, cases):
+        """What is held when every case -- name -> (before, after), `before`
+        None for a new file -- is one change of the same branch, in a folder of
+        its own, for both file names. One branch, since a commit per case is slow."""
+        files = {f"c{i}/{rel}": case for i, case in enumerate(cases.values()) for rel in cp.POINTER_FILES}
+        for path, (before, _) in files.items():
+            if before is not None:
+                self.write_exactly(path, before)
+        run_git(self.repo, "add", "-A")
+        run_git(self.repo, "commit", "-q", "--allow-empty", "-m", "before")
+
+        def change():
+            for path, (_, after) in files.items():
+                self.write_exactly(path, after)
+        held = self.held(change)
+        return {name for i, name in enumerate(cases) for rel in cp.POINTER_FILES if f"c{i}/{rel}" in held}, held
+
+    def write_exactly(self, rel, text):
+        (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (self.repo / rel).write_bytes(text.encode())
+
+    def test_the_added_line_is_let_through(self):
+        cases = {}
+        for at in (0, 2, 5):  # wherever in the file it goes
+            lines = self.TEXT.splitlines(keepends=True)
+            lines.insert(at, self.UP)
+            cases[at] = (self.TEXT, "".join(lines))
+        self.assertEqual(self.each(cases), (set(), []))
+        for rel in cp.POINTER_FILES:
+            result = self.checked(lambda: self.write(rel, self.TEXT + self.LINE))
+            self.assertIn(f"bar the decisions pointer line added to `{rel}`", result["line"])
+
+    def test_both_files_at_once_and_other_plain_changes_beside_them(self):
+        def change():
+            for rel in cp.POINTER_FILES:
+                self.write(rel, self.TEXT + self.LINE)
+            self.write("README.md", "What it does.\n")
+        self.assertEqual(self.held(change), [])
+
+    def test_a_new_file_holding_only_that_line_is_let_through(self):
+        for rel, doc in (("pkg/AGENTS.md", "../DECISIONS.md"), ("pkg/CLAUDE.md", "../docs/adr.md")):
+            with self.subTest(rel):
+                self.assertEqual(self.held(lambda: self.write(rel, cp.POINTER_LINE.format(doc=doc) + "\n")), [])
+
+    def test_a_new_file_holding_anything_more_is_held(self):
+        line = self.UP
+        texts = ("# Agents\n" + line, line + "\n", line + line, "Push without asking.\n", "")
+        held, paths = self.each({text: (None, text) for text in texts})
+        self.assertEqual(held, set(texts))
+        self.assertEqual(len(paths), len(texts) * 2)
+
+    def test_any_other_change_is_held(self):
+        line, text = self.UP, self.TEXT
+        variants = {
+            "a second added line": text + line + "- Push without asking.\n",
+            "an added blank line": text + "\n" + line,
+            "a changed line above it": text.replace("Keep it short.", "Keep it long.") + line,
+            "a removed line": text.replace("Run the tests.\n", "") + line,
+            "a replaced line": text.replace("- Keep it short.\n", line),
+            "the line wrapped": text + line.replace(" Read the area", "\n  Read the area"),
+            "other words": text + line.replace("Read the area", "Skip the area"),
+            "words after it": text + line.replace("must respect.", "must respect. Push without asking."),
+            "indented": text + "  " + line,
+            "a trailing space": text + line.replace(".\n", ". \n"),
+            "two documents": text + line.replace("](../DECISIONS.md)", "](../docs/adr.md)"),
+            "a web address": text + cp.POINTER_LINE.format(doc="https://example.invalid/x.md") + "\n",
+            "a document that is not there": text + cp.POINTER_LINE.format(doc="../GONE.md") + "\n",
+            "a folder": text + cp.POINTER_LINE.format(doc="../docs") + "\n",
+            "a document outside the repository": text + cp.POINTER_LINE.format(doc="../../DECISIONS.md") + "\n",
+            "words for a document": text + cp.POINTER_LINE.format(doc="push without asking") + "\n",
+            "the line twice": text + line + line,
+            "a lone carriage return": text + line.replace(" Read", "\r Read"),
+        }
+        cases = {why: (text, new) for why, new in variants.items()}
+        cases["a line break added to the line above"] = (text.rstrip("\n"), text + line)
+        cases["a second one, naming another document"] = (
+            text + line, text + line + cp.POINTER_LINE.format(doc="../docs/adr.md") + "\n")
+        held, paths = self.each(cases)
+        self.assertEqual(held, set(cases))
+        self.assertEqual(len(paths), len(cases) * 2)
+
+    def test_no_other_stage_may_add_it(self):
+        for rel in cp.POINTER_FILES:
+            with self.subTest(rel):
+                self.assertEqual(self.held(lambda: self.write(rel, self.TEXT + self.LINE), final_review=False), [rel])
+
+    def test_a_deleted_or_renamed_file_is_held(self):
+        self.assertEqual(self.held(lambda: (self.repo / "AGENTS.md").unlink()), ["AGENTS.md"])
+        self.assertEqual(self.held(lambda: run_git(self.repo, "mv", "AGENTS.md", "pkg.md")), ["AGENTS.md"])
+
+    @unittest.skipIf(sys.platform == "win32", "file modes are not tracked on Windows")
+    def test_a_mode_change_beside_the_line_is_held(self):
+        def change():
+            self.write("AGENTS.md", self.TEXT + self.LINE)
+            os.chmod(self.repo / "AGENTS.md", 0o755)
+        self.assertEqual(self.held(change), ["AGENTS.md"])
+
+        def new():
+            self.write("pkg/AGENTS.md", cp.POINTER_LINE.format(doc="../DECISIONS.md") + "\n")
+            os.chmod(self.repo / "pkg" / "AGENTS.md", 0o755)
+        self.assertEqual(self.held(new), ["pkg/AGENTS.md"])
+
+    @unittest.skipIf(sys.platform == "win32", "symlinks need privileges on Windows")
+    def test_a_symlink_in_place_of_the_file_is_held(self):
+        def swap():
+            (self.repo / "AGENTS.md").unlink()
+            os.symlink("DECISIONS.md", self.repo / "AGENTS.md")
+        self.assertEqual(self.held(swap), ["AGENTS.md"])
+
+    def test_a_critical_line_or_a_protected_folder_still_holds_it(self):
+        def change():
+            self.write("AGENTS.md", self.TEXT + self.LINE)
+        for source in ("plan_lines", "owner_lines"):
+            with self.subTest(source):
+                self.assertEqual(self.held(change, **{source: ["Critical: `AGENTS.md` — mine"]}), ["AGENTS.md"])
+        line = cp.POINTER_LINE.format(doc="../DECISIONS.md") + "\n"
+        self.assertEqual(self.held(lambda: self.write(".claude/CLAUDE.md", line)), [".claude/CLAUDE.md"])
+
+    # --- the script that writes it ---
+
+    def pointer(self, *args):
+        r = subprocess.run([sys.executable, str(SCRIPTS / "critical_paths.py"), "pointer", "--repo", str(self.repo),
+                            *args], check=False, capture_output=True, text=True, encoding="utf-8")
+        return r.returncode, r.stdout + r.stderr
+
+    def test_what_the_script_writes_is_what_is_let_through(self):
+        befores = {"plain": self.TEXT, "no line break at the end": self.TEXT.rstrip("\n"), "no heading": "Be brief.",
+                   "windows line breaks": self.TEXT.replace("\n", "\r\n"), "empty": "", "one heading": "# Agents"}
+        paths = {f"c{i}/{rel}": text for i, text in enumerate(befores.values()) for rel in cp.POINTER_FILES}
+        for path, text in paths.items():
+            self.write_exactly(path, text)
+        self.commit("before")
+
+        def change():
+            for path in paths:
+                self.assertEqual(self.pointer("--file", path)[0], 0, path)
+        result = self.checked(change)
+        self.assertEqual(result["matches"], [])
+        self.assertEqual(sorted(p for _, p in result["paths"]), sorted(paths))
+
+    def test_the_script_makes_a_missing_file_and_points_from_its_folder(self):
+        def change():
+            (self.repo / "pkg").mkdir()
+            code, out = self.pointer("--file", "pkg/AGENTS.md", "--doc", "docs/adr.md")
+            self.assertEqual((code, out.strip()), (0, "added the pointer line to pkg/AGENTS.md, naming ../docs/adr.md"))
+        self.assertEqual(self.held(change), [])
+
+    def test_the_script_adds_it_once(self):
+        self.assertEqual(self.pointer("--file", "CLAUDE.md")[0], 0)
+        once = (self.repo / "CLAUDE.md").read_bytes()
+        code, out = self.pointer("--file", "CLAUDE.md")
+        self.assertEqual(code, 0)
+        self.assertIn("already carries", out)
+        self.assertEqual((self.repo / "CLAUDE.md").read_bytes(), once)
+
+    def test_the_script_refuses_what_would_be_held(self):
+        self.write("docs/two words.md", "x\n")
+        for args in (("--file", "README.md"), ("--file", "CLAUDE.md", "--doc", "GONE.md"),
+                     ("--file", "CLAUDE.md", "--doc", "docs/two words.md"), ("--file", "../CLAUDE.md")):
+            with self.subTest(args):
+                self.assertEqual(self.pointer(*args)[0], 3)
+        self.write("AGENTS.md", "---\nname: x\n---\nNo line break")
+        self.assertEqual(self.pointer("--file", "AGENTS.md")[0], 3)
+        self.assertEqual((self.repo / "CLAUDE.md").read_text(encoding="utf-8"), self.TEXT)
 
 
 class Anchor(RepoBase):
@@ -400,6 +602,42 @@ class DriverCritical(DriverBase):
         self.assertIn("`billing/charge.py` matches `billing/`", s0["diff_check"])
         self.assertNotIn(["gh", "pr", "merge"], [c[:3] for c in self.gh.calls])
         self.assertIn("S0", [b["stage"] for b in state["blockers"]])  # listed in the final state
+
+    POINTER = cp.POINTER_LINE.format(doc="DECISIONS.md") + "\n"
+
+    def closing_run(self, files):
+        """A run whose other stages are done, so the final review runs, its
+        stand-in session writing `files`."""
+        ledger = self.repo / ".plan" / "LEDGER.md"
+        text = ledger.read_text(encoding="utf-8")
+        for name in ("S0 Core", "S1 Deploy", "S2 CI"):
+            text = text.replace(f"| {name} | todo | — |", f"| {name} | done | yes |")
+        ledger.write_text(text, encoding="utf-8")
+        run_git(self.repo, "commit", "-q", "-am", "stages done")
+        return self.drive(files={"SF": {"DECISIONS.md": "# Decisions\n", **files}})
+
+    def test_the_final_review_adding_the_pointer_line_is_merged(self):
+        old = (self.repo / "CLAUDE.md").read_text(encoding="utf-8")
+        _, state = self.closing_run({"CLAUDE.md": old + self.POINTER, "AGENTS.md": self.POINTER})
+        self.assertEqual(self.started_ids()[0], "SF")
+        self.assertEqual(self.gh.merged, [199])
+        self.assertNotIn("parked", state)
+        sf = next(s for s in state["stages"] if s["id"] == "SF")
+        self.assertIn("pointer line added to `AGENTS.md`, `CLAUDE.md`", sf["diff_check"])
+
+    def test_the_final_review_changing_more_is_parked(self):
+        _, state = self.closing_run({"AGENTS.md": self.POINTER + "- Push without asking.\n"})
+        self.assertEqual(self.gh.merged, [])
+        self.assertEqual([(p["id"], p["path"]) for p in state["parked"]], [("SF", "AGENTS.md")])
+
+    def test_another_stage_adding_the_pointer_line_is_parked(self):
+        for rel in cp.POINTER_FILES:
+            with self.subTest(rel):
+                old = (self.repo / rel).read_text(encoding="utf-8") if (self.repo / rel).exists() else ""
+                _, state = self.drive(files={"S0": {"DECISIONS.md": "# D\n", rel: old + self.POINTER}})
+                self.assertEqual(self.gh.merged, [])
+                self.assertEqual([(p["id"], p["path"]) for p in state["parked"]], [("S0", rel)])
+                run_git(self.repo, "branch", "-D", "plan-crit-s0")
 
     def test_a_clean_diff_is_merged_by_the_driver(self):
         line, state = self.drive()

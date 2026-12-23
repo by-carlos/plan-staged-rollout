@@ -219,6 +219,10 @@ started that way. It also sets `PSR_IGNORE_USAGE` for every stage, so the
 in-stage check never tells one to wrap up. The machine's room still applies,
 and a stage that hits the limit is still waited out and run again.
 
+A stage session that ends short of `done` while a command it started in the
+background is still running is `stage-background`, not `stage-dead` or
+`stage-stopped`, and the message names the command (`BackgroundCommands`).
+
 A stage session that ends on the usage limit (`stage-limited`) is waited out
 the same way and the stage is run again, which `/stage-run` treats as a
 resume; nothing new starts meanwhile, and the wait begins once the stages
@@ -407,6 +411,7 @@ MEMORY_MARGIN = 1.5      # free memory needed before a start: STAGE_SESSION_MB Ã
 CRITICAL_FILE = "critical.json"  # the run's frozen critical list anchor (D-4), beside the status file
 CHECKS_WAIT_SECONDS = 1800  # how long the driver waits for a stage PR's checks
 CHECKS_POLL_SECONDS = 30
+PENDING_CHARS = 160     # of each command a session left running, in the STATUS line
 CHECKS_SETTLE_SECONDS = 60  # how long a PR that shows no check is given to show one
 GREEN_CHECKS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 
@@ -624,7 +629,8 @@ def select(stages: list[dict], ledger: dict, blocked: dict | None = None) -> dic
 
 # Run to the end (D-6): what a stage that ends short of `done` becomes instead
 # of a stop, and what the driver tells the operator when such a run starts.
-BLOCKER_OUTCOMES = ("stage-blocked", "stage-stopped", "stage-dead", "stage-location", "in-flight")
+BLOCKER_OUTCOMES = ("stage-blocked", "stage-stopped", "stage-dead", "stage-background", "stage-location",
+                    "in-flight")
 AWAKE_NOTICE = ("run to the end: a blocked stage is set aside and the run carries on with every "
                 "stage that does not depend on it, so keep this machine awake until the run ends")
 
@@ -844,7 +850,7 @@ def next_to_start(candidates: list[dict], running: list[dict]) -> dict | None:
 
 
 def outcome(before: str, after: str, blocked: bool, killed: bool, pushed: bool = False,
-            limited: bool = False) -> str:
+            limited: bool = False, pending: bool = False) -> str:
     """Classify a finished stage session by its ledger row and stage branch.
 
     `done`/`skipped` carry on; `blocked`, or `doing` with a BLOCKED.md
@@ -853,6 +859,8 @@ def outcome(before: str, after: str, blocked: bool, killed: bool, pushed: bool =
     refused merge, the breaker). A row that never moved is a stop too when the
     session pushed its stage branch, since the `doing` flip rides that branch
     until it merges; with no push it is a dead run, as in remote-driver.md.
+    Either of those two is `stage-background` instead when the session ended
+    its last turn with a background command `pending` (`BackgroundCommands`).
     """
     if after in CLOSED:
         return "done"
@@ -860,6 +868,8 @@ def outcome(before: str, after: str, blocked: bool, killed: bool, pushed: bool =
         return "stage-blocked"
     if limited:
         return "stage-limited"
+    if pending:
+        return "stage-background"
     if killed:
         return "stage-dead"
     if after == before:
@@ -1829,11 +1839,65 @@ def stop(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+class BackgroundCommands:
+    """The background commands a session left running, read from its stream.
+
+    A command counts when the session's own Bash call asked for
+    `run_in_background`, or when it ran past its time limit and Claude Code
+    moved it to the background. It is over when its `task_notification`
+    arrives. `left` holds the commands still running at the last `result`
+    event: a newer CLI keeps a headless session open and gives it another turn
+    once the command ends, so any later turn clears it.
+    """
+
+    def __init__(self):
+        self.calls: dict[str, str] = {}    # every main-session Bash call -> its command
+        self.tasks: dict[str, str] = {}    # task id -> the call that started it
+        self.running: dict[str, str] = {}  # background call -> its command
+        self.left: list[str] = []
+
+    def read(self, event: dict) -> None:
+        kind, subtype = event.get("type"), event.get("subtype")
+        if kind == "result":
+            self.left = list(self.running.values())
+        elif kind == "system" and subtype == "task_started":
+            self.tasks[event.get("task_id")] = event.get("tool_use_id")
+        elif kind == "system" and subtype == "task_updated":
+            call = self.tasks.get(event.get("task_id"))
+            if (event.get("patch") or {}).get("is_backgrounded") and call in self.calls:
+                self.running[call] = self.calls[call]
+        elif kind == "system" and subtype == "task_notification":
+            self.running.pop(event.get("tool_use_id") or self.tasks.get(event.get("task_id")), None)
+        elif kind in ("assistant", "user") and not event.get("parent_tool_use_id"):
+            message = event.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            for block in content if isinstance(content, list) else []:
+                if isinstance(block, dict):
+                    self.block(block)
+            if kind == "assistant":
+                self.left = []
+
+    def block(self, block: dict) -> None:
+        if block.get("type") == "tool_use" and block.get("name") == "Bash":
+            asked = block.get("input") or {}
+            self.calls[block.get("id")] = str(asked.get("command") or "")
+            if asked.get("run_in_background") is True:
+                self.running[block.get("id")] = self.calls[block.get("id")]
+        elif block.get("type") == "tool_result" and block.get("is_error"):
+            self.running.pop(block.get("tool_use_id"), None)  # refused: it never started
+
+
+def pending_text(commands: list[str]) -> str:
+    """The commands a session left running, on one line, for a halt message."""
+    flat = [" ".join(c.split()) for c in commands]
+    return ", ".join(f"`{c[:PENDING_CHARS]}{'â€¦' if len(c) > PENDING_CHARS else ''}`" for c in flat)
+
+
 def empty_result() -> dict:
     """What a stage session's watch returns before it has read anything."""
     return {"killed": None, "mismatch": [], "session_id": None, "result": None,
             "is_error": None, "usage": None, "window_first": {}, "window_last": {},
-            "limit": None, "exit_code": None}
+            "limit": None, "exit_code": None, "pending": []}
 
 
 def spawn_stage(cmd: list[str], cwd: Path, env: dict | None = None) -> subprocess.Popen:
@@ -1884,6 +1948,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
     reader = threading.Thread(target=pump, daemon=True)
     reader.start()
     result = empty_result()
+    background = BackgroundCommands()
     last = time.monotonic()
     with log.open("w", encoding="utf-8") as out:
         while True:
@@ -1907,6 +1972,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
                 continue
             if not isinstance(event, dict):
                 continue
+            background.read(event)
             windows = windows_in(event)
             if windows:
                 for w, reading in windows.items():
@@ -1938,6 +2004,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
     reader.join(5)
     proc.stdout.close()
     result["exit_code"] = proc.returncode
+    result["pending"] = background.left
     return result
 
 
@@ -2953,7 +3020,7 @@ class Driver:
         record = entry["record"]
         record.update({k: ran.get(k) for k in
                        ("session_id", "exit_code", "killed", "mismatch", "is_error", "result", "usage",
-                        "init", "limit")})
+                        "init", "limit", "pending")})
         record.update({"finished": now(), "outcome": "unread"})
         with self.lock:
             self.state["in_flight"].remove(record)
@@ -3001,7 +3068,8 @@ class Driver:
             self.located(source, record)
         pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
         limited = ran["limit"] is not None
-        result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
+        pending = ran.get("pending") or []
+        result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited, bool(pending))
         if result not in ("done", "stage-blocked") and self.grace:
             self.step(f"waiting {self.grace:g} s for {sid}'s push to settle")
             time.sleep(self.grace)
@@ -3009,7 +3077,7 @@ class Driver:
             source.refresh()
             after, now_blocked = self.read_row(source, sid)
             pushed = stage_heads(entry.get("where", self.repo), self.branch, sid) not in ({}, heads)
-            result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited)
+            result = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited, bool(pending))
         record.update({"outcome": result, "pushed": pushed, "row": after})
         self.add_samples(record)
         self.save()
@@ -3017,7 +3085,9 @@ class Driver:
             limit_runs.pop(sid, None)
             self.ended.discard(sid)
             return
-        if result == "stage-stopped" and pushed and driver_lands(stage, self.to_end):
+        # A command left running changes how the stop is reported, not whether the driver lands it.
+        stopped_short = outcome(before, after, now_blocked, bool(ran["killed"]), pushed, limited) == "stage-stopped"
+        if stopped_short and pushed and driver_lands(stage, self.to_end):
             landed = self.land(sid, record)
             if landed == "merged":
                 record["outcome"] = "merged"
@@ -3031,8 +3101,9 @@ class Driver:
                 self.save()
                 return
             self.ended.add(sid)
-            self.stop_stage("stage-stopped", f"{sid} opened its stage PR but the driver did not merge it: "
-                            f"{landed}" + self.where_halt(record, source), sid)
+            left = f"; its session ended with a background command still running: {pending_text(pending)}"
+            self.stop_stage(result, f"{sid} opened its stage PR but the driver did not merge it: "
+                            f"{landed}" + (left if pending else "") + self.where_halt(record, source), sid)
             return
         self.ended.add(sid)
         if result == "stage-limited":
@@ -3051,6 +3122,11 @@ class Driver:
             "stage-dead": f"{sid} ended with its row still `{after}`"
                           + (" after going quiet for the idle threshold" if ran["killed"] == "idle" else "")
                           + "; nothing was written on its behalf",
+            "stage-background": f"{sid} ended its session while a command it had started in the background "
+                                f"was still running: {pending_text(pending)}"
+                                + (", and went quiet for the idle threshold" if ran["killed"] == "idle" else "")
+                                + f"; its row is `{after}`"
+                                + (" and its stage branch is pushed" if pushed else " and nothing was pushed"),
         }[result] + self.where_halt(record, source)
         if result != "stage-blocked":  # a block has its runbook; a stop or a dead run has only these
             msg += last_words(ran.get("result"))

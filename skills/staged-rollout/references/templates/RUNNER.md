@@ -111,6 +111,19 @@ and take the hard stop wherever the protocol says there is no default.
 Nothing waits for an answer, nothing is retried, and nothing is faked past a
 gate.
 
+Unattended, never end your turn while a command you started in the background
+is still running: that can end the session, kill the command and leave the
+stage with no outcome. Wait for test runs, gates and PR checks, and read their
+result, before you merge, write the ledger or record a block. Run them in the
+foreground. When a wait is longer than one foreground command allows (10
+minutes), take it in pieces of at most 9 minutes in the same turn, as many as
+it needs: repeat a bounded wait such as
+`python3 -c "import time; time.sleep(540)"` until the notice that the command
+completed arrives, or read the PR's checks again after each piece. Stop a
+command that will not end by itself, such as a dev server, before you finish.
+Never wait out a usage-limit reset: push, leave the row `doing` with a handoff
+note, and end.
+
 One exception, only when the plan flags line reads `run: to-end`: a question
 the frozen decisions do not settle may take a default, recorded as a decision
 card in `.plan/defaults/S<N>.md`, in the format and under the limits of your

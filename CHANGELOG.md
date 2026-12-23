@@ -60,6 +60,16 @@ elsewhere. See 0.4.0 for the split.
   arguments it received and which arguments differ from the closest issued
   call. The one-use check itself is unchanged.
 
+- **An unattended stage no longer walks away from its own test run.** A stage
+  session with nobody watching could start a test suite or a CI watch in the
+  background and end its turn to wait for it, which could close the session
+  and lose the stage. Such a session now waits in the foreground, in pieces of
+  at most 9 minutes for longer jobs, and never waits out a usage-limit reset:
+  it pushes its work and ends. If a session still ends that way,
+  `/plan-run-local` reports `stage-background` and names the command, instead
+  of `stage-dead` or `stage-stopped`. Attended stages are unchanged. Plans
+  scaffolded earlier keep their own copy of the rules.
+
 ### Changed
 
 - **The starting ranges for stage estimates are much shorter.** They come from

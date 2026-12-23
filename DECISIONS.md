@@ -381,6 +381,21 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   merge offer (measured in the #266 end-to-end run). A stage branch left from
   an earlier run does not count. Revisit: if stages start pushing `doing` to
   the plan branch. Source: #266
+- **An unattended stage session never ends its turn while a command it started
+  in the background is still running; it waits in foreground pieces of at most
+  9 minutes, and never waits out a usage-limit reset.** — three stages of one
+  plan were lost to it on Claude Code 2.1.283. One foreground command is capped
+  at 10 minutes, and the driver stops a session silent for 15. The usage part
+  changes nothing for the local runner, whose sessions already end and let the
+  driver wait. The driver reports the case as `stage-background`, and still
+  lands a pushed stage under `run: to-end` as before. Rejected: ending the turn
+  and being woken (newer versions do keep a headless session open for the
+  command, seen in stage logs from 2.1.337, but the driver supports older ones
+  and its silence limit would still stop a wait past 15 minutes); handing over
+  after 10 minutes (any project with a longer test run would stop at every
+  stage). Revisit: if the driver's minimum version reaches one that keeps the
+  session open, and its silence limit learns to tell a wait from a hang.
+  Source: #443
 - **The cloud runner reads the same signature the same way, and re-fires the
   stage after the person's merge.** — it records the stage's remote branches
   when firing; after the grace period an unmoved row with a branch created or

@@ -536,6 +536,7 @@ def cmd_log(args: argparse.Namespace) -> int:
         "actual_effort": args.effort or os.environ.get("CLAUDE_EFFORT"),
         "size": args.size,
         "estimate": args.estimate,
+        "estimate_scale": args.estimate_scale,
         "board": dict(args.board_field) if args.board_field else None,
         "elapsed_minutes": usage.get("elapsed_minutes"),
         "active_minutes": usage.get("active_minutes"),
@@ -833,6 +834,8 @@ def build_parser() -> argparse.ArgumentParser:
     log.add_argument("--model", help="override; by default read from the transcript")
     log.add_argument("--size", help="declared scope, when there is one")
     log.add_argument("--estimate", help="the stage's estimate from the index, e.g. 1-2h")
+    log.add_argument("--estimate-scale", dest="estimate_scale", type=float,
+                     help="the number on the plan's `Estimate scale:` line, which the estimate was multiplied by")
     log.add_argument(
         "--effort",
         help="the effort the run worked at, captured before any close lowered it; "

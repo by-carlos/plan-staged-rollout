@@ -36,9 +36,10 @@ evidence ledger, a review worth its cost).
   (parallel waves, risky writes needing the evidence ledger, a review worth
   its cost). The scaffold has a floor cost; below that line, use the
   cheapest shape in the table below that fits. The sessions figure is an
-  estimate made before decomposing: judged hours, corrected by
-  `estimates.py calibrate` when it reports a ratio, divided by 1.5 hours per
-  session (a starting value with no measured basis), as a range. A range
+  estimate made before decomposing: hours of session time judged against the
+  anchors in `references/estimates.md`, corrected by `estimates.py calibrate`
+  when it reports a ratio, divided by 0.4 hours per session (from measured
+  stage sessions), as a range. A range
   whose low end is 10 or more passes; one that straddles 10 is borderline
   and counts as below, so a plan goes ahead only on the user's explicit yes;
   one whose high end is under 10 is below. The full procedure is

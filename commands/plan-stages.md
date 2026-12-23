@@ -147,14 +147,16 @@ that list (the end of step 8), in a turn of its own.
       the ask, whether it is needed now, later, or not at all. Only what
       survives is sized.
    2. **Sessions estimate — before decomposing.** Judge what survives as a
-      range of hours of work (`low–high`, the unit the stage index's estimate
-      column uses). When `estimates.py calibrate` reports a median ratio from
-      the effort log, multiply both ends by it. Then divide by **1.5 hours per
-      session** and round each end up: that range is the sessions estimate.
-      The 1.5 is a starting value with no measured basis — the effort log
-      records each session's elapsed time, not how much judged work one
-      session holds. State the hour range, the ratio and the sessions range in
-      the playback, so the user can see what the line was tested against.
+      range of hours of session time (`low–high`, the unit the stage index's
+      estimate column uses): list the pieces of work and size each against
+      the anchors in `skills/staged-rollout/references/estimates.md`, never as
+      hours a person would need. When `estimates.py calibrate` reports a
+      median ratio from the effort log, multiply both ends by it. Then divide
+      by **0.4 hours per session** and round each end up: that range is the
+      sessions estimate. The 0.4 is measured: 120 logged stage sessions had a
+      median of 17 minutes and a mean of 27 with the one longest left out.
+      State the hour range, the ratio and the sessions range in the playback,
+      so the user can see what the line was tested against.
    3. **Shape check.** Pick the cheapest shape that fits what is left, from
       this table, cheapest first:
 
@@ -481,8 +483,11 @@ that list (the end of step 8), in a turn of its own.
    `scripts/estimates.py calibrate`; then judge each range from the stage's
    Steps and Artifacts against the anchors in
    `skills/staged-rollout/references/estimates.md`, and multiply both ends by
-   the calibration `factor` when it is not null. A stage whose honest range
-   runs past 4h is split, not estimated. The estimate is a guess at the
+   the calibration `factor` when it is not null, for every stage without
+   exception. Write the `scale_line` it prints under the `Plan estimate:` line
+   as is, also when `factor` is null: later plans cannot calibrate from this
+   one without it. A stage whose honest range runs past 1h is split, not
+   estimated. The estimate is a guess at the
    stage's own session time, not a promise; it leaves out waits and blockers.
 
 5. **Git model (fixed, not a question).** Record the frozen git protocol in
@@ -721,7 +726,8 @@ that list (the end of step 8), in a turn of its own.
    run the `staged-rollout` skill's
    `scripts/estimates.py plan --plan-dir <repo>/.plan` and write its `line`
    there as is (its `unestimated` list must be empty; a stage left without an
-   estimate goes back to step 4). Then generate `.plan/BRIEF.md` from the
+   estimate goes back to step 4). The `Estimate scale:` line below it holds
+   step 4's number. Then generate `.plan/BRIEF.md` from the
    filled `PLAN.md`, following
    the generation rules in the `BRIEF.md` copy's header comment (and dropping
    that comment): line 1 is the stamp

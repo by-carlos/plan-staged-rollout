@@ -40,10 +40,10 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   with no measured basis. Revisit: once the effort log holds the real session
   counts of five plans scaffolded under this line, or a plan that passed it
   is cut by a third or more of its stages. Source: #226, #357
-- **The plan line is tested before decomposing, in sessions: judged hours
-  (corrected by `estimates.py calibrate` when it reports a ratio) divided by
-  1.5 hours per session, as a range. Low end 10 or more passes; a range that
-  straddles 10 is borderline and counts as below, scaffolded only on the
+- **The plan line is tested before decomposing, in sessions: hours judged
+  against the estimate anchors (corrected by `estimates.py calibrate` when it
+  reports a ratio) divided by 0.4 hours per session, as a range. Low end 10
+  or more passes; a range that straddles 10 is borderline and counts as below, scaffolded only on the
   user's explicit yes, recorded as a Decided frozen decision; high end under
   10 fails. The check runs even when a ticket's AI prompt or a design
   document prescribes a plan. Below the line, the agent offers the cheapest
@@ -53,11 +53,11 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   it*. Stage count stays ruled out as a size metric.** — the line was a
   judgement with nothing to measure, a borderline case passed by default,
   and a prescribed plan skipped the check (#382 was scaffolded at 6–10
-  sessions, then run as a chain of sessions). 1.5 hours per session is a
-  starting value with no measured basis: the effort log records elapsed
-  time per session, not judged work per session. Revisit: with the line
-  above, or once five plans' estimated and logged session counts can be
-  compared. Source: #384
+  sessions, then run as a chain of sessions). 0.4 hours comes from
+  120 logged stage sessions (median 17 minutes, mean 27 without the longest);
+  the earlier 1.5 had no measured basis and only worked while the hours were
+  several times too high. Revisit: with the line above, or once five plans'
+  estimated and logged session counts can be compared. Source: #384, #476
 - **`/plan-stages` ends by offering one session card per wave-0 stage, through
   `stage-run`'s desktop-app chip step; the printed command stays the handoff
   on every other surface.** — the desktop app can start top-level sessions,
@@ -596,11 +596,18 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   have some `Actuals:` lines need a crashed session's share added, which
   needs a session id on each line. Source: #335
 - **Estimates are ranges in hours, judged against written anchors and scaled
-  by the median actual-to-estimate ratio of past `stage-run` rows (three or
-  more) in the effort log; the plan total is computed by
-  `estimates.py`, never by hand.** — no size column to fill and drift, and
-  `effort` measures reasoning depth, not work. Revisit: once the log is large
-  enough to replace the anchors by stage kind. Source: #228
+  by the median ratio of actual time to the range *before* scaling, over past
+  `stage-run` rows (three or more) in the effort log. Each plan records its
+  scale (`Estimate scale:`) and each row logs it; rows without one are set
+  aside. The plan total is computed by `estimates.py`, never by hand.** — no
+  size column to fill and drift, and `effort` measures reasoning depth, not
+  work. Measuring against ranges already scaled made each factor correct the
+  last one, so a plan's median of actual over estimate ran anywhere from 0.11
+  to 0.98 without settling. Rejected: a median over recent rows only (plans differ too much
+  from each other; replayed on 88 stages it did worse), active minutes
+  instead of elapsed (also worse), and adjusting the factor by hand. Revisit:
+  if the median of actual over estimate midpoint across the last 20 stages
+  that logged a scale leaves 0.67–1.5. Source: #228, #476
 - **While a stage runs, `/stage-run` moves its linked ticket only to the
   template's `[work].status` names (`on_start` at a fresh start, `on_pr` when
   the stage PR opens), with one fixed-text comment each, never to a done

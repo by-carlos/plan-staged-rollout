@@ -542,6 +542,14 @@ exists to prevent: two bodies means every protocol change made twice, and the
 seams between the modes are subtle enough that the second copy would be the
 one that rots.
 
+**An unattended session never ends its turn while a command it started in the
+background is still running.** Ending the turn can end the session, and then
+the command is killed and the work has no recorded outcome. It waits in the
+foreground, in pieces of at most 9 minutes when a wait outlasts one command's
+10-minute limit, and it never waits out a usage-limit reset: it pushes, leaves
+the row `doing` and ends. `/stage-run` gives the commands. An attended session
+keeps its background commands and is woken when they end.
+
 Every question the protocol can put to a person is classified once, as one of
 two kinds:
 

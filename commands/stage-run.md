@@ -33,6 +33,30 @@ command. **A refused command is not by itself a stop:** run its parts one at
 a time, or read the files with the file tools, and stop only when a step the
 protocol needs is itself refused.
 
+**Under `--unattended`, never end the turn while a command this session
+started in the background is still running.** Ending the turn can end the
+session: the command is killed, and the stage is left with no outcome. Wait
+for test runs, gates and PR checks, and read their result, before you merge,
+write the ledger or record a block:
+
+- **Run it in the foreground,** with the Bash tool's `timeout` at its
+  10-minute limit (`600000`).
+- **A longer wait is taken in pieces of at most 9 minutes, in this same
+  turn,** as many as it needs, each its own command:
+  `python3 -c "import time; time.sleep(540)"`. For PR checks, run
+  `gh pr checks <PR>` after each piece until none is pending. For anything
+  else, start the command in the background, repeat the piece until the notice
+  that it completed arrives, and read its output. Shorter pieces are fine;
+  longer ones are not, because `/plan-run-local` stops a session that is
+  silent for 15 minutes.
+- **A command that will not end by itself** (a dev server, a watch build) is
+  stopped before the turn ends. One that hangs is stopped and recorded as a
+  block.
+- **A usage-limit reset is never waited out here:** step 6 says what to do.
+
+An attended session keeps running long commands in the background and being
+woken when they end.
+
 A second token, **`--runner local`**, comes only after `--unattended`: the
 session was launched by `/plan-run-local`'s driver, a process on this same
 machine. Strip it too. It changes exactly one thing, in step 3's gate check:
@@ -467,7 +491,10 @@ Work through these steps **in order**:
    In the desktop app, with no `PSR_USAGE_FILE` set, call `get_usage` at each
    of these points and add `--usage-5h P --resets-5h T --usage-weekly P
    --resets-weekly T`. No tool or no reading: say so in one line, once, and
-   carry on. Say a `usage: warning` line once. On exit `4`, wrap up as above;
+   carry on. Say a `usage: warning` line once. On exit `4`, wrap up as above.
+   **Under `--unattended`, end there** whichever `action` it names, giving the
+   reset time: the pushed work and the `doing` row are what the next session
+   resumes from, and a runner does its own waiting. Attended,
    if it says `action=wait`, start
    `python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/usage_limits.py" wait --until <until>`
    as a background command, say so, and resume the stage when it returns. If it

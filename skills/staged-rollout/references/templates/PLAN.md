@@ -632,6 +632,13 @@ with the changes in *A stage in another repository*, below. Every other stage
    that differs from the flag, or an unrecognised tier marks the row `blocked` with the mismatch as the runbook, commits it
    per *Recording a block* below — this step runs before step 4, so that is a
    direct commit on the plan branch — and stops.
+   Unattended, never end the turn while a command this session started in the
+   background is still running: that can end the session and leave the stage
+   with no outcome. Wait for test runs, gates and PR checks in the foreground,
+   in pieces of at most 9 minutes when a wait outlasts one command's 10-minute
+   limit, before merging, writing the ledger or recording a block. A
+   usage-limit reset is never waited out: push, leave the row `doing` with a
+   handoff note, and end.
    One exception to "no third option", only when the plan flags line reads
    `run: to-end`: a later question these decisions do not settle may take a
    default under the stage file's *Defaults and side-by-sides* section.

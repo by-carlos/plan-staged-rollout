@@ -78,7 +78,10 @@ repository:
   blockers leaves the plan open: resume it, or run `/plan-close` yourself to
   close it partially, carrying the blocked stages over as parked work.
 - **Nothing is posted while you are away.** Stage sessions start with a fixed
-  list of allowed tools. Comments and status changes on the plan's own issues
+  list of allowed tools. If your project needs others, such as its own build
+  tool, planning lists them and asks you to approve that exact list; a session
+  cannot widen it afterwards. An approved build tool can run any script in
+  your project, so read the list with that in mind. Comments and status changes on the plan's own issues
   and PRs are queued, and posted only after you answer
   `merge and post as listed`.
 - **One file to read when you are back.** `.plan/RUN-REVIEW.md`, refreshed

@@ -154,6 +154,7 @@ Layout:
     session-start                # .plan/-aware nudge: next runnable stage
     gh-body-guard                # denies gh body shapes that corrupt non-ASCII
     tracker-write-guard          # opt-in: tracker creates only through create-issue
+    run-tools-guard              # a run's sessions cannot edit its approved commands
   scripts/                       # validate_plugin.py and release scripts
   .github/workflows/             # CI and the release pipeline
   CHANGELOG.md

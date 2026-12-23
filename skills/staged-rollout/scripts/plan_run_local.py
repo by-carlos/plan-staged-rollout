@@ -116,6 +116,17 @@ and runs only what `gh_proxy.py` allows that unit: reads, its own pull
 request, its own issue's status fields. A refused call is one line in the
 events file. Without the flag the session's environment is untouched.
 
+Extra commands (#473). A to-end plan may name commands beyond ALLOWED_TOOLS in
+`.plan/RUN-TOOLS.md` (`run_tools.py`; format in `references/run-tools.md`).
+`tools` prints the list with its approval id, and `tools --approve <id>`, run
+after a person's yes, records the approval beside the status file. The driver
+reads both once, before the first stage of every start, `--resume` included,
+and adds the approved commands to each session's allow list. A list with no
+approval, or one that is not the approved one, ends the run
+`tools-unapproved` with nothing started. During the run the driver's copy in
+memory is the one used: an edit to the file changes nothing, and a changed
+approval record is put back as each session ends.
+
 Partial close (D-6). A stopped run never closes itself: `final` records
 `close` -- an explicit `/plan-close` only -- and the driver never starts
 closeout for it. `close-gate` is that command's completion gate. Every row `done`
@@ -311,6 +322,7 @@ import gh_proxy  # noqa: E402
 import multi_repo as mr  # noqa: E402
 import parked as pk  # noqa: E402
 import run_review as rr  # noqa: E402
+import run_tools as rt  # noqa: E402
 import usage_limits as ul  # noqa: E402
 from usage_limits import (  # noqa: E402
     LABELS, MAX_WAIT_HOURS, RESET_MARGIN_SECONDS, START_AT_ONCE, WINDOWS, clock_text, current)
@@ -340,6 +352,8 @@ MODE_ALIASES = {"default": "manual"}  # the SDK reports Manual as `default`
 # `git` and `python3` can start any program, `gh` included, so the list alone
 # does not hold a post back: the session also has no GitHub login, and its `gh`
 # asks this driver, which runs only what the unit may do (gh_proxy.py).
+# This tuple is the same for every plan. What one plan needs beyond it is
+# approved by a person and added per run (`conf["tools"]`, run_tools.py).
 TO_END_MODE = "dontAsk"
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 ALLOWED_TOOLS = (
@@ -1281,7 +1295,8 @@ def stage_command(launcher: list[str], stage: dict, conf: dict, prompt: str | No
             "--permission-prompts", "none", "--permission-mode", conf["mode"]]
     if conf.get("to_end"):  # the allow list (D-5); both list flags take several values, so a `--` flag follows each
         cmd += ["--setting-sources", "", "--plugin-dir", str(PLUGIN_ROOT),
-                "--allowedTools", *ALLOWED_TOOLS, "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
+                "--allowedTools", *ALLOWED_TOOLS, *conf.get("tools", ()),
+                "--strict-mcp-config", "--mcp-config", EMPTY_MCP]
     if conf["budget"]:
         cmd += ["--max-budget-usd", conf["budget"]]
     return cmd
@@ -1989,6 +2004,7 @@ class Driver:
         self.merged: set[str] = set()
         self.reviewed = False           # the run's last review is published (before closeout)
         self.conf: dict = {}
+        self.approval: dict | None = None  # the approved extra commands, as read at the start (#473)
         self.checks_wait = CHECKS_WAIT_SECONDS
         self.checks_poll = CHECKS_POLL_SECONDS
         self.checks_settle = CHECKS_SETTLE_SECONDS
@@ -2579,6 +2595,16 @@ class Driver:
         self.state["run_to_end"] = self.to_end
         if self.to_end:
             conf = to_end_conf(conf)  # the allow-list launch (D-5)
+            self.step("checking the approved extra commands")
+            try:
+                entries, self.approval = rt.check(source.read(rt.FILE), self.dir / rt.RECORD)
+            except rt.ToolsError as e:
+                return self.finish("tools-unapproved", f"{e}; no stage was started. {APPROVE_HINT}")
+            if entries:
+                conf["tools"] = rt.rules(entries)
+                self.state["tools"] = self.approval
+                self.event(f"extra commands approved {self.approval['approved']}: "
+                           + ", ".join(e["command"] for e in entries))
             self.conf = conf
             self.state["settings"]["mode"] = conf["mode"]
             self.step("freezing the critical list")
@@ -2909,6 +2935,7 @@ class Driver:
             self.state["stages"].append(record)
         try:
             if conf.get("to_end"):
+                self.keep_approval(sid)
                 self.drain_queue(sid, source)
             self.classify(sid, entry, ran, source, conf, limit_runs)
             self.review("running")
@@ -3100,6 +3127,23 @@ class Driver:
                 self.park(sid, f"found unclear mid-run: {c['why']}; not started")
         return kept
 
+    def keep_approval(self, unit: str) -> None:
+        """Put the approval record back as it was read at the start when it
+        changed while a session ran: the driver's copy is the approved one, and
+        the next start compares the plan's list with this file (#473)."""
+        path = self.dir / rt.RECORD
+        try:
+            same = rt.read_record(path) == self.approval
+        except rt.ToolsError:
+            same = False
+        if same:
+            return
+        if self.approval is None:
+            path.unlink(missing_ok=True)
+        else:
+            write_json(path, self.approval)
+        self.event(f"{unit}: the approval of the run's extra commands was changed while it ran; put back as approved")
+
     def home_name(self) -> str:
         """The plan's own repository as `owner/name`, '' when `gh` cannot say."""
         r = self.gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner")
@@ -3277,6 +3321,7 @@ class Driver:
             except queue.Empty:
                 self.save()
         proxy.stop()
+        self.keep_approval("closeout")
         code = proc.returncode
         self.state["closeout"] = {"log": str(log), "exit_code": code, "killed": ran.get("killed"),
                                   "result": ran.get("result")}
@@ -3453,6 +3498,35 @@ class Driver:
         return self.finish("waiting", f"{done}nothing runnable; the rest waits on {named}")
 
 
+APPROVE_HINT = "Run /plan-run-local again: it shows the list and asks you to approve it"
+
+
+def cmd_tools(args: argparse.Namespace) -> int:
+    """Show the plan's extra commands, or record a person's approval of them.
+    The working tree's copy is read: bootstrap asks before the first commit."""
+    repo = Path(args.repo).resolve()
+    state = state_dir(repo, args.plan_branch or current_branch(repo))
+    path = repo / PLAN_DIR / rt.FILE
+    try:
+        entries = rt.rows(path.read_text(encoding="utf-8") if path.is_file() else None)
+        if not args.approve:
+            print(rt.approval_text(entries))
+            return 0
+        if os.environ.get(RUN_MARKER_VAR, "").strip():
+            raise rt.ToolsError("a session of the run cannot approve its own commands")
+        old = read_json(state / "status.json") or {}
+        age = heartbeat_age(old) if old.get("state") == "running" else None
+        if age is not None and age < STALE_SECONDS:
+            raise rt.ToolsError("the run is in progress and keeps the list it started with; approve once it has ended")
+        if args.approve != rt.list_id(entries):
+            raise rt.ToolsError(f"the list is no longer the one shown as {args.approve}; show it and ask again")
+    except rt.ToolsError as e:
+        raise PlanError(str(e)) from e
+    write_json(state / rt.RECORD, rt.make_record(entries, now()))
+    print(f"approved: {', '.join(e['command'] for e in entries) or 'no extra command'} (id {args.approve})")
+    return 0
+
+
 def resume_hint(stage_id: str) -> str:
     return f"`driver run --resume {stage_id}` (from /plan-run-local) to pick the stage up"
 
@@ -3477,7 +3551,8 @@ def cmd_next(args: argparse.Namespace) -> int:
     stages, ledger, blocked = source.load()
     to_end = run_to_end(source.read("PLAN.md") or "")
     pick = select(stages, ledger, blocked)
-    critical = None
+    critical = tools = None
+    extra: tuple[str, ...] = ()
     if to_end:  # the start notice's list, as it would be frozen now
         try:
             frozen = cp.rebuild(repo, cp.anchor(repo, source.read("PLAN.md"), dict(os.environ)))
@@ -3492,9 +3567,14 @@ def cmd_next(args: argparse.Namespace) -> int:
         critical = {"default_branch": frozen["default_branch"], "commit": frozen["commit"],
                     "patterns": len(frozen["entries"]),
                     "unclear": [{"id": k, "why": v} for k, v in unclear.items()]}
+        try:
+            entries, _ = rt.check(source.read(rt.FILE), state_dir(repo, branch) / rt.RECORD)
+            tools, extra = {"commands": [e["command"] for e in entries], "problem": None}, rt.rules(entries)
+        except rt.ToolsError as e:
+            tools = {"commands": [], "problem": str(e)}
     conf = settings(dict(os.environ))
     if to_end:
-        conf = to_end_conf(conf)
+        conf = {**to_end_conf(conf), "tools": extra}
     at = time.time()
     usage = {w: current(r, at) for w, r in seed_readings(args).items()}
     out = {"plan_branch": branch, "gated": pick["gated"], "waiting": pick["waiting"],
@@ -3502,7 +3582,8 @@ def cmd_next(args: argparse.Namespace) -> int:
            "start_together": [], "stage": None, "command": None, "usage_gate": None,
            "usage_warning": ul.weekly_warning(usage.get("weekly")),
            "resources": None, "events_file": (state_dir(repo, branch) / EVENTS_FILE).as_posix(),
-           "run_to_end": to_end, "notice": AWAKE_NOTICE if to_end else None, "critical": critical}
+           "run_to_end": to_end, "notice": AWAKE_NOTICE if to_end else None, "critical": critical,
+           "tools": tools}
     if pick["stage"]:
         out["stage"] = pick["stage"]
         out["command"] = stage_command([conf["launcher"]], pick["stage"], conf)
@@ -3737,6 +3818,13 @@ def build_parser() -> argparse.ArgumentParser:
     scan = sub.add_parser("scan", help="scan files for token formats (D-16): one pass/fail line; exit 1 on a find")
     scan.add_argument("files", nargs="+", help="the files to scan: a queue file, a notes block, a PR body")
     scan.set_defaults(fn=cmd_scan)
+    tools = sub.add_parser("tools", help="show the plan's extra commands (.plan/RUN-TOOLS.md) and their approval id")
+    tools.add_argument("--repo", default=".", help="the clone")
+    tools.add_argument("--plan-branch", metavar="plan-<slug>",
+                       help="the plan's branch, when it is not checked out yet (bootstrap)")
+    tools.add_argument("--approve", metavar="ID",
+                       help="record a person's yes to the list shown with this id; never run without that yes")
+    tools.set_defaults(fn=cmd_tools)
     for name, fn, help_ in (("run", cmd_run, "run stages until a person is needed"),
                             ("next", cmd_next, "say what run would start; runs nothing"),
                             ("status", cmd_status, "print the status file"),

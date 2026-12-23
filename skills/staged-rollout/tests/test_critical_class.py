@@ -61,7 +61,7 @@ class Patterns(unittest.TestCase):
         parsed = cp.parse_risk_paths(RISK_TEXT)
         self.assertIn(".github/workflows/", parsed["risk"])
         self.assertEqual(parsed["agent"], [".claude/", ".mcp.json", "hooks/", ".githooks/", ".husky/",
-                                           "CLAUDE.md"])
+                                           "CLAUDE.md", ".plan/RUN-TOOLS.md"])
         self.assertIn("*.md", parsed["never"])
 
     def test_a_file_without_agent_control_is_refused(self):

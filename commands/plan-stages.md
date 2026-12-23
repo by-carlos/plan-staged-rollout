@@ -87,7 +87,9 @@ changes:
 
 Then work through these steps **in order**. The user is asked things at three
 points only — the playback (step 2), the one batch (step 3), and the review
-ask with the brief (step 8) — plus the commit OK (step 9).
+ask with the brief (step 8) — plus the commit OK (step 9) and, only when a
+`run: to-end` plan needs commands beyond the run's fixed list, the approval of
+that list (the end of step 8), in a turn of its own.
 
 1. **Weight gate (first, before anything else).** Bootstrap is the
    highest-leverage session of a plan. Verify from your own system prompt that
@@ -767,6 +769,25 @@ ask with the brief (step 8) — plus the commit OK (step 9).
    triggers, one line per digest finding with its outcome), and regenerate
    the brief (step 7). A finding that reaches the digest is never silently
    dropped.
+
+   **Then the extra commands — `run: to-end` plans only, batches of issues
+   included.** A stage session of such a run may use only a fixed list of
+   tools (the file tools, `git`, `python3`, read-only `gh`, a few read-only
+   shell commands), so a stage whose steps or acceptance need anything else
+   fails with nobody there. Now that the stage files are final, go through
+   every one of them, the starting-state commands and the repo's CI and test
+   scripts, and list **every** other command a session will run, and any that
+   has to be installed. None: write no file and ask nothing. Otherwise write
+   the list yourself to `.plan/RUN-TOOLS.md` and get it approved exactly as
+   [`references/run-tools.md`](../skills/staged-rollout/references/run-tools.md)
+   says: the whole list shown, one question that asks nothing else, the
+   approval recorded only on an explicit yes, and the installs done right
+   then, never during the run. Pass `--plan-branch plan-<slug>`, since the
+   branch does not exist yet. A command that file refuses means the stage
+   needs `gate: human` or `gate: live`, not another wording. If the user
+   declines, change the list or the stages and ask again, or write
+   `run: watch`; never leave an unapproved list in the scaffold without saying
+   that the run will not start.
 
 9. **Commit.** Every git write stays here in the parent: **propose creating
    the plan branch `plan-<slug>` off `main`** and put the scaffold there —

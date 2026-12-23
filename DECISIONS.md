@@ -1119,6 +1119,18 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   Revisit: if the app sends that note for user-started turns. Source:
   2026-12-14
 
+- **The merge question is the last one a `work-issue` run asks. After a merge
+  it asks nothing, starts no background command and ends on a statement;
+  closing a ticket the merge leaves open, and any follow-up, are asked before
+  it and acted on after it.** — the person takes the merge as the end and
+  closes the session, so a later question is never answered and whatever
+  waits on that session keeps waiting. A step that fails after the merge is
+  reported, and a ticket not yet closed stays open. Rejected: dropping
+  `Closes #N` and closing the ticket as the last step, which leaves it open
+  whenever something fails after the merge and gives up a link people and
+  tools rely on. Revisit: if the app keeps a closed session's question
+  answerable. Source: #518
+
 - **`work-issue` does its setup in one `work_core.py start` call, which only
   reads; the claim stays the adapter's own `--confirm` call. The digest prints
   each piece of ticket text once, inside markers carrying a random tag.** —

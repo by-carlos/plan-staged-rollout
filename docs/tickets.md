@@ -133,6 +133,8 @@ flowchart LR
 | Pushing and opening the PR | No: it changes nothing for anyone until a merge |
 | Linking the PR from the ticket | GitHub: no comment is posted, the issue already shows the PR. Jira: **Post it?** |
 | Watching the pull request's checks | No |
+| Closing a ticket the merge will leave open (another base than the default branch, Jira, a related ticket the work also finishes) | **Close?**, before the merge question; closed after the merge only on a yes |
+| A follow-up the run found | **Follow-up?**, before the merge question |
 | Merging | Exactly once, when the checks are green: **Merge?**, or [your machine's own prompt](#if-your-machine-already-asks-before-a-merge) |
 | Status changes your template sets (for example, to in-progress) | No: naming the ticket authorizes them |
 | The blocked-by link that `--after` records | No: same reason |
@@ -159,7 +161,9 @@ own. With nobody watching:
   after 3 minutes; a check that never finishes keeps it waiting.
 
 After a merge, it lists any tickets that were waiting on this one and are now
-free.
+free. The merge question is the last one: after it the run asks nothing, starts
+nothing in the background and ends on a statement, so you can close the session.
+A step that fails after the merge is reported in that closing message.
 
 It works in your current clone: one branch per ticket, no worktree unless you
 ask, never a commit to the default branch, never a force-push.

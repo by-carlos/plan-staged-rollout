@@ -83,6 +83,13 @@ and no `[work]` key can switch one off.
   says about arming keep-alive, and however large the context is. An answer
   typed into the session is a turn the user started, so a session that
   started this one is not woken when the work ends.
+- **The merge question is the last one.** After a merge the run asks nothing,
+  starts no background command, and ends on a statement. Whatever needs an
+  answer (closing a ticket the merge leaves open, a follow-up) is asked before
+  the merge question (section 9) and acted on after the merge. A step that
+  fails after the merge is reported in the closing message, never asked about,
+  and a ticket that has not closed yet stays open. The person takes a merge as
+  the end and closes the session, so a later question is never answered.
 - **Before the push and the merge ask:** the gap check always, and the
   acceptance check whenever the change has something a person can verify
   (section 7).
@@ -306,7 +313,8 @@ ticket text is already in context), and continue from its new `mode`.
      command or URL it came from, then what was not checked, in the shape
      `create-issue` section 1 gives. Never close the
      ticket without a separate yes (header `Close?`). A Jira ticket is moved
-     only to the template's `[work].status` names, never to a done status.
+     only to the template's `[work].status` names, never to a done status,
+     except the close the person chose at section 9's `Close?`.
    - **Otherwise:** state a one-to-three-line plan and continue.
 4. **Size the agreed approach**, once the approach is agreed and before any
    code. The scope gate judges the ticket before that; this judges the work
@@ -533,21 +541,46 @@ have run, go straight on to section 8 without asking.
 
 ## 9. Confirm once, then merge
 
-An unattended run stops here: the pull request stays open (step 7), and
+An unattended run stops here: the pull request stays open (step 8), and
 `merge-command --unattended` is refused under every setting.
 
 1. **Re-read the head:** `gh pr view <PR> --json headRefOid,state`. A head
    other than the one noted before the wait means someone else pushed: read
    the new commits, run section 7's checks on them and wait for the checks
    again.
-2. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<the text of the pull request body's Change description line>" [--warning "<risk>"]... [--acceptance-open]`.
+2. **Settle what the merge will not**, before the ask is built, once per
+   run. Both questions go through `AskUserQuestion`; neither is the merge
+   confirmation, and both come before it under either setting of
+   `merge_confirmation`.
+   - **Which tickets stay open.** The merge closes a GitHub issue only when
+     the pull request's base is the repository's default branch and its body
+     has `Closes` for that issue (read `gh pr view <PR> --json baseRefName,body`
+     and `gh repo view <owner/repo> --json defaultBranchRef`, not what was
+     intended). It never closes a Jira ticket. The tickets to ask about are
+     the worked ticket and every related ticket this work also finishes,
+     less those the merge closes. For Jira, the question names the done
+     status: run section 4's `transition` with `--status "Done"` and no
+     `--confirm` first, which writes nothing: a refusal for the missing
+     `--confirm` means `Done` is reachable, and a `FAILED` answer lists the
+     statuses that are, to name instead.
+   - **Ask about them**, when there is at least one (header `Close?`, saying
+     why the merge leaves each open). One ticket: options "Close after the
+     merge" / "Leave open". Several: a `multiSelect` question with one option
+     per ticket, where an unpicked ticket stays open. Act on it only after
+     the merge (step 7). No answer means leave open. When the base is not the
+     default branch, say in the question that the change has not reached the
+     default branch yet.
+   - **Offer any follow-up now**, never after the merge (header
+     `Follow-up?`): work this run found and left undone, as "Create it"
+     (through `create-issue`) or "Skip". With none, ask nothing.
+3. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<the text of the pull request body's Change description line>" [--warning "<risk>"]... [--acceptance-open]`.
    Every risk the user should know before answering goes in as a
    `--warning`, so it sits inside the ask. The script refuses an empty, long
    or code-laden description: rewrite it, never skip the ask. Its answer
    decides which of the next two steps runs, never both. It gives the dialog
    even under `"machine"` when Claude Code does not mark the session as
    attended.
-3. **It has `options`** (the default): the dialog is the confirmation.
+4. **It has `options`** (the default): the dialog is the confirmation.
    - **Findings first, in their own message:** the gap check, the acceptance
      state and the checks' result. The dialog follows as the next turn,
      because the desktop app hides text written just before one. It is asked
@@ -556,28 +589,33 @@ An unattended run stops here: the pull request stays open (step 7), and
      unchanged. Always the dialog, even above 100K tokens of context ("Rules
      that never bend").
    - **On "Merge now":** run `work merge-command --template template.json --pr <PR> --confirm`,
-     then step 5.
+     then step 6.
    - **On "Deploy first":** run section 7's acceptance, then ask again.
-4. **It has `confirmation: machine`:** the machine's own prompt is the
+5. **It has `confirmation: machine`:** the machine's own prompt is the
    confirmation, so there is no dialog.
-   - Show one message: the findings as in step 3, then `message` unchanged,
+   - Show one message: the findings as in step 4, then `message` unchanged,
      with its warnings. Do not ask in it whether to merge.
    - Run `work merge-command --template template.json --pr <PR>` without
-     `--confirm`, since nobody has said yes yet, then step 5.
+     `--confirm`, since nobody has said yes yet, then step 6.
    - The script refuses while acceptance is open, because no dialog offers to
      deploy first. Run section 7's acceptance; if the user decides to go
      without it, pass that decision as a `--warning`.
-   - A denied prompt means "not yet": go to step 7, and do not run the
+   - A denied prompt means "not yet": go to step 8, and do not run the
      command again unless the user asks for the merge.
-5. **Merge:** run the printed command as its own tool call, with nothing else
+6. **Merge:** run the printed command as its own tool call, with nothing else
    in it. Never run it from inside a script: a permission rule or hook that
    gates `gh pr merge` must see it.
-6. **After it:** confirm with `gh pr view <PR> --json state` that it reads
+7. **After it,** asking nothing: confirm with `gh pr view <PR> --json state` that it reads
    `MERGED`, then `git switch <base>`, `git pull --ff-only`, and
    `git branch -D <branch>` (the squash merge means git cannot see the branch
-   as merged). Then offer the tickets this merge freed ("After the merge"
-   below), and record the run as `merged` (section 11).
-7. **Not merged** ("Not yet", no answer, a denied prompt, or an unattended
+   as merged). Then close each ticket the `Close?` answer named: GitHub,
+   `gh issue close <N> --repo <owner/repo> --reason completed`; Jira, the
+   adapter's `transition` to the status the question named, with `--confirm`,
+   as in section 4. Then list the tickets this merge freed ("After the merge"
+   below), and record the run as `merged` (section 11). A step here that
+   fails is one line in the closing message, never a question, and a ticket
+   it did not close stays open. The closing message is a statement.
+8. **Not merged** ("Not yet", no answer, a denied prompt, or an unattended
    run): nothing is cleaned up. Switch back to the base branch so the feature
    branch is not left checked out. Record the run as `pr-open` (section 11),
    or as `abandoned` when no pull request was opened, and end with one line:
@@ -585,7 +623,7 @@ An unattended run stops here: the pull request stays open (step 7), and
 
 ### After the merge: the tickets it freed
 
-Act mode only, right after a confirmed merge and before the closing line. The merge may have freed tickets that waited on this one.
+Act mode only, right after a confirmed merge and before the closing line. The merge may have freed tickets that waited on this one. The list and its chips are printed, never asked about.
 
 1. Re-fetch the merged ticket so its links and state are current, then
    fetch, the same way (same adapter and flags), every ticket it blocks
@@ -798,10 +836,12 @@ plan is the whole answer.
 | No checks on the pull request | The wait ends after 3 minutes; the merge ask carries a warning. |
 | Effort cannot be lowered (no tool, unattended, declined) | Carry on at the session's effort; nothing is retried. |
 | `pr-description` or `merge-ask` refuses the description | Rewrite it within 60 plain words. Neither is ever skipped. |
-| `merge-ask` says the change was not accepted | Run section 7's acceptance first (section 9, step 4). |
+| `merge-ask` says the change was not accepted | Run section 7's acceptance first (section 9, step 5). |
 | `merge-command` without `--confirm` | Refused, unless `merge_confirmation` is `"machine"`. There is no merge without a confirmation. |
 | Unattended run, checks green | No merge ask and no merge, whatever `merge_confirmation` says. The pull request stays open. |
 | Template notice that `merge_confirmation` is ignored | Say it once; the `Merge?` dialog is used. |
+| The merge will leave a ticket open | `Close?` before the merge question; closed after the merge only on a yes. |
+| A step after the merge fails | Reported in the closing message, no question; a ticket not yet closed stays open. |
 | Merge declined or unanswered | Pull request left open, base checked out, one closing line. |
 | `--after` across trackers (GitHub target, Jira blocker, or the reverse) | Refused; say so and stop. |
 | `--after` on Jira with no `CronCreate` in the session | Refused: the wait cannot be paced. |

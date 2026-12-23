@@ -8,6 +8,19 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`work-issue` asks everything before the merge.** It used to be able to end
+  on a question, such as whether to close a related ticket, which went
+  unanswered once you took the merge as the end. When a merge will leave a
+  ticket open (a base that is not the default branch, a Jira ticket, a related
+  ticket the work also finishes), it now asks about closing it before the
+  merge question and closes it afterwards. Follow-up offers come before the
+  merge question too. After a merge it asks nothing and ends on a statement; a
+  step that fails there is reported.
+
 ## [0.32.0] - 2026-12-23
 
 ### Added

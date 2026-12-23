@@ -363,7 +363,9 @@ ALLOWED_TOOLS = (
     "Bash(gh issue view *)", "Bash(gh issue list *)", "Bash(gh auth status *)", "Bash(gh repo view *)",
     "Bash(ls *)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(wc *)", "Bash(grep *)",
     "Bash(sort *)", "Bash(diff *)", "Bash(mkdir *)",
-    "Bash(printenv PSR_DRIVER_MERGES)",  # this one variable: who merges the stage PR
+    # One variable each, matched exactly, for the three a stage's instructions read:
+    # who merges the stage PR, the weight check's effort, and whether this is a cloud session.
+    "Bash(printenv PSR_DRIVER_MERGES)", "Bash(printenv CLAUDE_EFFORT)", "Bash(printenv CLAUDE_CODE_REMOTE)",
 )
 EMPTY_MCP = '{"mcpServers":{}}'
 RUN_MARKER_VAR = "PSR_RUN_MARKER"   # set in a to-end session: the ticket adapters queue their writes

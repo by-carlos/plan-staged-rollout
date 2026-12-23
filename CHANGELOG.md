@@ -26,6 +26,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **A run to the end no longer loses a stage to a refused environment read.**
+  A stage session has to read its effort setting before it starts work, and
+  the run's fixed list of commands did not allow that read. A session could
+  give up there and leave the stage unfinished, so the plan never closed. The
+  list now allows the reads a stage needs, and a session is told to carry on
+  with the parts of a refused command.
+
 - **A session of a `run: to-end` plan can no longer post to GitHub through a
   Python one-liner or a git alias.** Its allowed tools include `python3` and
   `git`, which can start `gh`. Such a session now has no GitHub login: the

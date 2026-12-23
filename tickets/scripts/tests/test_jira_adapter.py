@@ -57,6 +57,11 @@ def fixture(name):
     return json.loads((FIX / name).read_text(encoding="utf-8"))
 
 
+def by_id(entries):
+    """A call's `fields` list, keyed by field id."""
+    return {e["id"]: e["value"] for e in entries}
+
+
 def run_cli(*argv):
     out = io.StringIO()
     with redirect_stdout(out):
@@ -151,7 +156,7 @@ class UpdateTests(AdapterCase):
         code, body = run_cli(*args, "--confirm")
         call = body["calls"][0]
         self.assertEqual((call["tool"], call["arguments"]["issueIdOrKey"]), (V2 + "editJiraIssue", "ABC-7"))
-        fields = call["arguments"]["fields"]
+        fields = by_id(call["arguments"]["fields"])
         self.assertEqual((fields["summary"], fields["priority"], fields["parent"]),
                          (draft["title"], {"name": "High"}, {"key": "ABC-100"}))
         self.assertTrue(fields["description"].startswith("## In plain terms"))
@@ -176,7 +181,7 @@ class SetFieldsTests(AdapterCase):
         self.assertEqual(body["status"], "RELAY", body)
         call = body["calls"][0]
         self.assertEqual((call["tool"], call["arguments"]["issueIdOrKey"]), (V2 + "editJiraIssue", "ABC-7"))
-        return call["arguments"]["fields"]
+        return by_id(call["arguments"]["fields"])
 
     def test_story_points_build_an_edit(self):
         body = self.set_fields({"fields": {"story_points": 3}})
@@ -190,6 +195,47 @@ class SetFieldsTests(AdapterCase):
         self.assertEqual(self.edit_fields(body)["customfield_00001"], {"id": "90001"})
 
 
+class SchemaTests(AdapterCase):
+    """The write calls the adapter prints use only what the tools accept."""
+
+    TYPES = {"string": str, "object": dict, "array": list, "integer": int}
+
+    def assert_accepted(self, call):
+        schema = fixture("tool-schema-v2.json")
+        tool = call["tool"].rsplit("__", 1)[-1]
+        args = call["arguments"]
+        props = schema[tool]["properties"]
+        self.assertFalse(schema[tool]["additionalProperties"])
+        self.assertEqual(sorted(set(args) - set(props)), [], f"{tool}: not in the schema")
+        self.assertEqual(sorted(set(schema[tool]["required"]) - set(args)), [], f"{tool}: required")
+        for name, value in args.items():
+            self.assertIsInstance(value, self.TYPES[props[name]], f"{tool}.{name}")
+        entry = schema["fieldEntry"]
+        for item in args.get("fields", []):
+            selectors = set(item) - {entry["value"]}
+            self.assertIn(entry["value"], item)
+            self.assertEqual(len(selectors), 1, item)
+            self.assertLessEqual(selectors, set(entry["selectors"]))
+
+    def test_create_call_with_every_optional_property(self):
+        draft = fixture("draft-valid.json")
+        draft["assignee"] = "0000aaaa1111bbbb"
+        code, body = self.build_run(draft=draft)
+        self.assertEqual(code, ja.EXIT_OK, body)
+        args = body["create"]["arguments"]
+        for name in ("assignee", "fields", "labels", "parent", "priority"):
+            self.assertIn(name, args)
+        self.assertEqual(args["assignee"], {"id": "0000aaaa1111bbbb"})
+        self.assert_accepted(body["create"])
+
+    def test_edit_calls(self):
+        code, body = run_cli("update", "--run", self.run_dir, "--key", "ABC-7", "--ticket",
+                             FIX / "draft-valid.json", "--template", self.template_path,
+                             "--env", self.env_path, "--confirm")
+        self.assertEqual(body["status"], "RELAY", body)
+        self.assert_accepted(body["calls"][0])
+
+
 class BuildTests(AdapterCase):
     def test_valid_draft_builds_v2_call(self):
         code, body = self.build_run()
@@ -199,8 +245,9 @@ class BuildTests(AdapterCase):
         self.assertEqual((args["projectKey"], args["issueType"], args["priority"], args["parent"]),
                          ("ABC", "Story", "High", "ABC-100"))
         self.assertEqual(args["contentFormat"], "markdown")
-        self.assertEqual(args["additional_fields"],
+        self.assertEqual(by_id(args["fields"]),
                          {"customfield_00000": 3, "customfield_00002": {"id": "90010"}})
+        self.assertNotIn("additional_fields", args)
         self.assertTrue(args["description"].startswith("## In plain terms\n\n"))
         self.assertTrue(args["description"].endswith("AI-assisted draft"))
         self.assertNotIn("## Out of scope", args["description"])
@@ -227,7 +274,7 @@ class BuildTests(AdapterCase):
         draft["draft_notes"]["confirmations"] = {"sensitive_review": "Yes"}
         code, body = self.build_run(draft=draft)
         self.assertEqual(code, ja.EXIT_OK, body)
-        self.assertEqual(body["create"]["arguments"]["additional_fields"]["customfield_00001"],
+        self.assertEqual(by_id(body["create"]["arguments"]["fields"])["customfield_00001"],
                          {"id": "90001"})
 
     def test_guarded_confirmation_must_match_value(self):
@@ -242,7 +289,7 @@ class BuildTests(AdapterCase):
         draft["draft_notes"]["investigated"] = False
         code, body = self.build_run(draft=draft)
         self.assertEqual(code, ja.EXIT_OK, body)
-        self.assertNotIn("customfield_00000", body["create"]["arguments"]["additional_fields"])
+        self.assertNotIn("customfield_00000", by_id(body["create"]["arguments"]["fields"]))
         self.assertTrue(body["warnings"])
 
     def test_link_without_name_is_rejected(self):
@@ -305,7 +352,8 @@ class DriveTests(AdapterCase):
         overwritten["data"]["fields"]["customFields"]["Team"]["value"] = {"value": "Beta", "id": "90011"}
         self.answer(body, {"readback-fields": fields_only(overwritten), "readback-evidence": overwritten})
         code, body = self.create()
-        self.assertEqual(body["calls"][0]["arguments"]["fields"], {"customfield_00002": {"id": "90010"}})
+        self.assertEqual(body["calls"][0]["arguments"]["fields"],
+                         [{"id": "customfield_00002", "value": {"id": "90010"}}])
         self.answer(body, {"repair": {"data": {"key": "ABC-321"}}})
         code, body = self.create()
         self.assertEqual([Path(c["result_file"]).stem for c in body["calls"]],
@@ -334,7 +382,8 @@ class DriveTests(AdapterCase):
         bad["data"]["fields"]["customFields"]["Sensitive data review"]["value"] = {"value": "Yes", "id": "90001"}
         self.answer(body, {"readback-fields": fields_only(bad), "readback-evidence": bad})
         _code, body = self.create()
-        self.assertEqual(body["calls"][0]["arguments"]["fields"], {"customfield_00001": None})
+        self.assertEqual(body["calls"][0]["arguments"]["fields"],
+                         [{"id": "customfield_00001", "value": None}])
 
     def test_hook_denial_stops_with_message(self):
         self.build_run()
@@ -609,6 +658,34 @@ class GuardedCreate(AdapterCase):
         args = dict(body["calls"][0]["arguments"], summary="Retyped title")
         self.assertEqual(write_guard.decide({"tool_name": body["calls"][0]["tool"], "tool_input": args})[0],
                          "deny")
+
+    def test_denial_names_the_hash_and_the_differing_arguments(self):
+        self.evidence_files()
+        self.build_run()
+        _, body = run_cli("create", "--run", self.run_dir, "--confirm")
+        tool, issued = body["calls"][0]["tool"], body["calls"][0]["arguments"]
+        sent = dict(issued, summary="Retyped title", fields=json.dumps(issued["fields"]), extra=1)
+        del sent["priority"]
+        decision, reason = write_guard.decide({"tool_name": tool, "tool_input": sent})
+        self.assertEqual(decision, "deny")
+        self.assertIn(f"Received argument hash: {write_guard._token_key(tool, sent)}.", reason)
+        self.assertIn("in: extra (not in the issued call), fields (issued as array, received as string), "
+                      "priority (missing), summary (value changed).", reason)
+        self.assertNotIn("Retyped title", reason)
+        # The denial spent nothing: the issued call still passes, and only once.
+        event = {"tool_name": tool, "tool_input": issued}
+        self.assertIsNone(write_guard.decide(event))
+        reason = write_guard.decide(event)[1]
+        self.assertIn("No unused issued call to compare with.", reason)
+
+    def test_a_token_without_recorded_arguments_still_passes_once(self):
+        call = {"tool": V2 + "createJiraIssue", "arguments": {"summary": "Old token"}}
+        write_guard.issue_token(call)
+        token = next(write_guard._token_dir().glob("*.json"))
+        token.write_text(json.dumps({"tool": call["tool"], "issued": 0}), encoding="utf-8")
+        other = {"tool_name": call["tool"], "tool_input": {"summary": "Another"}}
+        self.assertIn("No unused issued call", write_guard.decide(other)[1])
+        self.assertIsNone(write_guard.decide({"tool_name": call["tool"], "tool_input": call["arguments"]}))
 
 
 class CommentTests(AdapterCase):

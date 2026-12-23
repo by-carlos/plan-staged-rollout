@@ -214,6 +214,13 @@ to a different tool or server. A denial is an answer, not an obstacle.
 
 ## Jira specifics (S3)
 
+- **Field placement.** `createJiraIssue` takes `summary`, `description`,
+  `priority`, `labels`, `parent` and `assignee` (`{"id": <accountId>}`) at the
+  top level and custom fields in `fields`, a list of `{"id", "value"}`.
+  `editJiraIssue` puts everything the adapter sets in that same list, and a
+  `null` value clears a field. Neither has `additional_fields`. The tests check
+  both calls against a kept copy of the schemas,
+  `scripts/tests/fixtures/jira/tool-schema-v2.json`.
 - **v2 tools only.** `createJiraIssue` takes `issueType` and `assignee`,
   and the server adds `discover` and `executeRead` / `executeWrite` /
   `executeDestructive`. Atlassian serves these tools on the `/v1/mcp`

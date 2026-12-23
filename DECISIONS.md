@@ -1262,6 +1262,16 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   Revisit: once enough rows exist to agree a threshold worth defaulting.
   Source: #405
 
+- **A Jira write call uses only what the tool's own schema declares, checked
+  in the tests against a kept copy of it; a guard denial names the differing
+  arguments from per-argument hashes and types stored in the token, never the
+  values, and the exact-hash, one-use check alone decides.** — the adapter's
+  call was tested against itself, so a tool that dropped `additional_fields`
+  went unnoticed until the guard refused every create with a custom field.
+  Rejected: keeping the issued arguments in the token (ticket text in the
+  config folder). Revisit: when Atlassian changes a tool again, or if the
+  adapter ever makes the call itself. Source: #507
+
 ## Handoff
 
 Paths: `skills/handoff/SKILL.md`, `skills/handoff/docs/rationale.md`

@@ -109,11 +109,22 @@ def _token_dir() -> Path:
     return config_dir() / "plan-staged-rollout" / "allowed-writes"
 
 
-def _token_key(tool: str, arguments: dict) -> str:
-    bare = tool.rsplit("__", 1)[-1]
-    blob = json.dumps({"tool": bare, "arguments": arguments}, sort_keys=True,
-                      ensure_ascii=False, separators=(",", ":"))
+def _digest(value) -> str:
+    blob = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _token_key(tool: str, arguments: dict) -> str:
+    return _digest({"tool": tool.rsplit("__", 1)[-1], "arguments": arguments})
+
+
+def _argument_digests(arguments: dict) -> dict:
+    """One hash and JSON type per argument, so a denial can name what differs
+    without the token holding any ticket text."""
+    names = {dict: "object", list: "array", str: "string", bool: "boolean",
+             int: "number", float: "number", type(None): "null"}
+    return {name: {"sha256": _digest(value), "type": names.get(type(value), "other")}
+            for name, value in arguments.items()}
 
 
 def issue_token(spec: dict) -> bool:
@@ -140,7 +151,8 @@ def _write_token(spec: dict) -> bool:
         except OSError:
             pass
     key = _token_key(spec["tool"], spec["arguments"])
-    (d / f"{key}.json").write_text(json.dumps({"tool": spec["tool"], "issued": now}), encoding="utf-8")
+    record = {"tool": spec["tool"], "issued": now, "arguments": _argument_digests(spec["arguments"])}
+    (d / f"{key}.json").write_text(json.dumps(record), encoding="utf-8")
     return True
 
 
@@ -152,6 +164,46 @@ def consume_token(tool: str, arguments: dict) -> bool:
     except OSError:
         return False
     return fresh
+
+
+def denial_detail(tool: str, arguments: dict) -> str:
+    """Why a create call matched no token: its hash and, against the closest
+    unused issued call, the arguments that differ. Only reads: it consumes no
+    token and has no say in the decision."""
+    got = _argument_digests(arguments)
+    bare = tool.rsplit("__", 1)[-1]
+    best = None
+    for path in _token_dir().glob("*.json"):
+        try:
+            issued_at = path.stat().st_mtime
+            if time.time() - issued_at > TOKEN_TTL:
+                continue
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data["tool"].rsplit("__", 1)[-1] != bare:
+                continue
+            issued = data["arguments"]
+            differs = []
+            for name in sorted(set(issued) | set(got)):
+                sent, received = issued.get(name), got.get(name)
+                if sent == received:
+                    continue
+                if received is None:
+                    differs.append(f"{name} (missing)")
+                elif sent is None:
+                    differs.append(f"{name} (not in the issued call)")
+                elif sent["type"] != received["type"]:
+                    differs.append(f"{name} (issued as {sent['type']}, received as {received['type']})")
+                else:
+                    differs.append(f"{name} (value changed)")
+            score = (sum(issued.get(name) == got[name] for name in got), -len(differs), issued_at)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue  # unreadable, or issued before tokens recorded their arguments
+        if best is None or score > best[0]:
+            best = (score, differs)
+    head = f"Received argument hash: {_token_key(tool, arguments)}."
+    if best is None:
+        return head + " No unused issued call to compare with."
+    return f"{head} Differs from the closest unused issued call in: {', '.join(best[1])}."
 
 
 # -------------------------------------------------------------------- hook
@@ -171,8 +223,10 @@ def decide(event: dict) -> tuple[str, str] | None:
             return None
         return "deny", ("This createJiraIssue call does not match an unused call spec from the "
                         "create-issue Jira adapter: it was written by hand, its arguments were changed, "
-                        "or its one use is spent (a retry after a failed call). To retry, run the "
-                        "adapter's `create --confirm` again, which issues a fresh spec. " + SKILL_HINT)
+                        "or its one use is spent (a retry after a failed call). "
+                        + denial_detail(name, tin) +
+                        " To retry, run the adapter's `create --confirm` again, which issues a fresh "
+                        "spec. " + SKILL_HINT)
 
     if MCP_EXECUTE_RE.match(name):
         op = str(tin.get("name") or "")

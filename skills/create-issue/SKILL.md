@@ -32,7 +32,8 @@ one a step names when that step needs more than this file says.
   `python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/ticket_template.py"`.
 - **Work folder:** one per run, holding `template.json`, `draft.json`,
   `source.md`, `findings.md`, `siblings.txt`, `context.md`, `estimate-comment.md`, `payload.json`, `review-prompt.md`, `review.json`,
-  `review-filtered.json` (or `review-skipped.json`), `answers.json`,
+  `review-filtered.json` (or `review-skipped.json`), `question-check.json`
+  (step 4.6), `answers.json`,
   `estimate.json` and `body.md`, plus `posted.json`, which the adapter writes
   once the ticket exists. Use the session scratchpad when the harness provides one,
   otherwise a new temporary directory. Never the repo working tree. A run
@@ -325,8 +326,17 @@ every other check.
    - It has a proposed default, and the message says once that an unanswered
      question takes its default.
 
-   The reviewer's wording is a starting point: rewrite it to meet these. Each
-   answer goes into the draft once, in the section it belongs to (and into
+   The reviewer's wording is a starting point: rewrite it to meet these.
+
+   **Test the questions before showing them.** Run
+   `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/question-check.md`
+   on every question of the message in one go, guarded-field ones excepted
+   (their text is fixed): a reader who sees only the questions says what each
+   one decides, and one it gets wrong is rewritten first. The record,
+   `question-check.json`, goes in the work folder. With no question to ask,
+   nothing is tested.
+
+   Each answer goes into the draft once, in the section it belongs to (and into
    the AI prompt too when it is a guardrail). A topic the user calls
    irrelevant comes out of every section, the AI prompt included; it is never
    moved to Out of scope or anywhere else.
@@ -575,6 +585,8 @@ that each costly step runs once for the batch instead of once per draft.
    send a drafter back for a revision round. Settle each draft's questions as
    step 4.5 says, then put what is left to the user in one message: for each
    ticket with a question, its title and rendered body, then its questions.
+   The question check of step 4.6 runs once for that whole message, never once
+   per ticket, and its `question-check.json` goes in the run folder.
    Tickets with none are only named. The `max_questions` count of step 4.6 is
    per ticket, never for the batch: when any ticket is not ready, the message
    starts with the total of open questions and the names of those tickets, and
@@ -658,6 +670,8 @@ says "nothing was posted" in its first line and gives the draft's path.
 | Ask too thin to draft | Floor test asks for outcome, reason and place in one message. |
 | `findings.md` path handed in but missing or unreadable | Say so in one line and ground the draft as if none was given. |
 | Reviewer reply unreadable twice | Continue unreviewed, with a warning in the preview. |
+| No reader for the question check, or its reply is unreadable | One line saying the questions were not tested; ask them anyway. |
+| A question still unclear after two rewrites | Ask it with one sentence of background, marked as possibly unclear. |
 | Blocker neither settled, answered nor waived | No approval gate until it is. |
 | More than `review.max_questions` questions left for a ticket | It is called not ready: answer, investigate, split or do not post (step 4.6). |
 | Guarded field, user unsure | Field stays unset; the draft records no confirmation. |

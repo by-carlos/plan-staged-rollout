@@ -12,9 +12,14 @@ that must not drift between runs:
                  resolved template -> act | guide | ask, with the target
                  repo and base branch and the template's [work] rules
   branch         the branch name, from the template's [work].branch pattern
-  merge-ask      the merge ask's AskUserQuestion payload, which always opens
-                 on a short plain-language change description
-  merge-command  the template's merge command, released only with --confirm
+  pr-description the pull request body's first line, `Change description: ...`,
+                 checked against the limit the merge ask uses
+  merge-ask      the merge ask, which always opens on that change description:
+                 an AskUserQuestion payload or, under `merge_confirmation =
+                 "machine"`, the message to show before the merge command
+  merge-command  the template's merge command, released only with --confirm or
+                 under `merge_confirmation = "machine"` in an attended
+                 session; never to an unattended run
   status         a `github_adapter.py set-fields` payload for a [work].status
                  flip on a GitHub board
   stage-status   for `/stage-run`: a stage file's `Issue:` line plus the
@@ -43,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -59,6 +65,7 @@ WORK_DEFAULTS = {
     "commit_style": "conventional",
     "merge_command": "gh pr merge {pr} --squash --delete-branch",
     "merge_ask_header": "Merge?",
+    "merge_confirmation": "dialog",
     "status": {},
     "status_target": "board",
     "attribution": {"commit_trailer": "", "pr_footer": ""},
@@ -497,8 +504,8 @@ def branch_name(template: dict, kind: str | None, number: str, title: str,
     return name
 
 
-def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str],
-              acceptance_open: bool) -> dict:
+def check_description(description: str) -> tuple[str, list[str]]:
+    """The change description on one line, and what is wrong with it."""
     description = " ".join((description or "").split())
     words = len(description.split())
     problems = []
@@ -509,6 +516,33 @@ def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str]
     if "`" in description or re.search(r"https?://", description):
         problems.append("the change description must be plain language: no code spans or links "
                         "(the PR link goes on its own line)")
+    return description, problems
+
+
+def pr_description(description: str) -> str:
+    description, problems = check_description(description)
+    if problems:
+        raise Invalid("; ".join(problems))
+    return f"Change description: {description}"
+
+
+def machine_confirms(template: dict) -> bool:
+    """Whether the machine's own prompt is the merge's one confirmation: the
+    template says "machine" and Claude Code marks the session as attended (`1`;
+    it is `0` under `claude -p`). Anything else keeps the dialog, which a
+    session nobody is watching cannot show, so it cannot merge."""
+    return (work_rules(template)["merge_confirmation"] == "machine"
+            and os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "1")
+
+
+def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str],
+              acceptance_open: bool) -> dict:
+    description, problems = check_description(description)
+    machine = machine_confirms(template)
+    if machine and acceptance_open:
+        problems.append("the change has not been accepted, and with [work].merge_confirmation = "
+                        "\"machine\" no dialog offers to deploy first: run the acceptance check, or "
+                        "pass the user's decision to go without it as a --warning")
     if not pr_url:
         problems.append("the PR link is missing")
     header = work_rules(template)["merge_ask_header"]
@@ -522,6 +556,8 @@ def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str]
                       "accepted yet")
         warnings = [unaccepted, *warnings]
     lines += [f"⚠️ Warning: {w}" for w in warnings]
+    if machine:
+        return {"confirmation": "machine", "message": "\n".join(lines)}
     options = [
         {"label": "Merge now", "description": "Run the merge command, then tidy the local branch."},
         {"label": "Not yet", "description": "Leave the PR open; nothing is merged."},
@@ -533,8 +569,10 @@ def merge_ask(template: dict, pr_url: str, description: str, warnings: list[str]
             "multiSelect": False}
 
 
-def merge_command(template: dict, pr: str, confirmed: bool) -> str:
-    if not confirmed:
+def merge_command(template: dict, pr: str, confirmed: bool, unattended: bool = False) -> str:
+    if unattended:
+        raise Invalid("an unattended run never merges: leave the pull request open")
+    if not confirmed and not machine_confirms(template):
         raise Invalid("no --confirm: the merge ask has not been answered yes, so there is "
                       "no merge command to give")
     command = work_rules(template)["merge_command"]
@@ -1200,17 +1238,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--title", required=True)
     p.add_argument("--slug")
 
-    p = sub.add_parser("merge-ask", help="the merge ask's AskUserQuestion payload")
+    p = sub.add_parser("pr-description", help="the pull request body's `Change description:` line")
+    p.add_argument("--description", required=True, help="at most 60 plain-language words")
+
+    p = sub.add_parser("merge-ask", help="the merge ask: a dialog payload, or a message under "
+                                         "merge_confirmation = \"machine\"")
     p.add_argument("--template", required=True)
     p.add_argument("--pr-url", required=True)
     p.add_argument("--description", required=True, help="at most 60 plain-language words")
     p.add_argument("--warning", action="append", default=[])
     p.add_argument("--acceptance-open", action="store_true")
 
-    p = sub.add_parser("merge-command", help="the merge command, only after a yes")
+    p = sub.add_parser("merge-command", help="the merge command, only after a yes, or for the "
+                                             "machine's own prompt to confirm")
     p.add_argument("--template", required=True)
     p.add_argument("--pr", required=True)
-    p.add_argument("--confirm", action="store_true")
+    p.add_argument("--confirm", action="store_true", help="the merge dialog was answered yes")
+    p.add_argument("--unattended", action="store_true", help="nobody is watching: always refused")
 
     p = sub.add_parser("status", help="set-fields payload for a [work].status flip")
     p.add_argument("--template", required=True)
@@ -1259,6 +1303,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 emit(out)
             return code
+        if args.op == "pr-description":
+            emit({"line": pr_description(args.description)})
+            return EXIT_OK
         if args.op == "thread-size":
             emit(thread_size(load(args.ticket)))
             return EXIT_OK
@@ -1288,7 +1335,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.op == "merge-ask":
             emit(merge_ask(template, args.pr_url, args.description, args.warning, args.acceptance_open))
         elif args.op == "merge-command":
-            emit({"command": merge_command(template, args.pr, args.confirm)})
+            emit({"command": merge_command(template, args.pr, args.confirm, args.unattended)})
         else:
             payload = status_payload(template, args.tracker, args.repo, args.when, args.board)
             if args.out and "skip" not in payload:

@@ -66,6 +66,10 @@ ticket_template = { github = "templates/mine.toml", jira = "templates/team.toml"
 The repo file overrides the user file key by key, so a repo can change one
 tracker's template and inherit the other.
 
+To choose who confirms a merge, set the `[work]` key `merge_confirmation` in your
+template, after reading
+[If your machine already asks before a merge](tickets.md#if-your-machine-already-asks-before-a-merge).
+
 ### A pull request body layout
 
 The same two files, with the same precedence, take a `pr_template` key. It
@@ -80,8 +84,9 @@ pr_template = "templates/pr-body.md"
 
 A relative path resolves against the config file's own directory, and it is
 one path for both trackers, not a table. `work-issue` keeps its own required
-lines whatever the layout says: the ticket reference (`Closes #N`, a plain
-`#N`, or the Jira key, by base branch) and the attribution footer last. A
+lines whatever the layout says: the `Change description:` paragraph first, the
+ticket reference (`Closes #N`, a plain `#N`, or the Jira key, by base branch),
+the session's name, and the attribution footer last. A
 layout never loosens the rule that a body claims only what ran. With the key
 unset, the body is the built-in one and nothing is said; with the key set but
 the file missing, unreadable or empty, `work-issue` says so in one line and

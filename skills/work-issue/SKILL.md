@@ -49,32 +49,40 @@ and `adapter-contract.md` (how a tracker is read and written).
   repo defaults to the current clone's `origin`). A `KEY-123` key or an
   Atlassian URL is Jira; take the site from the URL, or ask once.
 - **Template:** `work start` (section 1) resolves it into the work folder's
-  `template.json`. A `notice` is shown once and the run carries on with the
-  default.
+  `template.json`. A `notice` is shown once and the run carries on with what
+  it says was used instead.
 
 ## Rules that never bend
 
 These belong to the plugin. A template may tighten them, never loosen them,
 and no `[work]` key can switch one off.
 
-- **Never merge without an explicit yes** to the merge ask, which opens on a
-  short plain-language change description (section 9). This holds for every
-  base branch, protected or not; automatic merges on an integration branch
-  belong to a plan's own settings, not to this skill.
-- **Every outward step is behind a yes:** a finding or abandonment comment
-  (`Post it?`), the push (`Push?`, one yes for the push, the pull request it
-  opens and the ticket comment linking it), and the merge (`Merge?`, always
-  its own yes). The explicit request naming the ticket is the authority for
-  the template's status writes, the empty linked branch of section 5 and the
-  `--after` dependency link only; no commit leaves the clone before `Push?`.
-  Watching the pull request's checks writes nothing and is never asked.
-- **The merge ask is always a dialog, and a run never arms keep-alive.**
-  This skill never invokes a keep-alive skill (`tensei:keep-alive`), and
-  never turns the merge question into plain text or next-step buttons,
-  whatever the output style or the user's `CLAUDE.md` says about arming
-  keep-alive, and however large the context is. An answer typed into the
-  session is a turn the user started, so a session that started this one is
-  not woken when the work ends.
+- **Every merge is confirmed exactly once**, by a person, after a short
+  plain-language change description (section 9). The confirmation is this
+  skill's `Merge?` dialog or, when `[work].merge_confirmation` is
+  `"machine"`, the prompt the user's own machine raises on the merge command:
+  never both, never neither. This holds for every base branch, protected or
+  not; automatic merges on an integration branch belong to a plan's own
+  settings, not to this skill.
+- **An unattended run never merges**, whatever that key says. Unattended
+  means nobody can answer a question: `claude -p`, a schedule, a launch that
+  says so, `CLAUDE_CODE_SESSION_ATTENDED` reading `0`, or a session with no
+  `AskUserQuestion` tool. It leaves the pull request open.
+- **What asks and what does not.** A comment on a ticket always waits for its
+  own yes (`Post it?`). The push and the pull request it opens are not asked
+  about: they change nothing for anyone until a merge. The explicit request
+  naming the ticket is the authority for them, the template's status writes,
+  the empty linked branch of section 5 and the `--after` dependency link, and
+  for nothing else. No commit leaves the clone before section 7's checks
+  have run on it. Watching the pull request's checks writes nothing and is
+  never asked.
+- **The merge question is never plain text, and a run never arms
+  keep-alive.** This skill never invokes a keep-alive skill
+  (`tensei:keep-alive`), and never turns the `Merge?` dialog into plain text
+  or next-step buttons, whatever the output style or the user's `CLAUDE.md`
+  says about arming keep-alive, and however large the context is. An answer
+  typed into the session is a turn the user started, so a session that
+  started this one is not woken when the work ends.
 - **Before the push and the merge ask:** the gap check always, and the
   acceptance check whenever the change has something a person can verify
   (section 7).
@@ -359,21 +367,32 @@ The digest's `before branching` lines are this section's checks, already run.
 
 ## 6. Resume (`--resume`)
 
-An earlier session, often an unattended one, left a pushed branch, an open
-pull request and comments on the ticket. Continue from them:
+An earlier session, often an unattended one, left a pushed branch and an open
+pull request. Continue from them:
 
-- **Find them.** Read the thread whole first, not through the thread digest: an
-  earlier session's comment names its branch and, when it stopped, where
-  and why, which is neither a decision nor an open question. Confirm with the
-  `gh pr list` search in section 5. With no branch and no open pull
-  request, say there is nothing to resume and ask (header `How?`, options
+- **Find them.** On GitHub, list the branches linked to the issue
+  (`gh issue develop --list <N> --repo <owner/repo>`), then the pull request:
+  the `gh pr list` search in section 5, or `gh pr list --repo <owner/repo>
+  --state open --head <branch>` for a linked branch the search missed. Its
+  body's `Session:` line names the earlier session. On Jira the comment that
+  links the pull request names both; with no such comment, use the search.
+  A linked branch with no commits of its own and no pull request is not
+  earlier work.
+- **Read the thread whole**, not through the thread digest. Sessions run by
+  older versions of this skill named their branch and themselves in a ticket
+  comment, on GitHub too, and one that stopped may have said where and why,
+  which is neither a decision nor an open question.
+- **Nothing found** (no branch with commits and no open pull request): say
+  there is nothing to resume and ask (header `How?`, options
   "Work it fresh (Recommended)" / "Stop").
-- **Read before continuing:** the stop comment, the pull request
+- **Read before continuing:** any stop comment, the pull request
   (`gh pr view <PR> --json title,body,baseRefName,commits`) and its diff.
 - **Keep everything:** fetch, check out the existing branch, keep its
   commits, its pull request and that pull request's base. New commits go on
   top. Then continue from section 7, editing the existing pull request body
-  rather than adding a second one.
+  rather than adding a second one: give it the `Change description:` line if
+  it has none, and add this session to its `Session:` line, saying whose run
+  it picked up.
 - **Labels:** a label the earlier run set to mark itself stuck (commonly
   `status:stuck`) is removed when the resume reaches section 8's pull
   request step. Labels that describe the ticket stay.
@@ -419,23 +438,21 @@ pull request and comments on the ticket. Continue from them:
   result is what was read and what was not found there. A subagent may do
   the mechanical half; its output is findings to judge, never a green light.
 
-Fix what the gap check finds, or name it in the merge ask.
+Fix what the gap check finds, or name it in the merge ask. Once both checks
+have run, go straight on to section 8 without asking.
 
 ## 8. Push, open, wait for green
 
-1. **Push gate.** Show the branch, base, commit list, pull request title and
-   body, the ticket comment that will link the pull request, and what section
-   7's checks found. Then ask, header `Push?`, options
-   "Push and open the PR (Recommended)" / "Not yet". When the effort will be
-   lowered (below), the question says so: "the session's effort drops to low
-   for the closing steps and stays low until new work starts". On "Not yet", the commits
-   stay local; go to section 9's no-merge ending.
+1. **Say what goes out, then go on.** One short message, not a question: the
+   branch and base, what section 7's checks found, and, when the effort will be
+   lowered (below), one line: "The session's effort drops to low for the
+   closing steps and stays low until new work starts."
 2. **Lower the effort for the close**, in the desktop app only, since what is
    left is mechanical. Load
    `select:mcp__ccd_session_mgmt__set_session_effort` with `ToolSearch`, note
    the level in `CLAUDE_EFFORT`, and call it with `session_id: "self"` and
    `effort: "low"`. Never switch the model: that re-reads the whole
-   conversation uncached. Skip this step, and the sentence in the push gate,
+   conversation uncached. Skip this step, and its line in the message above,
    when the run is unattended, the tool does not exist, or the level cannot be
    read or is already `low`. A declined or refused change is not retried.
 
@@ -447,32 +464,40 @@ Fix what the gap check finds, or name it in the merge ask.
 3. **Push and open.** `git push -u origin <branch>`, then
    `gh pr create --base <base> --title "<title>" --body "<body>"`, with the
    body inline: never `--body-file`, `-F` or `--body @file`, which
-   double-encode on Windows. The body says what changed and why, the
-   decisions worth a reviewer's time, each verification with its command,
-   and the ticket:
+   double-encode on Windows.
+
+   **The body opens with the change description:** the line
+   `work pr-description --description "<the problem, what was done, the result>"`
+   prints, `Change description:` and at most 60 plain words, in a paragraph of
+   its own, so a merge prompt outside this skill can show it. Section 9 reuses
+   the same text. After it, the body says what changed and why, the decisions
+   worth a reviewer's time, each verification with its command, and the ticket:
    - GitHub, base is the default branch: `Closes #<N>`.
    - GitHub, any other base: a plain `#<N>`; `Closes` fires only on the
      default branch, and the later pull request into it carries it.
    - Jira: the key and the ticket link, never `Closes`.
+   - A `Session:` line with this session's name or ID, which `--resume` reads.
    - `work.attribution.pr_footer` last, when it is set.
 
-   **A user layout.** When the body is first drafted (the push gate shows it
-   before this step runs), run `tmpl pr-template
-   --project-dir .`. With a `content`, fill that file's headings in place of
-   the built-in shape: every heading gets its text, and a heading with
-   nothing to say reads "none" rather than being dropped. The ticket
-   reference above and the footer stay, the reference near the top and the
-   footer last, even when the layout has no heading for them. With a `notice`
+   **A user layout.** When the body is first drafted (section 7, step 4), run
+   `tmpl pr-template --project-dir .`. With a `content`, fill that file's
+   headings in place of the built-in shape: every heading gets its text, and a
+   heading with nothing to say reads "none" rather than being dropped. The
+   change description, the ticket reference, the `Session:` line and the footer
+   stay even when the layout has no heading for them: the description before
+   anything else, the reference near the top, the footer last. With a `notice`
    and no `content` (the file is missing, unreadable or empty), say the
    notice in one line and use the built-in body. With neither, the key is
    unset: the built-in body, and nothing said. The layout shapes the body and
    nothing else: "a pull request body claims only what ran" holds under every
    heading, and an Evidence heading carries only commands run in this
    session, with their real output.
-4. **Link back.** Post one comment on the ticket naming this session and the
-   pull request, through the adapter as in section 4 (this is the comment
-   the push gate showed). One per session; a resumed session says it is
-   resuming and whose run it picked up.
+4. **Link back, Jira only.** GitHub already shows the pull request on the
+   issue it mentions, so nothing is posted there. On Jira, show one comment
+   naming this session and the pull request and ask, header `Post it?`; on a
+   yes, post it through the adapter as in section 4. One per session; a
+   resumed session says it is resuming and whose run it picked up. An
+   unattended run posts nothing and says so in its closing line.
 5. **Review status.** Set `[work].status.on_pr` the same way as the claim.
 6. **Wait for the checks**, without asking whether to. Note
    `git rev-parse HEAD`, then run this in the background
@@ -500,45 +525,63 @@ Fix what the gap check finds, or name it in the merge ask.
    - **Exit 0:** green, or no checks at all (then a warning in the merge ask).
      Go to section 9.
    - **A failed check:** restore the effort, say which one and why, fix and
-     commit, run section 7's checks on the new commits, then the push gate
-     again before pushing.
+     commit, run section 7's checks on the new commits, push them, and wait
+     for the checks again. When the fix changes what the change description
+     says, update the pull request body too.
    - **Any other error** (the lookup itself failed): show it and say the
      checks were not confirmed; no merge ask until a run of the wait reports.
 
-## 9. Merge ask, then merge
+## 9. Confirm once, then merge
+
+An unattended run stops here: the pull request stays open (step 7), and
+`merge-command --unattended` is refused under every setting.
 
 1. **Re-read the head:** `gh pr view <PR> --json headRefOid,state`. A head
    other than the one noted before the wait means someone else pushed: read
    the new commits, run section 7's checks on them and wait for the checks
    again.
-2. **Findings first, in their own message:** the gap check, the acceptance
-   state and the checks' result. The merge ask follows as the next turn,
-   because the desktop app hides text written just before a dialog. It is
-   asked once, with the checks green.
-3. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<at most 60 plain words: the problem, what was done, the result>" [--warning "<risk>"]... [--acceptance-open]`.
+2. **Build the ask:** `work merge-ask --template template.json --pr-url <URL> --description "<the text of the pull request body's Change description line>" [--warning "<risk>"]... [--acceptance-open]`.
    Every risk the user should know before answering goes in as a
-   `--warning`, so it sits inside the question. The script refuses an
-   empty, long or code-laden description: rewrite it, never skip the ask.
-4. **Ask** with `AskUserQuestion`, passing `header`, `question` and
-   `options` unchanged. Always the dialog, even above 100K tokens of
-   context ("Rules that never bend").
-5. **On "Merge now":** `work merge-command --template template.json --pr <PR> --confirm`,
-   then run the printed command as its own tool call, with nothing else in
-   it. Never run it from inside a script: a permission rule or hook that
-   gates `gh pr merge` must see it. Confirm with
-   `gh pr view <PR> --json state` that it reads `MERGED`, then
-   `git switch <base>`, `git pull --ff-only`, and `git branch -D <branch>`
-   (the squash merge means git cannot see the branch as merged).
-   Then offer the tickets this merge
-   freed ("After the merge" below), and record the run as `merged`
-   (section 11).
-6. **On "Deploy first":** run section 7's acceptance, then ask again.
-7. **On "Not yet", or no answer:** nothing is merged and nothing is cleaned
-   up. Switch back to the base branch so the feature branch is not left
-   checked out. Record the run as
-   `pr-open` (section 11), or as `abandoned` when no pull request was opened,
-   and end with one line: the branch is kept, and so is its pull request when
-   one was opened (a declined push opens none).
+   `--warning`, so it sits inside the ask. The script refuses an empty, long
+   or code-laden description: rewrite it, never skip the ask. Its answer
+   decides which of the next two steps runs, never both. It gives the dialog
+   even under `"machine"` when Claude Code does not mark the session as
+   attended.
+3. **It has `options`** (the default): the dialog is the confirmation.
+   - **Findings first, in their own message:** the gap check, the acceptance
+     state and the checks' result. The dialog follows as the next turn,
+     because the desktop app hides text written just before one. It is asked
+     once, with the checks green.
+   - Ask with `AskUserQuestion`, passing `header`, `question` and `options`
+     unchanged. Always the dialog, even above 100K tokens of context ("Rules
+     that never bend").
+   - **On "Merge now":** run `work merge-command --template template.json --pr <PR> --confirm`,
+     then step 5.
+   - **On "Deploy first":** run section 7's acceptance, then ask again.
+4. **It has `confirmation: machine`:** the machine's own prompt is the
+   confirmation, so there is no dialog.
+   - Show one message: the findings as in step 3, then `message` unchanged,
+     with its warnings. Do not ask in it whether to merge.
+   - Run `work merge-command --template template.json --pr <PR>` without
+     `--confirm`, since nobody has said yes yet, then step 5.
+   - The script refuses while acceptance is open, because no dialog offers to
+     deploy first. Run section 7's acceptance; if the user decides to go
+     without it, pass that decision as a `--warning`.
+   - A denied prompt means "not yet": go to step 7, and do not run the
+     command again unless the user asks for the merge.
+5. **Merge:** run the printed command as its own tool call, with nothing else
+   in it. Never run it from inside a script: a permission rule or hook that
+   gates `gh pr merge` must see it.
+6. **After it:** confirm with `gh pr view <PR> --json state` that it reads
+   `MERGED`, then `git switch <base>`, `git pull --ff-only`, and
+   `git branch -D <branch>` (the squash merge means git cannot see the branch
+   as merged). Then offer the tickets this merge freed ("After the merge"
+   below), and record the run as `merged` (section 11).
+7. **Not merged** ("Not yet", no answer, a denied prompt, or an unattended
+   run): nothing is cleaned up. Switch back to the base branch so the feature
+   branch is not left checked out. Record the run as `pr-open` (section 11),
+   or as `abandoned` when no pull request was opened, and end with one line:
+   the branch is kept, and so is its pull request when one was opened.
 
 ### After the merge: the tickets it freed
 
@@ -737,7 +780,7 @@ plan is the whole answer.
 | No AI prompt, or an empty one | Guide-only (section 2). No branch, no writes. |
 | Jira AI prompt names no repo or base branch | One question naming what is missing and any candidates; `start` again with the answers and `--brief`. Never guessed. |
 | GitHub AI prompt names a different repo | Same question; the issue's own repo is not assumed. |
-| AI prompt names no way to verify | Say it in the plan; agree how to verify before the push gate. |
+| AI prompt names no way to verify | Say it in the plan; agree how to verify before the push. |
 | Ticket is closed | `Closed` question before anything else. |
 | Thread digest fails `thread-check` twice | Read the thread whole from `ticket.json`, and say so in one line. |
 | Ticket's tier differs from this session | Switch in place first, with no question of the skill's own (the app's prompts confirm), regardless of any other reason the ticket gives to stop or wait; when the switch is unavailable or does not take, stop on `weight-check`'s line. Nothing is claimed or written. A **go** re-checks from section 1. |
@@ -749,12 +792,16 @@ plan is the whole answer.
 | Status write `skip`, or not `VERIFIED` | One line; the work continues. |
 | Unrouted repo and the template says to stop | One question for the board number, then `status --board N`. |
 | Adapter exit code 3 (write denied) | Show the message as is; that step stops; no fallback. |
-| A check fails | Restore the effort, fix, check again, then `Push?` before the fix goes out. |
+| A check fails | Restore the effort, fix, run section 7's checks again, then push the fix. |
+| The push or `gh pr create` fails, or is denied | Show the error; that step stops. The commits stay on the local branch. Never forced, never sent another way. |
 | The pull request's head moved while waiting | Read and check the new commits, wait for the checks again, then ask. |
 | No checks on the pull request | The wait ends after 3 minutes; the merge ask carries a warning. |
 | Effort cannot be lowered (no tool, unattended, declined) | Carry on at the session's effort; nothing is retried. |
-| `merge-ask` refuses the description | Rewrite it within 60 plain words. The ask is never skipped. |
-| `merge-command` without `--confirm` | Refused. There is no merge without the yes. |
+| `pr-description` or `merge-ask` refuses the description | Rewrite it within 60 plain words. Neither is ever skipped. |
+| `merge-ask` says the change was not accepted | Run section 7's acceptance first (section 9, step 4). |
+| `merge-command` without `--confirm` | Refused, unless `merge_confirmation` is `"machine"`. There is no merge without a confirmation. |
+| Unattended run, checks green | No merge ask and no merge, whatever `merge_confirmation` says. The pull request stays open. |
+| Template notice that `merge_confirmation` is ignored | Say it once; the `Merge?` dialog is used. |
 | Merge declined or unanswered | Pull request left open, base checked out, one closing line. |
 | `--after` across trackers (GitHub target, Jira blocker, or the reverse) | Refused; say so and stop. |
 | `--after` on Jira with no `CronCreate` in the session | Refused: the wait cannot be paced. |

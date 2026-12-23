@@ -444,6 +444,7 @@ branch = "{type}/{number}-{slug}"
 commit_style = "conventional"
 merge_command = "gh pr merge {pr} --squash --delete-branch"
 merge_ask_header = "Merge?"
+merge_confirmation = "dialog"   # or "machine": your own prompt confirms the merge
 status = { on_start = "In progress", on_pr = "In review" }   # tracker status names
 attribution = { commit_trailer = "", pr_footer = "" }
 ```
@@ -451,8 +452,8 @@ attribution = { commit_trailer = "", pr_footer = "" }
 **A template may tighten these rules, never loosen them.** The plugin always
 does these things, and no key can switch any of them off:
 
-- ask for explicit confirmation before every merge, opening on a short
-  plain-language description of the change
+- have every merge confirmed exactly once, by a person, after a short
+  plain-language description of the change; an unattended run never merges
 - run the pre-merge gap check, and the acceptance check when the change has
   something a user can verify
 - never force-push, rewrite history, or alter remotes
@@ -461,6 +462,27 @@ does these things, and no key can switch any of them off:
 
 The validator rejects unknown `[work]` keys. A key that would loosen a rule
 has no name to be written under.
+
+`merge_confirmation` says where that one confirmation happens. It moves the
+question, never removes it:
+
+- **`"dialog"`** (the default, and what an unset key means): `work-issue` asks
+  in its own `Merge?` dialog.
+- **`"machine"`**: a hook or permission rule on this machine already asks a
+  person before `gh pr merge`. `work-issue` skips its dialog, shows its
+  findings and warnings in a message, and runs the merge command as its own
+  tool call, so that prompt fires. It counts only in a session Claude Code
+  marks as attended (`CLAUDE_CODE_SESSION_ATTENDED` is `1`); in any other,
+  such as `claude -p`, the dialog stays and the merge command is withheld.
+
+**Set `"machine"` only when such a prompt exists. The plugin cannot check
+that: without one, the merge runs with no question at all.** An allow rule for
+`gh pr merge`, a mode that skips permission prompts, or an automatic check
+that approves commands for you is not a prompt. Because it describes a
+machine, it counts only in a template your own config file names. In a
+template that only a repository's config names, it is ignored with a notice
+and the dialog stays, so a repository cannot turn off the question for the
+people who clone it.
 
 `scripts/work_core.py` applies this section for `work-issue` and refuses two
 more shapes at run time: a `merge_command` that does not start with

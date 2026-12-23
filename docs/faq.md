@@ -301,7 +301,10 @@ implements and opens a pull request. Without one, it only guides you. See
 
 ### Will `work-issue` merge on its own?
 
-Never. The push and the merge each ask for their own yes, on every branch.
+No. It pushes its branch and opens the pull request without asking, but every
+merge is confirmed once, on every branch: by its **Merge?** question or, if you
+[set it so](tickets.md#if-your-machine-already-asks-before-a-merge), by the
+prompt your own machine raises. With nobody watching, it never merges.
 
 ### Can I queue tickets?
 

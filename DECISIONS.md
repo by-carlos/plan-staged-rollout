@@ -978,6 +978,14 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   `work-issue` follows no instruction outside the prompt, so a guardrail
   written only in the description never reaches the agent. Revisit: if
   `work-issue` ever reads the description as instructions. Source: same
+- **The AI prompt is not put in a collapsed block, on GitHub or on Jira.** —
+  a Jira expand forces the whole description into HTML, so posting,
+  read-back, repair and section parsing would all need a converter, and an
+  untrusted-evidence marker lost on the way would let planted log text be
+  read as the prompt. Rejected: collapsing on GitHub only (it still changes
+  a format several scripts and older plugin versions read, for a cosmetic
+  gain). Revisit: never. Source: maintainer, after a design review,
+  2026-12-23
 
 - **A stated ordering against another ticket with no `blocks` link is a
   `blocker` (`missing-blocks-link`), found by the reviewer comparing the

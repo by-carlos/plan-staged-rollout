@@ -417,6 +417,10 @@ points = ["A ticket that both sets a standard and implements it is split"]   # o
 
 These add to the rubric in `gap-rubric.md`, never remove from it.
 
+- **`max_questions`** (default 5, at least 1) cuts no question. It is the point
+  to flag above: when more are still open for one ticket after the session has
+  settled what it can, `create-issue` says the ticket is not ready.
+
 - **`references`** feed the `unsourced-decision` check. The reviewer gets the
   name, link, `covers` and `points` as text, never the page itself. When a
   draft touches what an entry covers, it asks whether the draft was checked

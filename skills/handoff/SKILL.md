@@ -48,6 +48,12 @@ empty by that test reads `none`, so it is seen as checked, not forgotten;
 Next step and model/effort are never `none`. Every line that is admitted is
 spelled out in full — no reference to this conversation.
 
+**Say whose word a line is.** A decision, limit, name or number the user gave
+says so (*the user chose the parent epic*). One this session concluded or
+assumed says that instead, with its source when it has one. The next session
+cannot tell them apart, and would treat a guess as something the user asked
+for.
+
 **Nothing to hand off** (no next step beyond "start") → say so in one line;
 write nothing.
 

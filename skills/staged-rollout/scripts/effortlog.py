@@ -628,7 +628,7 @@ def cmd_tally(args: argparse.Namespace) -> int:
         "skip_reason": joined((skipped.get("reason") for skipped in skips), "; "),
         "blockers": sum(int(review.get("blockers") or 0) for review in reviews),
         "gaps": sum(1 for q in questions if q.get("severity") == "gap"),
-        "questions_asked": len(questions),
+        "questions_asked": len(questions) if args.asked is None else args.asked,
         "nits_applied": nits,
         "gaps_dropped": sum(len(review.get("gaps_dropped") or []) for review in reviews),
         "gate": args.gate,
@@ -876,6 +876,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="answers_edited",
         action="store_true",
         help="an answered question changed the draft (applied nits are counted from the review itself)",
+    )
+    tally.add_argument(
+        "--asked",
+        type=int,
+        help="questions put to the user once the session settled the rest; default: all the review raised",
     )
     tally.set_defaults(func=cmd_tally)
 

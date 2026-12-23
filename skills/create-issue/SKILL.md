@@ -120,6 +120,13 @@ one a step names when that step needs more than this file says.
   search does not replace this step; a run with several tickets runs the
   op for each title in one Bash call.
 
+- **Session-written material.** A handoff, a findings file, a plan or a draft
+  that a session wrote is not the user's word, however firmly it is phrased.
+  What counts as the user's word is what they said in this conversation, text
+  they wrote themselves, or a line that says the user stated or chose it.
+  Anything else in such material is a claim: use it when it names a source
+  that can be checked, and leave it out otherwise (step 3, **Claims**).
+
 ## 2. Floor test
 
 Two questions, before any draft exists:
@@ -157,6 +164,12 @@ never rendered or posted.
   threshold or a definition the user did not ask for: each one becomes a
   review finding the user has to answer or delete. Finding what is missing
   is the gap review's job.
+- **Claims:** a claim that neither the user's word nor a checked source
+  carries (who must agree, a decision, a limit, an exclusion, a number) stays
+  out of the draft, even when a handoff or findings file states it. Keep the
+  part that is sourced: "the design must be agreed" stays when the user said
+  it, and the team named only by a handoff goes. Name each one left out in
+  the preview.
 - **One place per fact, and length follows the work.** Write each fact once,
   in the section it belongs to, and do not restate the summary in Context.
   How the work is done goes in the template's section for the approach, or
@@ -218,7 +231,7 @@ never rendered or posted.
   repo's clone, and tells it to ground the draft on those files, record them in
   `draft_notes.read`, and read further only for a fact the files lack; it
   must not re-explore the repos or the backlog. The brief repeats the
-  grounding rule above, and the findings rule when there is a `findings.md`, in full, since a subagent sees nothing of this
+  claims rule and the grounding rule above, and the findings rule when there is a `findings.md`, in full, since a subagent sees nothing of this
   skill: those searches are its only repo reads. The brief also tells it to fill
   `draft_notes.read` with everything it read and to propose a value for every
   `set_only_if` field (step 5) in `fields`. Never hard-code `investigated`
@@ -269,21 +282,68 @@ every other check.
    `earns-its-place` nit removes or merges the text it names, and a
    `how-in-criteria` nit moves the step out of the criteria; the preview
    lists each cut so the user can restore one at the approval gate.
-5. Put the `questions` to the user in **one** message: every blocker, then
-   gaps, as the filter ordered them. `gaps_dropped` holds the gaps cut by
-   `max_questions`: fix the ones the drafter can fix alone (a title, a
-   missing link name) and say how many others were not asked. The filter
-   has already set every finding to its rubric severity;
-   `reviewer_severity` shows where the reviewer said otherwise.
-   Before asking, drop every question that the ask, the source or this
-   session already answers (a term that is a label on the parent, a fact the
-   user stated) and fix the draft from that answer instead; say in the
-   preview how many were settled this way. Give each question you do ask a
-   proposed default, and say once that an unanswered question takes its
-   default. Each answer goes into the draft once, in the section it belongs
-   to (and into the AI prompt too when it is a guardrail).
-6. A **guarded-field** question goes through `AskUserQuestion`, using the
-   filter's question text unchanged. Options: each of the field's values,
+5. **Settle the `questions` before asking any.** Take each one through this
+   list and stop at the first line that fits. The filter has already set every
+   finding to its rubric severity; `reviewer_severity` shows where the
+   reviewer said otherwise.
+   - A **guarded-field** question is always asked (step 4.7).
+   - The user's word, a checked source or this session already **answers** it
+     (a term that is a label on the parent, a fact the user stated): fix the
+     draft from that answer.
+   - The drafter can **fix** it alone (a title, a missing link name): fix it.
+   - It is about a **claim with no source**: take the claim out of every
+     section. "Keep it, the handoff said so" is never an answer and never a
+     default. Ask only when the ticket has no outcome left without the claim.
+   - It is about an **unknown** that does not stop the work from starting
+     (where something will run, how to go back, whether a standard was
+     checked): leave it out, or write "not decided yet" when the reader needs
+     to know that it is open. An unknown is not a question.
+   - Otherwise **ask** it: the work cannot start without the answer, or the
+     choice is about the ticket itself (a likely duplicate, a split).
+
+   The preview names everything settled this way, in a few words each, so the
+   user can reverse any of it at the approval gate.
+6. **Ask what is left in one message, below the ticket it is about.** Run
+   `check`, then show the title and the body as `core render` gives it, with
+   the nits and the settled findings already applied. Never send questions
+   without the ticket. Under it, put every blocker, then the gaps. Each
+   question must make sense to someone who sees only that question:
+   - It names the ticket by its title, and quotes the line it is about (the
+     finding's `quote`, or the words as they read now). When something is
+     missing, it says what is missing and from which section.
+   - It never says "the source", "the handoff", "criterion 3" or "as written"
+     without the words themselves.
+   - It has a proposed default, and the message says once that an unanswered
+     question takes its default.
+
+   The reviewer's wording is a starting point: rewrite it to meet these. Each
+   answer goes into the draft once, in the section it belongs to (and into
+   the AI prompt too when it is a guardrail). A topic the user calls
+   irrelevant comes out of every section, the AI prompt included; it is never
+   moved to Out of scope or anywhere else.
+
+   **Too many to ask.** Count the questions left for this ticket, guarded-field
+   ones included. With more than the template's `review.max_questions`
+   (default 5), the ticket is not ready. Open the message with "This isn't
+   ready: N open questions", list every one of them under the rendered ticket,
+   never a selection, say that no default applies yet in place of the line
+   about unanswered ones, and offer four ways on:
+   - **Answer them.** No default applies while more than `max_questions` are
+     still unanswered. A reply that accepts the defaults answers them.
+   - **Make it a time-boxed investigation** (step 5, **Spikes**): the open
+     questions are what it has to settle. Redraft it and review it again
+     (steps 3 and 4).
+   - **Split it**, then take each new ticket through steps 3 and 4.
+   - **Do not post.** The run ends with the draft's path and the tally line
+     (step 6), with `--gate not-posted`, or `dry-run` on a dry run.
+
+   Never offer to post it as it is, or to file it marked "not ready". When the
+   reply leaves it not ready, say so and offer the other three ways, without
+   putting the questions to the user again.
+7. A **guarded-field** question goes through `AskUserQuestion` (on a ticket
+   that is not ready, only after the user picks a way on that posts): the
+   ticket's title, then the filter's question text unchanged. Options: each of
+   the field's values,
    plus "Not sure, leave it unset (Recommended)". Record
    `draft_notes.confirmations.<field> = <value>` only on an explicit choice
    of that value, and set the field only then. Any other reply leaves the
@@ -291,15 +351,16 @@ every other check.
    guarded field once for all its tickets: open the question text with the
    tickets it covers, and add "Differs per ticket" as an option, which asks
    again one ticket at a time.
-7. Every **blocker** must be answered or explicitly waived before the
-   approval gate. A waiver goes in `draft_notes.waivers` as
+8. Every **blocker** must be settled (step 4.5), answered or explicitly
+   waived before the approval gate. A waiver goes in `draft_notes.waivers` as
    `"<check>: <reason>"`, never in the ticket body.
-8. Update the draft from the answers and run `check` again. When the user
+9. Update the draft from the answers and run `check` again. When the user
    answers only some questions, apply the proposed defaults to the rest and
-   go on to the estimate; never put a question to the user twice. A
-   blocker's default counts as its answer for step 7, and the preview names
+   go on to the estimate (unless the ticket is still not ready, step 4.6);
+   never put a question to the user twice. A
+   blocker's default counts as its answer for step 4.8, and the preview names
    each default applied. Guarded
-   fields are the exception: no answer leaves them unset (step 4.6).
+   fields are the exception: no answer leaves them unset (step 4.7).
 
 ## 5. Estimate
 
@@ -357,7 +418,10 @@ Show the preview first, in its own message:
   `unset`. A field in `unset` is named, never skipped
 - the body: `core render --template template.json draft.json > body.md`,
   shown as it will land
-- the review outcome: answers given, waivers, nits applied, gaps dropped
+- the review outcome, a few words per item: answers given, defaults applied,
+  waivers, nits applied, and what step 4.5 settled without asking (claims
+  taken out, unknowns left out)
+- each claim step 3 left out because nothing sourced it
 - with a `findings.md`, each finding the ticket leaves out, and why
 
 Then `AskUserQuestion`, header `Post it?`, options "Post it
@@ -377,7 +441,7 @@ exists yet.
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally \
   --work <folder> [--work <folder> ...] --gate <posted|edited-first|not-posted|dry-run> \
-  [--ticket <key or number> ...] [--answers-edited]
+  [--ticket <key or number> ...] [--answers-edited] --asked <count>
 ```
 
 - `--work` is repeated once per draft's folder, in one call; the script sums
@@ -387,7 +451,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/effortlog.py" tally
   any ticket was posted or "Post it" was answered, else `not-posted`.
 - `--ticket` is repeated once for every key step 7 returned, whatever the
   `--gate` value; with none, the line reads "not posted".
-- `--answers-edited` is passed when an answered question (step 4.5, 4.8)
+- `--asked` is how many questions were put to the user, counted after step
+  4.5 and summed over the drafts; `0` when none were.
+- `--answers-edited` is passed when an answered question (step 4.6, 4.9)
   changed any draft. Applied nits are counted from each `review-filtered.json`.
   The script reads that file, `review-skipped.json` and `draft.json` from
   each work folder; do not re-read or re-judge a draft for it.
@@ -493,13 +559,18 @@ that each costly step runs once for the batch instead of once per draft.
    its own `review-prompt.md`, then step 4.3's skip if that fails too.
 4. **Light review.** For a child with `light_review`, the reviewer runs
    `source-fidelity`, `unsourced-decision` and `plausibility` only on what
-   the child adds beyond its parent, and the filter stops pinning those three
-   above the question cap. `structure`, `measurable-ac` and every other check
-   run as usual.
+   the child adds beyond its parent. `structure`, `measurable-ac` and every
+   other check run as usual.
 5. **Fixes in this session.** Apply the nits and the answers to each
    `draft.json` here, then run `check` on all of them in one Bash call. Never
-   send a drafter back for a revision round. Put every draft's questions to
-   the user in one message, grouped under each ticket's title.
+   send a drafter back for a revision round. Settle each draft's questions as
+   step 4.5 says, then put what is left to the user in one message: for each
+   ticket with a question, its title and rendered body, then its questions.
+   Tickets with none are only named. The `max_questions` count of step 4.6 is
+   per ticket, never for the batch: when any ticket is not ready, the message
+   starts with the total of open questions and the names of those tickets, and
+   each of them gets the four ways on. A draft that names a dropped ticket as
+   parent or link is said so before the table.
 6. **One approval table.** Build every GitHub payload first, as step 6 says.
    A child that references a parent not posted yet builds with a
    `batch_pending` warning; that is expected here and shows in its row as
@@ -578,7 +649,8 @@ says "nothing was posted" in its first line and gives the draft's path.
 | Ask too thin to draft | Floor test asks for outcome, reason and place in one message. |
 | `findings.md` path handed in but missing or unreadable | Say so in one line and ground the draft as if none was given. |
 | Reviewer reply unreadable twice | Continue unreviewed, with a warning in the preview. |
-| Blocker neither answered nor waived | No approval gate until it is. |
+| Blocker neither settled, answered nor waived | No approval gate until it is. |
+| More than `review.max_questions` questions left for a ticket | It is called not ready: answer, investigate, split or do not post (step 4.6). |
 | Guarded field, user unsure | Field stays unset; the draft records no confirmation. |
 | Estimate lands on `split` | No number; a split is proposed instead. |
 | Adapter not installed | Dry run: preview and draft path, nothing posted. |

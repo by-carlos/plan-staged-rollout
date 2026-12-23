@@ -202,6 +202,9 @@ class BranchTests(unittest.TestCase):
             wc.branch_name(DEFAULT_GH, "fix", "1", "x", slug="a..b")
 
 
+MACHINE = {**DEFAULT_GH, "work": {**DEFAULT_GH["work"], "merge_confirmation": "machine"}}
+
+
 class MergeGateTests(unittest.TestCase):
     DESC = ("Exports failed for names with accents. The export now writes UTF-8 and a test "
             "covers an accented name. Accented names now export intact.")
@@ -241,6 +244,51 @@ class MergeGateTests(unittest.TestCase):
             code, out = run(["merge-command", "--template", str(tp), "--pr", "9"])
         self.assertEqual(code, 1)
         self.assertIn("not been answered yes", out["message"])
+
+    def test_an_unattended_run_never_gets_the_command(self):
+        for template in (DEFAULT_GH, MACHINE):
+            for confirmed in (False, True):
+                with self.assertRaisesRegex(wc.Invalid, "unattended"):
+                    wc.merge_command(template, "9", confirmed, unattended=True)
+
+    def test_pr_description_is_the_line_the_merge_ask_opens_on(self):
+        line = wc.pr_description(self.DESC)
+        ask = wc.merge_ask(DEFAULT_GH, "https://x/pull/9", self.DESC, [], False)
+        self.assertEqual(ask["question"].splitlines()[0], line)
+        wc.pr_description(" ".join(["word"] * 60))
+        with self.assertRaises(wc.Invalid):
+            wc.pr_description(" ".join(["word"] * 61))
+        self.assertEqual(run(["pr-description", "--description", self.DESC]), (0, {"line": line}))
+
+
+class MachineConfirmationTests(unittest.TestCase):
+    """`[work].merge_confirmation = "machine"`: the machine's prompt is the one confirmation."""
+    DESC = MergeGateTests.DESC
+
+    def test_unset_and_dialog_keep_the_dialog_and_its_yes(self):
+        explicit = {**DEFAULT_GH, "work": {**DEFAULT_GH["work"], "merge_confirmation": "dialog"}}
+        for template in (DEFAULT_GH, explicit, {}, {"work": {"merge_confirmation": "Machine"}}):
+            ask = wc.merge_ask(template, "https://x/pull/9", self.DESC, [], False)
+            self.assertEqual(set(ask), {"header", "question", "options", "multiSelect"})
+            with self.assertRaises(wc.Invalid):
+                wc.merge_command(template, "9", False)
+
+    def test_machine_gives_a_message_with_every_warning_and_no_dialog(self):
+        ask = wc.merge_ask(MACHINE, "https://x/pull/9", self.DESC, ["CI never reported"], False)
+        self.assertEqual(ask["confirmation"], "machine")
+        self.assertNotIn("options", ask)
+        self.assertTrue(ask["message"].startswith("Change description: Exports failed"))
+        self.assertIn("https://x/pull/9", ask["message"])
+        self.assertIn("⚠️ Warning: CI never reported", ask["message"])
+
+    def test_machine_refuses_while_acceptance_is_open(self):
+        with self.assertRaisesRegex(wc.Invalid, "not been accepted"):
+            wc.merge_ask(MACHINE, "https://x/pull/9", self.DESC, [], True)
+
+    def test_machine_releases_the_command_without_a_dialog_yes(self):
+        self.assertEqual(wc.merge_command(MACHINE, "9", False), "gh pr merge 9 --squash --delete-branch")
+        with self.assertRaises(wc.Invalid):
+            wc.merge_command({"work": {**MACHINE["work"], "merge_command": "git push"}}, "9", False)
 
 
 class StatusTests(unittest.TestCase):

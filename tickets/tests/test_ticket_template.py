@@ -93,6 +93,39 @@ class ConfigLookup(unittest.TestCase):
         self.assertEqual(out["source"], "default")
         self.assertIn("no tracker was given", out["notice"])
 
+    def test_only_your_own_config_can_hand_the_merge_confirmation_to_the_machine(self):
+        machine = 'extends = "default"\n[work]\nmerge_confirmation = "machine"\n'
+        (self.cfg / "mine.toml").write_text(machine, encoding="utf-8")
+        self.config('ticket_template = "mine.toml"\n')
+        own = self.resolve("github")
+        self.assertEqual(own["template"]["work"]["merge_confirmation"], "machine")
+        self.assertIsNone(own["notice"])
+
+        subprocess.run(["git", "-C", str(self.project), "init", "-q"], check=True)
+        repo_cfg = self.project / ".claude"
+        repo_cfg.mkdir()
+        (repo_cfg / "team.toml").write_text(machine, encoding="utf-8")
+        (repo_cfg / ticket_template.CONFIG_NAME).write_text('ticket_template = "team.toml"\n', encoding="utf-8")
+        for user_config in ('ticket_template = "mine.toml"\n', ""):
+            self.config(user_config)
+            team = self.resolve("github")
+            self.assertEqual(team["source"], str(repo_cfg / "team.toml"))
+            self.assertEqual(team["template"]["work"]["merge_confirmation"], "dialog")
+            self.assertIn("the merge dialog stays", team["notice"])
+
+        # Naming the same template in your own config is your word for this machine.
+        self.config(f"ticket_template = '{repo_cfg / 'team.toml'}'\n")
+        both = self.resolve("github")
+        self.assertEqual(both["template"]["work"]["merge_confirmation"], "machine")
+        self.assertIsNone(both["notice"])
+
+    def test_merge_confirmation_takes_only_its_two_values(self):
+        (self.cfg / "bad.toml").write_text(
+            'extends = "default"\n[work]\nmerge_confirmation = "none"\n', encoding="utf-8")
+        with self.assertRaises(ticket_template.TemplateError) as caught:
+            ticket_template.validate_template(self.cfg / "bad.toml", "github")
+        self.assertIn("work.merge_confirmation", str(caught.exception.errors))
+
     def test_empty_string_is_a_notice(self):
         self.config('ticket_template = ""\n')
         self.assertIn("must be a file path", self.resolve("github")["notice"])

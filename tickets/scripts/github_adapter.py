@@ -126,8 +126,11 @@ def fail(code: int, message: str, **extra) -> AdapterExit:
 
 def run_gh(args: list[str], input_text: str | None = None) -> subprocess.CompletedProcess:
     """Run `gh`, decoding as UTF-8. `text=True` alone decodes as cp1252 on
-    native Windows and raises the moment gh prints a non-ASCII character."""
-    return subprocess.run(["gh", *args], input=input_text, capture_output=True,
+    native Windows and raises the moment gh prints a non-ASCII character.
+    In a staged-rollout `run: to-end` session `PSR_GH` names the stand-in that
+    asks the run's driver, which holds the login (gh_proxy.py)."""
+    standin = os.environ.get("PSR_GH")
+    return subprocess.run([*([sys.executable, standin] if standin else ["gh"]), *args], input=input_text, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", check=False)
 
 
@@ -233,10 +236,12 @@ def queue_item(args) -> dict:
 
 def queue_write(args) -> None:
     """Under the run marker (D-5), queue this write instead of sending it:
-    every write but `pr-create` and a `--moment on_start` status write."""
+    every write but `pr-create` and a `--moment on_start` status write. A
+    comment is queued at any moment: its text is what a person approves."""
     if not os.environ.get(RUN_MARKER_VAR, "").strip():
         return
-    if getattr(args, "op", "") == "pr-create" or getattr(args, "moment", None) == "on_start":
+    op = getattr(args, "op", "")
+    if op == "pr-create" or (op == "set-fields" and getattr(args, "moment", None) == "on_start"):
         return
     spool = os.environ.get(QUEUE_SPOOL_VAR, "").strip()
     if not spool:

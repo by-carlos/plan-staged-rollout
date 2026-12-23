@@ -12,6 +12,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **A session of a `run: to-end` plan can no longer post to GitHub through a
+  Python one-liner or a git alias.** Its allowed tools include `python3` and
+  `git`, which can start `gh`. Such a session now has no GitHub login: the
+  driver keeps it and answers the session's `gh` calls, running reads, that
+  stage's own pull request and its own ticket's status, and refusing the rest.
+  The comment on a ticket when a stage starts is now queued with the others.
+  A session that sets out to recover the stored login still can. Not yet
+  checked on Windows.
 - **Jira creates that set a custom field are no longer refused.** The adapter
   put custom fields in `additional_fields`, which Atlassian's create tool no
   longer has, so with `guard_tracker_creates` on the printed call could not be

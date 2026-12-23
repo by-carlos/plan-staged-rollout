@@ -92,9 +92,12 @@ class UsageError(Exception):
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    argv = cmd
+    if cmd[0] == "gh" and os.environ.get("PSR_GH"):  # a `run: to-end` session asks the driver (gh_proxy.py)
+        argv = [sys.executable, os.environ["PSR_GH"], *cmd[1:]]
     try:
         return subprocess.run(
-            cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+            argv, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=TIMEOUT,
         )
     except FileNotFoundError:

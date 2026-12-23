@@ -664,9 +664,17 @@ rather than replacing them, so a user-level rule would otherwise let an
 issue comment through. Anything not listed is refused: no issue or PR
 comment, no `gh api`, and the PR-landing command is the driver's (above). A
 stage that needs another command is not runnable to the end as it stands.
+The list alone does not hold a post back, because `git` and `python3` can
+start any program, `gh` included. So the session has no GitHub login either:
+it gets a dummy one, and its `gh` is a stand-in that asks the driver
+(`scripts/gh_proxy.py`), which runs reads, this stage's own pull request and
+its own issue's status fields, and refuses anything else with a line saying
+so. Git over HTTPS keeps its login. This is not a sandbox: a session that sets
+out to recover the stored login still can.
 The session gets a run marker (`PSR_RUN_MARKER`) and a spool file
 (`PSR_QUEUE_SPOOL`); under the marker the GitHub ticket adapter queues every
-write except `pr-create` and a `--moment on_start` status write, appending
+write except `pr-create` and a `--moment on_start` status write (an
+`on_start` comment is queued too), appending
 the item to the spool and printing `QUEUED`. When the session ends, the
 driver moves each item into the run's queue file, `queue.jsonl` beside the
 status file in the clone's git directory (outside `.plan/`, so it survives

@@ -109,6 +109,13 @@ the flag the run ends `issue-check`. The issues must be readable: when one is
 not, the run ends `issue-check` with nothing started. A plan with no snapshot
 is not checked and reads no issue.
 
+No GitHub login in a session (D-5). A to-end session gets a dummy GitHub
+login, and its `gh` is a stand-in that asks this driver through a folder of
+request files (`gh/<unit>/` in the state folder). The driver keeps the login
+and runs only what `gh_proxy.py` allows that unit: reads, its own pull
+request, its own issue's status fields. A refused call is one line in the
+events file. Without the flag the session's environment is untouched.
+
 Partial close (D-6). A stopped run never closes itself: `final` records
 `close` -- an explicit `/plan-close` only -- and the driver never starts
 closeout for it. `close-gate` is that command's completion gate. Every row `done`
@@ -300,6 +307,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import artifacts_check as ac  # noqa: E402
 import critical_paths as cp  # noqa: E402
+import gh_proxy  # noqa: E402
 import multi_repo as mr  # noqa: E402
 import parked as pk  # noqa: E402
 import run_review as rr  # noqa: E402
@@ -329,6 +337,9 @@ MODE_ALIASES = {"default": "manual"}  # the SDK reports Manual as `default`
 # `Bash(gh issue comment:*)` rule let a comment through in the denied-post
 # check -- so no settings file is loaded (`--setting-sources ""`, managed
 # settings still apply) and this plugin is loaded by its folder instead.
+# `git` and `python3` can start any program, `gh` included, so the list alone
+# does not hold a post back: the session also has no GitHub login, and its `gh`
+# asks this driver, which runs only what the unit may do (gh_proxy.py).
 TO_END_MODE = "dontAsk"
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 ALLOWED_TOOLS = (
@@ -2727,6 +2738,7 @@ class Driver:
             self.write_usage()
         env = {**self.env, "PSR_USAGE_FILE": str(self.dir / USAGE_FILE), "PSR_WRAP_FILE": str(marker)}
         env.pop("PSR_IGNORE_USAGE", None)  # only this run's flag decides it
+        proxy = None
         env.pop(DRIVER_MERGES_VAR, None)   # nor may an inherited value say who merges
         if driver_lands(stage, bool(conf.get("to_end"))):
             env[DRIVER_MERGES_VAR] = "1"
@@ -2738,6 +2750,7 @@ class Driver:
             env.update({RUN_MARKER_VAR: sid, QUEUE_SPOOL_VAR: str(spool)})
             # the final review's fix round classes fixes against the run's frozen list (D-11)
             env[rr.CRITICAL_VAR] = str(self.dir / CRITICAL_FILE)
+            env, proxy = self.without_login(sid, env, self.gh_policy(stage, source))
         with self.lock:  # from here, each new reading's change is shared with this stage too
             self.shares.pop(sid, None)
             self.metering.append(sid)
@@ -2746,6 +2759,8 @@ class Driver:
         except BaseException:
             with self.lock:
                 self.metering.remove(sid)
+            if proxy:
+                proxy.stop()
             raise
         record["pid"] = proc.pid
         with self.lock:
@@ -2764,11 +2779,58 @@ class Driver:
                 stop(proc)
                 ran = {**empty_result(), "killed": "error", "result": f"watching the session failed: {e}"[:500],
                        "exit_code": proc.returncode}
+            if proxy:
+                proxy.stop()
             with self.lock:  # its stream has ended: later readings are no longer its own
                 self.metering.remove(sid)
             self.finished.put((sid, ran))
 
         threading.Thread(target=watch_one, name=f"stage-{sid}", daemon=True).start()
+
+    def without_login(self, unit: str, env: dict, policy: gh_proxy.Policy) -> tuple[dict, gh_proxy.Proxy]:
+        """The environment a to-end session gets, with no GitHub login, and the
+        proxy that answers its `gh` calls until it is stopped (D-5)."""
+        box = self.dir / "gh" / unit
+        proxy = gh_proxy.Proxy(box, policy, self.env, self.repo, run=self.run_cmd,
+                               note=lambda what: self.event(f"{unit}: the driver refused `{what}`"))
+        out = gh_proxy.session_env(env, self.repo, box, gh_proxy.write_standin(self.dir / "gh-bin"))
+        proxy.start()
+        return out, proxy
+
+    def origin_name(self) -> str:
+        """This clone's `origin` as `owner/name`, '' when it names no hosted one."""
+        slug = mr.repo_slug(git(self.repo, "remote", "get-url", "origin").stdout.strip())
+        return "/".join(slug[1:]) if slug else ""
+
+    def gh_policy(self, stage: dict, source: PlanSource | None) -> gh_proxy.Policy:
+        """What a stage's session may have the driver run: its own stage PR
+        into the plan branch, in its own repository, and its own issue's status."""
+        sid, home = stage["id"], self.origin_name()
+        plan = (source.read("PLAN.md") if source else None) or ""
+        repo = home
+        if stage.get("repo"):
+            repo = next((n for name, n in self.sibling_names(plan) if name == stage["repo"]), "")
+        name = index_files(plan).get(sid)
+        issue = stage_issue_target((source.read(name) if source and name else None) or "", home)
+        return gh_proxy.Policy(repos={repo} - {""}, head=f"{self.branch}-s{stage_arg(sid).lower()}",
+                               base=self.branch, issue=issue, scan=token_hits)
+
+    def closeout_policy(self) -> gh_proxy.Policy:
+        """What closeout's session may have the driver run: the final PR from
+        the plan branch, in each of the plan's repositories."""
+        plan = (self.source.read("PLAN.md") if self.source is not None else None) or ""
+        repos = {self.origin_name(), *(n for _, n in self.sibling_names(plan))} - {""}
+        return gh_proxy.Policy(repos=repos, head=self.branch, scan=token_hits)
+
+    @staticmethod
+    def sibling_names(plan_text: str) -> list[tuple[str, str]]:
+        """Each `## Repositories` row's name and its `owner/name`."""
+        try:
+            rows = mr.parse_repos(plan_text) or []
+        except mr.PlanFormatError:
+            return []
+        slugs = ((row["name"], mr.repo_slug(row["url"])) for row in rows)
+        return [(name, "/".join(slug[1:])) for name, slug in slugs if slug]
 
     def place(self, stage: dict, source: PlanSource | None) -> dict:
         """Start a stage in another repository the shared way (#382, D-4,
@@ -3188,12 +3250,14 @@ class Driver:
         log = self.dir / "closeout.jsonl"
         spool = self.dir / f"closeout{SPOOL_SUFFIX}"
         spool.unlink(missing_ok=True)
-        env = {**self.env, RUN_MARKER_VAR: "closeout", QUEUE_SPOOL_VAR: str(spool)}
+        env, proxy = self.without_login("closeout", {**self.env, RUN_MARKER_VAR: "closeout",
+                                                     QUEUE_SPOOL_VAR: str(spool)}, self.closeout_policy())
         self.event(f"closeout started ({stage['model']}, {stage['effort']}) with the plan's declared defaults")
         self.step("running closeout")
         try:
             proc = spawn_stage(cmd, self.repo, env)
         except OSError as e:
+            proxy.stop()
             self.state["closeout"] = {"log": str(log), "result": f"could not start: {e}"}
             return f"closeout could not start ({e}); run /plan-staged-rollout:plan-close yourself"
         ended: queue.Queue = queue.Queue()
@@ -3212,6 +3276,7 @@ class Driver:
                 break
             except queue.Empty:
                 self.save()
+        proxy.stop()
         code = proc.returncode
         self.state["closeout"] = {"log": str(log), "exit_code": code, "killed": ran.get("killed"),
                                   "result": ran.get("result")}

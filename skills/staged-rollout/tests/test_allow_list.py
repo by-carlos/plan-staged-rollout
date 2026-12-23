@@ -2,7 +2,8 @@
 
 A `run: to-end` stage session is launched on an allow list -- `dontAsk`, an
 explicit `--allowedTools` list and a strict, empty MCP configuration -- and
-its ticket adapters queue every write but `on_start` under the run marker.
+its ticket adapters queue every write but the `on_start` status under the run
+marker. What `gh` itself may do is test_gh_proxy.py's subject.
 The driver moves what was queued into the run's queue file, refusing any item
 that targets something other than the plan's own issues and PRs, or that
 carries a token format. Without the flag the launch arguments are untouched.
@@ -153,16 +154,17 @@ class AdapterQueues(unittest.TestCase):
         sent.assert_not_called()
         self.assertEqual(prl.read_spool(self.spool)[0]["text"], "Board fields: Status = In review")
 
-    def test_on_start_is_sent_under_the_marker(self):
-        with mock.patch.dict(os.environ, self.marker()), \
-                mock.patch.object(gha, "gh_api", return_value={"id": 1, "body": self.body.read_text(),
-                                                               "html_url": "u"}) as api, \
-                contextlib.redirect_stdout(io.StringIO()):
-            code = gha.main(["comment", "--repo", "owner/name", "--number", "7", "--body-file",
-                             str(self.body), "--moment", "on_start", "--confirm"])
-        self.assertEqual(code, 0)
-        api.assert_called_once()
+    def test_on_start_status_is_sent_and_its_comment_queued(self):
+        """Only the status write goes out at once; a comment's text waits for a person."""
+        with mock.patch.dict(os.environ, self.marker()):
+            gha.queue_write(mock.Mock(op="set-fields", moment="on_start"))  # returns: the write goes on
         self.assertFalse(self.spool.exists())
+        code, out, sent = self.run_adapter(
+            ["comment", "--repo", "owner/name", "--number", "7", "--body-file", str(self.body),
+             "--moment", "on_start", "--confirm"], self.marker())
+        self.assertEqual((code, out["status"]), (0, "QUEUED"))
+        sent.assert_not_called()
+        self.assertEqual(len(prl.read_spool(self.spool)), 1)
 
     def test_without_the_marker_the_write_is_sent(self):
         env = {k: "" for k in (gha.RUN_MARKER_VAR, gha.QUEUE_SPOOL_VAR)}

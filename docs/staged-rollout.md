@@ -246,7 +246,8 @@ What the picture leaves out:
   comment naming the stage and the plan. It never moves a ticket to a done
   status, and a write that fails is one line in the session, never a stop.
   Unattended runs make these writes too, and skip and report any that would
-  need a question. No `Issue:` line, or no `[work].status`: nothing happens.
+  need a question. In a run to the end only the status at the start is written
+  at once; the rest waits for your final yes. No `Issue:` line, or no `[work].status`: nothing happens.
   A cloud session never touches the ticket.
 - **The brief stamp is checked.** If `.plan/BRIEF.md` exists and its stamp no
   longer matches `PLAN.md`, the session regenerates it and commits that on the

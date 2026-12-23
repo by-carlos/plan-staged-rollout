@@ -352,6 +352,8 @@ def check_record(record, sid, slug, repos, stage_repo):
 
 
 def _run(cmd, run):
+    if cmd[0] == "gh" and os.environ.get("PSR_GH"):  # a `run: to-end` session asks the driver (gh_proxy.py)
+        cmd = [sys.executable, os.environ["PSR_GH"], *cmd[1:]]
     return run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 

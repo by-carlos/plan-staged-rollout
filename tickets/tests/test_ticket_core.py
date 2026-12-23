@@ -52,6 +52,11 @@ class ReviewPrompt(unittest.TestCase):
         self.assertIn("## Source material", out)
         self.assertIn("````text\nProduce BackupFailureAudit evidence.\n````", out)
 
+    def test_a_choice_the_source_states_is_not_questioned(self):
+        for text in (ticket_core.review_prompt(TEMPLATE, DRAFT, None, "Use managed identity."),
+                     ticket_core.review_prompt(TEMPLATE, DRAFT, None, findings="- it is so (source: a.yml)")):
+            self.assertRegex(text, r"leave out an `unsourced-decision`")
+
     def test_split_siblings_reach_the_reviewer(self):
         out = ticket_core.review_prompt(TEMPLATE, DRAFT, None, "Inventory, vaults and alerts.",
                                         ["Alert on failed backups"])
@@ -82,6 +87,16 @@ class ReviewPrompt(unittest.TestCase):
         severities = ticket_core.rubric_severities()
         self.assertEqual(severities["source-fidelity"], "gap")
         self.assertEqual(severities["unsourced-decision"], "gap")
+
+    def test_a_finding_quotes_the_line_it_is_about(self):
+        self.assertIn('"quote": "', ticket_core.review_prompt(TEMPLATE, DRAFT, None))
+        self.assertIn('"quote": "', ticket_core.batch_review_prompt(TEMPLATE, [])[0])
+        items = [{"check": "why", "severity": "gap", "where": "Context", "quote": "- why", "finding": "f",
+                  "question": "q"},
+                 {"check": "scope", "severity": "gap", "where": "Out of scope", "finding": "f", "question": "q"}]
+        out = ticket_core.review_filter(TEMPLATE, json.dumps(items))
+        self.assertEqual([q.get("quote") for q in out["questions"]], ["- why", None])
+        self.assertEqual(out["errors"], [])  # an older reviewer's item without a quote is still asked
 
     def test_trimming_checks_are_nits_so_they_never_cost_a_question(self):
         severities = ticket_core.rubric_severities()

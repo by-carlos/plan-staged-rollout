@@ -16,8 +16,8 @@ pointed questions, not a rewrite.
   ask was drafted from (the thread, document or existing ticket, as text)
   and the **findings** the asking session handed in (`findings.md`: facts
   with their sources, and what was not checked).
-  Every check except `source-fidelity` and, in a batch, `missing-blocks-link`
-  judges the draft alone, so the review
+  Every check except `source-fidelity`, `unsourced-decision` and, in a batch,
+  `missing-blocks-link` judges the draft alone, so the review
   still sees what a later reader will see; the source exists so that what
   the drafter dropped, smoothed over or invented can be caught. When the
   source was split, the other tickets' titles come with it: what one of
@@ -35,10 +35,15 @@ pointed questions, not a rewrite.
 
   ```json
   [{"check": "measurable-ac", "severity": "blocker | gap | nit",
-    "where": "Acceptance Criteria, bullet 2",
+    "where": "Acceptance Criteria, bullet 2", "quote": "get it approved",
     "finding": "\"get it approved\" cannot be checked",
     "question": "Who approves it, and where does the approval show?"}]
   ```
+
+  `quote` holds the exact words of the draft the finding is about, and is
+  empty only when something is missing. The author may see the question
+  without the draft open, so the question also carries the words it asks
+  about and never points at them ("criterion 3", "the source", "as written").
 
   A `guarded-field` item also carries `"field": "<template field key>"`.
   `scripts/ticket_core.py review-filter` validates the list, resets each
@@ -55,6 +60,20 @@ pointed questions, not a rewrite.
 - **Blockers** must be answered or explicitly waived by the user before the
   approval gate. The waiver is recorded in the draft notes, never in the
   ticket body.
+
+## What is worth a question
+
+- **An unknown is not a gap by itself.** Raise one only when the work cannot
+  start without the answer. What the work itself will decide (where a new
+  service runs, how a switch is rolled back, which tool is used) is not
+  raised, unless the draft claims it is already settled.
+- **One finding, one question.** Two unrelated points are two findings.
+- **Never ask for a definition to be added.** `plain-words` covers the
+  sections marked `no_identifiers` and nothing else.
+- **A claim with no source is taken out by default**, so name the smallest
+  part of the text that nothing carries, not the whole sentence. The session
+  settles what it can before the user sees any question; **Always asked**
+  below means only that the question cap never cuts the finding.
 
 ## Checks
 
@@ -76,11 +95,11 @@ common gaps come first.
 | 11 | `estimate-sanity` | nit | The proposed estimate disagrees with the template's matrix for the answers given, or the value is the scale's minimum on a ticket with no acceptance criteria (a defaulted look). |
 | 12 | `duplicates` | gap | The adapter's `duplicates` search returned a likely match. The user decides; the reviewer only raises it. |
 | 13 | `guarded-field` | blocker | The draft mentions data a guarded field covers (its `ask_when`), and the field has no recorded answer. The reviewer **asks**. It never infers a guarded value, and it never suggests one. |
-| 14 | `operational-ask` | gap | A request to run or change something in a live system is missing any item of the template's `intake.operational_checklist`: target, environment, expected effect, rollback or confirmation. |
+| 14 | `operational-ask` | gap | The ask itself is to run or change something in an existing live system (run this script, change this setting, restore this database), and it is missing any item of the template's `intake.operational_checklist`: target, environment, expected effect, rollback or confirmation. Never raised on a ticket that builds, moves or replaces something, even when the result ends up live: where it runs and how to go back are part of that work. |
 | 15 | `ai-prompt` | gap | There is an AI prompt section but it is not self-contained, or it lacks what `body.ai_prompt.requires` lists (`effort`: an opening `Proposed model/effort:` line; `repo`, `base_branch`), or it has no verification step. When there is **no** AI prompt but an AI agent could do the work or a clear part of it, the reviewer asks whether the ticket should carry one. |
-| 16 | `plain-words` | nit | A `no_identifiers` section contains keys, ids, paths or codenames, or a term no outsider would know is left undefined. |
-| 17 | `source-fidelity` | gap | Only when source material or findings were given. The draft drops a requirement, constraint or open question the source states; softens something the source states firmly; or claims something the source does not say. With findings, also: the draft drops, changes or contradicts a finding, or states as fact something listed as not checked. A claim that either the source or the findings carry is not invented. Separately, a term in the source that nothing defines (a code, a record or system name, an unnamed "standard") is questioned whether or not the draft kept it: ask what it is and who owns it, never ask to restore it, because the source can be wrong. **Always asked**, never cut by `max_questions`. |
-| 18 | `unsourced-decision` | gap | The draft states a choice as already settled (a mechanism, a policy, a target value, who signs off) without naming the standard, decision record or person it rests on. Raise it especially where the choice carries security, reliability, data or compliance risk. Ask whether it was decided and where; when it was not, the honest ticket is often the decision itself. When the template lists `references`, a draft touching what one covers is asked, by the reference's name, whether it was checked against it, and a draft that contradicts one of its points says which. **Always asked**, never cut by `max_questions`. |
+| 16 | `plain-words` | nit | A section the template marks `no_identifiers` contains keys, ids, paths or codenames, or a term no outsider would know. Only those sections: never raised on any other, and the fix is plainer words in place, never a definition added somewhere else. |
+| 17 | `source-fidelity` | gap | Only when source material or findings were given. The draft drops a requirement, constraint or open question the source states; softens something the source states firmly; or claims something the source does not say. With findings, also: the draft drops, changes or contradicts a finding, or states as fact something listed as not checked. A claim that either the source or the findings carry is not invented. Separately, a term in the source that nothing defines (a code, a record or system name, an unnamed "standard") is questioned, whether or not the draft kept it, when what the ticket asks for depends on it: ask what it is and who owns it, never ask to restore it, because the source can be wrong. An ordinary technical term is not one of these. **Always asked**, never cut by `max_questions`. |
+| 18 | `unsourced-decision` | gap | The draft states a choice as already settled (a mechanism, a policy, a target value, who signs off) without naming the standard, decision record or person it rests on, and neither the source material nor a sourced finding carries it. A choice the source states is the author's own: never ask who decided it. Raise it especially where the choice carries security, reliability, data or compliance risk. Quote the choice and ask who decided it; with no answer it comes out of the ticket. When the ticket is nothing without the choice, the honest ticket is often the decision itself. When the template lists `references`, a draft touching what one covers is asked, by the reference's name, whether it was checked against it, and a draft that contradicts one of its points says which. **Always asked**, never cut by `max_questions`. |
 | 19 | `plausibility` | gap | A claim with no evidence or stated confidence; a term that does not belong to the technology it is attached to (an event, table or setting name the product does not have); or an ask that does not fit the system (a production database backed up to a phone). Ask what it is and where it comes from, never declare it wrong: the reviewer's knowledge can be stale, and internal names exist that it cannot know. **Always asked**, never cut by `max_questions`. |
 | 20 | `earns-its-place` | nit | A bullet or sentence outside the AI prompt repeats what another section already says, or removing it would cause neither a wrong outcome nor a question for whoever does the work. Name what to remove or which two to merge; never rewrite it. Never raised on the AI prompt (it repeats guardrails on purpose, because an agent follows nothing outside it), on a constraint, safeguard, rollback or "stop when" condition, or on anything the source material or the findings state. |
 | 21 | `how-in-criteria` | nit | An acceptance criterion says how the work is done (a step, a command, a tool) instead of the result someone can check. Name it: the drafter moves the how to the template's section for the approach, or to the AI prompt when the template has no such section, or to Context when the ticket has neither, and keeps the result as the criterion. |

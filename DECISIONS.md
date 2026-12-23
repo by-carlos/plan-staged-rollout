@@ -947,6 +947,18 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   padding the work does not justify. Revisit: if trimmed tickets start
   losing information that later comes back as a question. Source: sample of
   20 AI-written tickets, 2026-11-11
+- **A `create-issue` question reaches the user only when the work cannot start
+  without the answer, or when it is about the ticket itself (a duplicate, a
+  split) or a guarded field. A claim with no source is taken out, a handoff
+  or findings file is not proof that the user said something, and everything
+  settled without asking is named in the preview.** — in a real run the
+  reviewer raised four questions and most were noise: they defended claims a
+  handoff had invented, asked for a rollback plan for something not built
+  yet, and pointed at lines the user could not see. Rejected: "keep it" as
+  the default for an unsourced claim (it files a session's guess as the
+  user's wish), and lowering the number of questions alone (it cuts by count,
+  not by worth). Revisit: if claims taken out are often put back at the
+  approval gate. Source: maintainer review of a failed run, 2026-12-23
 - **The AI prompt is the one section that repeats on purpose: it restates
   every guardrail and stops when it disagrees with the description.** —
   `work-issue` follows no instruction outside the prompt, so a guardrail

@@ -51,10 +51,15 @@ flowchart LR
 3. **Draft.** The default body is *In plain terms / Context / Out of scope /
    Acceptance Criteria*, plus an optional *AI prompt*.
 4. **Gap review.** A cheaper Sonnet-tier reviewer checks the draft against
-   your material, any findings and a fixed checklist.
+   your material, any findings and a fixed checklist. The session settles
+   what it can first: a claim that nobody made and nothing backs up is taken
+   out, and a detail that does not stop the work is left out. What is left
+   comes to you as questions under the drafted ticket, each quoting the line
+   it is about and carrying a default.
 5. **Estimate.** It proposes a size or story points and a priority, each with
    its reason. It may propose a time-boxed spike or a split instead.
-6. **Preview.** It shows the ticket as it will land and asks **Post it?** You
+6. **Preview.** It shows the ticket as it will land, lists what was taken out
+   or settled without asking, and asks **Post it?** You
    can post, edit first, or not post.
 7. **Post and read back.** It posts through the tracker, reads the ticket
    back, compares every field and repairs a mismatch once.

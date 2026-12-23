@@ -8,6 +8,24 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`create-issue` asks fewer and clearer questions.** Questions now come
+  under the drafted ticket, and each one quotes the line it is about. A claim
+  that neither you nor a checked source made is taken out instead of asked
+  about, even when a handoff or findings file states it. A detail that does
+  not stop the work from starting is left out, or marked "not decided yet". A
+  topic you call irrelevant is removed from the whole ticket. The preview
+  lists everything that was settled without asking.
+- **The gap review raises less noise.** The rollback and location check
+  applies only to a request to run something in a live system, not to a ticket
+  that builds something, and the plain-words check applies only to the
+  sections a template marks `no_identifiers`.
+- **A handoff says whose word each line is**: what the user decided, and what
+  the session concluded by itself.
+
 ## [0.31.0] - 2026-12-22
 
 ### Added

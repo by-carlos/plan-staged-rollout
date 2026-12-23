@@ -19,6 +19,11 @@ elsewhere. See 0.4.0 for the split.
   not stop the work from starting is left out, or marked "not decided yet". A
   topic you call irrelevant is removed from the whole ticket. The preview
   lists everything that was settled without asking.
+- **The gap review drops no question.** It used to report at most 5 blockers
+  and gaps. Now every one is kept, and a ticket with more than 5 still open is
+  called not ready: you can answer them, turn it into a time-boxed
+  investigation, split it, or not post it. A template's `review.max_questions`
+  now sets the point to flag above, and cuts nothing.
 - **The gap review raises less noise.** The rollback and location check
   applies only to a request to run something in a live system, not to a ticket
   that builds something, and the plain-words check applies only to the

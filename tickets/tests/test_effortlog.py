@@ -100,6 +100,14 @@ class TallyTest(unittest.TestCase):
         self.assertIn("ts", row)
         self.assertIn("session_id", row)
 
+    def test_asked_counts_the_questions_left_after_settling(self):
+        self.write("draft.json", GITHUB_DRAFT)
+        self.write("review-filtered.json", FILTERED)
+        self.tally("--gate", "posted", "--asked", "0", log=str(self.log))
+        self.tally("--gate", "posted", "--asked", "2", log=str(self.log))
+        self.assertEqual([r["questions_asked"] for r in self.rows()], [0, 2])
+        self.assertEqual([r["gaps"] for r in self.rows()], [2, 2])  # what the review raised
+
     def test_rows_append(self):
         self.write("draft.json", GITHUB_DRAFT)
         self.tally("--gate", "posted", log=str(self.log))

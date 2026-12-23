@@ -959,6 +959,15 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   user's wish), and lowering the number of questions alone (it cuts by count,
   not by worth). Revisit: if claims taken out are often put back at the
   approval gate. Source: maintainer review of a failed run, 2026-12-23
+- **The gap review cuts no question. A ticket with more than
+  `review.max_questions` (5) still open after the session has settled what it
+  can is called not ready, and the ways on are to answer them, investigate,
+  split or not post.** — a cap drops gaps and leaves vague tickets. Rejected:
+  filing it marked "not ready" (puts vague tickets on the board); a lower cap
+  (more gaps lost); no limit and no flag (nothing says the ask itself is the
+  problem). Revisit: 5 is provisional, since past reviews were capped at it;
+  look again once the effort log holds enough uncapped counts. Source:
+  maintainer, 2026-12-23
 - **The AI prompt is the one section that repeats on purpose: it restates
   every guardrail and stops when it disagrees with the description.** —
   `work-issue` follows no instruction outside the prompt, so a guardrail

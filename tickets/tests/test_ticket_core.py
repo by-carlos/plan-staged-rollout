@@ -108,18 +108,21 @@ class ReviewPrompt(unittest.TestCase):
         self.assertEqual(out["questions"], [])
         self.assertEqual([n["check"] for n in out["nits"]], ["earns-its-place"])
 
-    def test_always_asked_gaps_survive_the_question_cap(self):
-        items = [{"check": "measurable-ac", "severity": "blocker", "where": "AC", "finding": "f",
-                  "question": "q"}]
-        items += [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
-                  for c in ("why", "scope", "size", "dependencies", "action")]
-        items.append({"check": "source-fidelity", "severity": "nit", "where": "w", "finding": "f",
-                      "question": "What is BackupFailureAudit?"})
-        out = ticket_core.review_filter(TEMPLATE, json.dumps(items))
-        checks = [q["check"] for q in out["questions"]]
-        self.assertEqual(checks[:2], ["measurable-ac", "source-fidelity"])
-        self.assertEqual(len(checks), 5)
-        self.assertNotIn("source-fidelity", [g["check"] for g in out["gaps_dropped"]])
+    def test_every_gap_reaches_the_user_past_max_questions(self):
+        checks = ["why", "scope", "size", "dependencies", "action", "title", "source-fidelity"]
+        items = [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"} for c in checks]
+        items.append({"check": "measurable-ac", "severity": "blocker", "where": "AC", "finding": "f",
+                      "question": "q"})
+        out = ticket_core.review_filter(dict(TEMPLATE, review={"max_questions": 2}), json.dumps(items))
+        self.assertEqual([q["check"] for q in out["questions"]], ["measurable-ac", *checks])
+        self.assertEqual(out["gaps_dropped"], [])  # the effort log still reads the key
+
+    def test_the_reviewer_is_told_of_no_question_limit(self):
+        for prompt in (ticket_core.review_prompt(TEMPLATE, DRAFT, None),
+                       ticket_core.batch_review_prompt(TEMPLATE, [])[0]):
+            self.assertNotIn("blocker or gap items", prompt)
+            self.assertNotIn("max_questions` never", prompt)
+            self.assertNotIn("**Always asked**", prompt)
 
 
 class Findings(unittest.TestCase):
@@ -350,26 +353,14 @@ class BatchAndLightReview(unittest.TestCase):
         d["draft_notes"] = {"light_review": "Handle oversized work (#355)"}
         return d
 
-    def always_asked_items(self):
-        items = [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
-                 for c in ("why", "scope", "size", "dependencies", "action")]
-        items += [{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
-                  for c in ticket_core.LIGHT_REVIEW_SKIPS]
-        return json.dumps(items)
+    def gap_items(self):
+        return json.dumps([{"check": c, "severity": "gap", "where": "w", "finding": "f", "question": "q"}
+                           for c in ("why", "scope", "size", "dependencies", "action", "plausibility")])
 
     def test_light_review_note_reaches_the_reviewer_only_for_a_child(self):
         self.assertIn("## Light review", ticket_core.review_prompt(TEMPLATE, self.child(), None))
         self.assertIn("Handle oversized work (#355)", ticket_core.review_prompt(TEMPLATE, self.child(), None))
         self.assertNotIn("## Light review", ticket_core.review_prompt(TEMPLATE, DRAFT, None))
-
-    def test_light_review_unpins_the_design_questions(self):
-        full = ticket_core.review_filter(TEMPLATE, self.always_asked_items())
-        light = ticket_core.review_filter(TEMPLATE, self.always_asked_items(), light=True)
-        self.assertEqual({q["check"] for q in full["questions"]} & set(ticket_core.LIGHT_REVIEW_SKIPS),
-                         set(ticket_core.LIGHT_REVIEW_SKIPS))
-        self.assertEqual(len(light["questions"]), 5)
-        self.assertTrue(light["light_review"])
-        self.assertFalse(full["light_review"])
 
     def test_child_body_over_the_cap_is_an_error_and_a_single_draft_is_not_capped(self):
         long = "- " + "x" * ticket_core.CHILD_BODY_CAP
@@ -436,7 +427,7 @@ class BatchAndLightReview(unittest.TestCase):
         self.assertIn("every draft's `links`", prompt)
         self.assertIn("the draft that is blocked", prompt)
 
-    def test_filter_keeps_a_missing_blocks_link_on_the_blocked_draft_and_never_cuts_it(self):
+    def test_filter_puts_a_missing_blocks_link_first_on_the_blocked_draft(self):
         # Draft B's text says it waits for draft A and B has no link: the reviewer
         # writes this finding in B's file, even if it called it a gap.
         missing = {"check": "missing-blocks-link", "severity": "gap", "where": "Context, bullet 1",
@@ -455,14 +446,14 @@ class BatchAndLightReview(unittest.TestCase):
     def test_filter_cli_reads_light_review_from_the_draft_beside_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "draft.json").write_text(json.dumps(self.child()), encoding="utf-8")
-            Path(tmp, "review.json").write_text(self.always_asked_items(), encoding="utf-8")
+            Path(tmp, "review.json").write_text(self.gap_items(), encoding="utf-8")
             tpath = Path(tmp, "template.json")
             tpath.write_text(json.dumps(TEMPLATE), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 ticket_core.main(["review-filter", "--template", str(tpath), str(Path(tmp, "review.json"))])
             filtered = json.loads(Path(tmp, "review-filtered.json").read_text(encoding="utf-8"))
         self.assertTrue(filtered["light_review"])
-        self.assertEqual(len(filtered["questions"]), 5)
+        self.assertEqual(len(filtered["questions"]), 6)
 
 
 if __name__ == "__main__":

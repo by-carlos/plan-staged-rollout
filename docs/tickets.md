@@ -55,7 +55,10 @@ flowchart LR
    what it can first: a claim that nobody made and nothing backs up is taken
    out, and a detail that does not stop the work is left out. What is left
    comes to you as questions under the drafted ticket, each quoting the line
-   it is about and carrying a default.
+   it is about and carrying a default. No question is dropped: with more than
+   5 left for one ticket (the template's `max_questions`), it says the ticket
+   isn't ready, lists them all, and offers to take your answers, turn it into
+   a time-boxed investigation, split it, or not post it.
 5. **Estimate.** It proposes a size or story points and a priority, each with
    its reason. It may propose a time-boxed spike or a split instead.
 6. **Preview.** It shows the ticket as it will land, lists what was taken out

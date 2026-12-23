@@ -2004,6 +2004,7 @@ class Driver:
         self.start_unclear: dict[str, str] = {}
         self.parked: dict[str, dict] = {}
         self.merged: set[str] = set()
+        self.landed: set[str] = set()  # landed under an earlier driver, not yet `done` in the ledger
         self.reviewed = False           # the run's last review is published (before closeout)
         self.conf: dict = {}
         self.approval: dict | None = None  # the approved extra commands, as read at the start (#473)
@@ -2152,13 +2153,34 @@ class Driver:
                 where = stage_clone(self.repo, self.branch, sid, plan_text, ledger_text)
             except (mr.StageStop, mr.PlanFormatError):
                 continue  # where it lives cannot be told; its own session will say
-            heads = sorted(r.removeprefix("refs/heads/") for r, sha in stage_heads(where, self.branch, sid).items()
-                           if sha != tip)
+            found = {r.removeprefix("refs/heads/"): sha
+                     for r, sha in stage_heads(where, self.branch, sid).items() if sha != tip}
+            heads = sorted(b for b, sha in found.items() if not self.merged_at(where, plan_text, b, sha))
+            if found and not heads:  # a driver merged it and died before a preflight recorded `done`
+                self.landed.add(sid)
+                self.event(f"{sid} is already merged into {self.branch}; not set aside")
             if heads:
                 self.ended.add(sid)
                 self.block("in-flight", f"{sid} was in flight when an earlier run stopped: "
                            f"{', '.join(heads)} holds work no run saw end; finish or discard it "
                            "(its branch and any open PR), then resume the run", stage=sid)
+
+    def merged_at(self, where: Path, plan_text: str | None, branch: str, sha: str) -> bool:
+        """Whether a merged PR into the plan branch has exactly `sha` as the
+        head of `branch`. False whenever that cannot be read."""
+        args = []
+        if where != self.repo:
+            row = next((r for r in mr.parse_repos(plan_text or "") if r["name"] == where.name), None)
+            if row is None:
+                return False
+            args = ["--repo", mr.gh_repo(row)]
+        r = self.gh("pr", "list", *args, "--head", branch, "--base", self.branch, "--state", "merged",
+                    "--json", "headRefOid", "--limit", "20")
+        try:
+            prs = json.loads(r.stdout or "[]") if r.returncode == 0 else []
+        except ValueError:
+            return False
+        return any(pr.get("headRefOid") == sha for pr in prs)
 
     def snapshots(self, source: PlanSource) -> tuple[dict[str, str], dict[str, str]]:
         """The stage files of unfinished stages that hold an issue snapshot
@@ -2660,7 +2682,7 @@ class Driver:
             except PlanError as e:
                 self.halt("no-plan", str(e))
                 continue
-            for sid in self.merged:  # merged by the driver: the next preflight records `done`
+            for sid in self.merged | self.landed:  # merged by a driver: the next preflight records `done`
                 if ledger.get(sid, {}).get("status") not in CLOSED:
                     ledger[sid] = {"status": "done", "result": "stage PR merged by the driver"}
             by_id = {s["id"]: s for s in stages}

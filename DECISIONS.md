@@ -968,6 +968,11 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   problem). Revisit: 5 is provisional, since past reviews were capped at it;
   look again once the effort log holds enough uncapped counts. Source:
   maintainer, 2026-12-23
+- **The built-in default template asks for one to three acceptance criteria,
+  and the gap review flags more as a likely plan without refusing the
+  ticket.** — a longer list usually holds steps, or more than one ticket.
+  Rejected: a hard limit in `check` (refuses tickets that need the fourth).
+  Revisit: if the question is mostly waived. Source: maintainer, 2026-12-23
 - **The AI prompt is the one section that repeats on purpose: it restates
   every guardrail and stops when it disagrees with the description.** —
   `work-issue` follows no instruction outside the prompt, so a guardrail

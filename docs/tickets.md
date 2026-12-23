@@ -49,7 +49,8 @@ flowchart LR
    is missing, it asks for all of them in one message rather than inventing
    them.
 3. **Draft.** The default body is *In plain terms / Context / Out of scope /
-   Acceptance Criteria*, plus an optional *AI prompt*.
+   Acceptance Criteria*, plus an optional *AI prompt*. It asks for one to
+   three acceptance criteria, and the review questions a longer list.
 4. **Gap review.** A cheaper Sonnet-tier reviewer checks the draft against
    your material, any findings and a fixed checklist. The session settles
    what it can first: a claim that nobody made and nothing backs up is taken

@@ -24,6 +24,11 @@ elsewhere. See 0.4.0 for the split.
   called not ready: you can answer them, turn it into a time-boxed
   investigation, split it, or not post it. A template's `review.max_questions`
   now sets the point to flag above, and cuts nothing.
+- **The default template asks for one to three acceptance criteria.** With
+  more, the gap review asks which ones a single check covers, or proposes a
+  split; the ticket is not refused. A team template that sets no
+  `review.extra_checks` of its own gets this check too; `extra_checks = []`
+  turns it off.
 - **The gap review raises less noise.** The rollback and location check
   applies only to a request to run something in a live system, not to a ticket
   that builds something, and the plain-words check applies only to the

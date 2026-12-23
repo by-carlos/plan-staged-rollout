@@ -49,13 +49,16 @@ flowchart LR
    is missing, it asks for all of them in one message rather than inventing
    them.
 3. **Draft.** The default body is *In plain terms / Context / Out of scope /
-   Acceptance Criteria*, plus an optional *AI prompt*. It asks for one to
-   three acceptance criteria, and the review questions a longer list.
+   Acceptance Criteria*, plus an optional *To be confirmed* and *AI prompt*.
+   It asks for one to three acceptance criteria, and the review questions a
+   longer list. A criterion is always settled; open design or implementation
+   points go under *To be confirmed*.
 4. **Gap review.** A cheaper Sonnet-tier reviewer checks the draft against
    your material, any findings and a fixed checklist. The session settles
    what it can first: a claim that nobody made and nothing backs up is taken
-   out, and a detail that does not stop the work is left out. What is left
-   comes to you as questions under the drafted ticket, each quoting the line
+   out, and a detail that does not stop the work is left out or listed as to
+   be confirmed. An unknown that decides whether an acceptance criterion is
+   met is always asked. What is left comes to you as questions under the drafted ticket, each quoting the line
    it is about and carrying a default. No question is dropped: with more than
    5 left for one ticket (the template's `max_questions`), it says the ticket
    isn't ready, lists them all, and offers to take your answers, turn it into

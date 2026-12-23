@@ -16,9 +16,15 @@ elsewhere. See 0.4.0 for the split.
   under the drafted ticket, and each one quotes the line it is about. A claim
   that neither you nor a checked source made is taken out instead of asked
   about, even when a handoff or findings file states it. A detail that does
-  not stop the work from starting is left out, or marked "not decided yet". A
+  not stop the work from starting is left out, or listed as to be confirmed. A
   topic you call irrelevant is removed from the whole ticket. The preview
   lists everything that was settled without asking.
+- **Acceptance criteria are never left open.** An unknown that decides
+  whether a criterion is met is now always asked. Other open points, such as
+  where something runs or which repo it lives in, go in a new optional **To be
+  confirmed** section of the default template. A team template with its own
+  section list keeps it, and adds that section to use it; until then open
+  points go at the end of Context.
 - **The gap review drops no question.** It used to report at most 5 blockers
   and gaps. Now every one is kept, and a ticket with more than 5 still open is
   called not ready: you can answer them, turn it into a time-boxed

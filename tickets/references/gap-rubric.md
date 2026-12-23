@@ -67,7 +67,11 @@ pointed questions, not a rewrite.
 - **An unknown is not a gap by itself.** Raise one only when the work cannot
   start without the answer. What the work itself will decide (where a new
   service runs, how a switch is rolled back, which tool is used) is not
-  raised, unless the draft claims it is already settled.
+  raised, unless the draft claims it is already settled. A point the draft
+  lists under `To be confirmed` is already named as open: do not raise it.
+- **An acceptance criterion is never open.** When nobody could tell whether a
+  criterion is met without an answer the draft does not give, raise it as
+  `measurable-ac`, even when the draft lists that answer as to be confirmed.
 - **One finding, one question.** Two unrelated points are two findings.
 - **Never ask for a definition to be added.** `plain-words` covers the
   sections marked `no_identifiers` and nothing else.

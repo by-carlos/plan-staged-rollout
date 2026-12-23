@@ -59,7 +59,10 @@ flowchart LR
    out, and a detail that does not stop the work is left out or listed as to
    be confirmed. An unknown that decides whether an acceptance criterion is
    met is always asked. What is left comes to you as questions under the drafted ticket, each quoting the line
-   it is about and carrying a default. No question is dropped: with more than
+   it is about and carrying a default. Each one is first tried on a small
+   subagent that sees only the question; if it cannot say what is being
+   decided, the question is rewritten before you see it, and one that stays
+   unclear says so. No question is dropped: with more than
    5 left for one ticket (the template's `max_questions`), it says the ticket
    isn't ready, lists them all, and offers to take your answers, turn it into
    a time-boxed investigation, split it, or not post it.

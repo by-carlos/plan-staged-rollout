@@ -23,6 +23,14 @@ elsewhere. See 0.4.0 for the split.
   clients and publishing commands are refused even if you approve them. An
   approved build tool can run any script in your project, which the question
   says. Plans that need nothing extra are asked nothing.
+- **Questions are tested on a cold reader before you see them.** When
+  `create-issue` or `/plan-stages` writes a question, a subagent on the
+  cheapest model reads it with nothing else and says what is being decided and
+  what each option changes. A question it gets wrong, or that uses a code or
+  points to something not shown, is rewritten and tried again, at most twice;
+  one that still fails is marked as possibly unclear. All the questions of one
+  message cost one reader call per attempt. Fixed questions such as `Post it?`
+  are not tested. With no subagent available, it says so and asks anyway.
 
 ### Fixed
 

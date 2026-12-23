@@ -1005,7 +1005,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1026,6 +1026,22 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   user's wish), and lowering the number of questions alone (it cuts by count,
   not by worth). Revisit: if claims taken out are often put back at the
   approval gate. Source: maintainer review of a failed run, 2026-12-23
+- **A question that `create-issue` or `/plan-stages` writes is read by a
+  cheapest-tier subagent that gets only the question, before the user sees it;
+  a wrong or incomplete reading means a rewrite, at most two, then it is asked
+  marked as possibly unclear. One reader call per attempt covers the whole
+  message, what the question means is written down before the reader runs, and
+  fixed-wording gates are not tested.** — the rule that a question must make
+  sense on its own was already written in step 4.6 and still failed, because
+  the session that wrote the question judged it with the background in mind.
+  The cheapest model is right here, unlike for the gap review: a weaker reader
+  is a stricter test. The reader is the `Explore` type because it starts
+  without `CLAUDE.md`, memory or git status, which the general type loads
+  (checked by asking one of each). Rejected: more wording in the skills (what
+  fails today); testing fixed questions (their options never change); one
+  reader per question (the cost grows with the message). Revisit: if questions
+  still come back as unclear after passing, or clear ones are often failed.
+  Source: #520
 - **An acceptance criterion is never "not decided yet": an unknown that
   decides whether one is met is asked, and every other open point goes in its
   own `To be confirmed` section.** — a dry run settled the reviewer's only

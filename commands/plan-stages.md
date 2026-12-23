@@ -360,6 +360,15 @@ that list (the end of step 8), in a turn of its own.
    that wait on it (template wording `(Needs you — pending; blocks S<N>)`) —
    only those stages are blocked, and step 6 still scaffolds.
 
+   **Test the questions first.** Before the batch goes out, and before a
+   second ask, run
+   [`references/question-check.md`](../skills/staged-rollout/references/question-check.md)
+   on every question in it in one go: each **Needs you** decision with its
+   options, the starting-state question and the lens list. The run-mode
+   question has fixed words and is not tested. The record,
+   `question-check.json`, goes in a scratch folder for this bootstrap (the
+   session scratchpad), never the repository.
+
    Outcomes land **directly as Frozen decisions in the scaffolded `PLAN.md`**,
    each tagged with its group — never as a separate spec document (a second
    source of truth is exactly what this method exists to prevent).
@@ -770,7 +779,9 @@ that list (the end of step 8), in a turn of its own.
    taste, cost or something external, go to the user in **one** ask, each
    with a recommended outcome — together with the brief (the artifact link,
    or the `.plan/BRIEF.md` path where there is none) and an invitation to
-   give feedback on it. Apply the answers and the feedback to `PLAN.md`,
+   give feedback on it. Run `references/question-check.md` on those questions
+   first, as step 3 does, in one go, adding to the same
+   `question-check.json`. Apply the answers and the feedback to `PLAN.md`,
    write the record into `PLAN.md` › Plan review (date, lenses with their
    triggers, one line per digest finding with its outcome), and regenerate
    the brief (step 7). A finding that reaches the digest is never silently

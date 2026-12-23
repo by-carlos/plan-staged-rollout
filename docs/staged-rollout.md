@@ -122,7 +122,9 @@ In order, it:
   **Needs you** (taste, cost, security, anything irreversible or external) or
   **Default for now** (a working default with when to revisit). Every
   **Needs you** decision, with the options weighed and a recommendation, goes
-  to you in one batch, along with the list of plan-review lenses. You can
+  to you in one batch, along with the list of plan-review lenses. Before you
+  see them, a small subagent that knows nothing else reads the questions, and
+  any it cannot follow is rewritten. You can
   promote any other item to a question in the same reply. An unanswered one
   stays pending and blocks only the stages that need it;
 - **proposes a programme when the work has several milestones.** When the

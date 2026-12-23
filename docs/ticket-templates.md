@@ -66,6 +66,10 @@ ticket_template = { github = "templates/mine.toml", jira = "templates/team.toml"
 The repo file overrides the user file key by key, so a repo can change one
 tracker's template and inherit the other.
 
+To choose who confirms a merge, set the `[work]` key `merge_confirmation` in your
+template, after reading
+[If your machine already asks before a merge](tickets.md#if-your-machine-already-asks-before-a-merge).
+
 ### A pull request body layout
 
 The same two files, with the same precedence, take a `pr_template` key. It

@@ -316,9 +316,75 @@ class Outcome(unittest.TestCase):
             (("todo", "todo", False, True, False, True), "stage-limited"),
             (("todo", "done", False, False, False, True), "done"),
             (("todo", "doing", True, False, False, True), "stage-blocked"),
+            # ended with a background command running: whatever the row, unless one of the above
+            (("todo", "todo", False, False, False, False, True), "stage-background"),
+            (("todo", "todo", False, False, True, False, True), "stage-background"),
+            (("todo", "doing", False, False, False, False, True), "stage-background"),
+            (("todo", "todo", False, True, False, False, True), "stage-background"),
+            (("todo", "done", False, False, False, False, True), "done"),
+            (("todo", "blocked", False, False, False, False, True), "stage-blocked"),
+            (("todo", "todo", False, False, False, True, True), "stage-limited"),
         ]
         for args, want in cases:
             self.assertEqual(prl.outcome(*args), want, args)
+
+
+def bash_call(call, command, **extra):
+    return {"type": "assistant", "parent_tool_use_id": extra.pop("parent", None), "message": {"content": [
+        {"type": "tool_use", "id": call, "name": "Bash", "input": {"command": command, **extra}}]}}
+
+
+def task(subtype, call, **extra):
+    return {"type": "system", "subtype": subtype, "task_id": "b-" + call, "tool_use_id": call, **extra}
+
+
+RESULT = {"type": "result", "subtype": "success", "stop_reason": "end_turn", "result": "I'll wait"}
+
+
+class Background(unittest.TestCase):
+    """The events are shaped like those in real stage logs (CLI 2.1.337 to 2.1.353)."""
+
+    def left(self, *events):
+        seen = prl.BackgroundCommands()
+        for event in events:
+            seen.read(event)
+        return seen.left
+
+    def test_a_command_still_running_at_the_last_result_is_left(self):
+        started = [bash_call("t1", "pytest -q", run_in_background=True), task("task_started", "t1")]
+        self.assertEqual(self.left(*started, RESULT), ["pytest -q"])
+        # stopped by the CLI as it exits: the session still never saw the outcome
+        self.assertEqual(self.left(*started, RESULT, task("task_notification", "t1", status="stopped")),
+                         ["pytest -q"])
+
+    def test_a_command_that_reported_before_the_result_is_not(self):
+        for status in ("completed", "failed", "stopped"):
+            self.assertEqual(self.left(bash_call("t1", "pytest -q", run_in_background=True), task("task_started", "t1"),
+                                       task("task_notification", "t1", status=status), RESULT), [], status)
+
+    def test_a_later_turn_clears_what_an_earlier_one_left(self):
+        woken = [bash_call("t1", "gh pr checks 7 --watch", run_in_background=True), task("task_started", "t1"), RESULT,
+                 task("task_notification", "t1", status="completed"),
+                 {"type": "assistant", "message": {"content": [{"type": "text", "text": "green"}]}}]
+        self.assertEqual(self.left(*woken), [])
+        self.assertEqual(self.left(*woken, RESULT), [])
+
+    def test_a_foreground_command_moved_to_the_background_counts(self):
+        moved = [bash_call("t1", "make test"), task("task_started", "t1", is_backgrounded=False),
+                 {"type": "system", "subtype": "task_updated", "task_id": "b-t1", "patch": {"is_backgrounded": True}}]
+        self.assertEqual(self.left(*moved, RESULT), ["make test"])
+        self.assertEqual(self.left(bash_call("t1", "make test"), task("task_started", "t1"), RESULT), [])
+
+    def test_a_refused_call_and_a_subagents_call_do_not_count(self):
+        refused = {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": True, "content": "denied"}]}}
+        self.assertEqual(self.left(bash_call("t1", "sleep 900", run_in_background=True), refused, RESULT), [])
+        self.assertEqual(self.left(bash_call("t1", "pytest", run_in_background=True, parent="a1"), RESULT), [])
+
+    def test_the_command_is_named_on_one_short_line(self):
+        text = prl.pending_text(["cd x &&\n  pytest -q", "y" * 500])
+        self.assertTrue(text.startswith("`cd x && pytest -q`, `yyy"), text)
+        self.assertLess(len(text), 250)
 
 
 # The line a real `claude -p` (2.1.302) printed while the weekly limit was at 91%.
@@ -681,6 +747,14 @@ FAKE = textwrap.dedent('''\
             put(blocked, old + "\\n### " + stage + "\\n\\nThe staging host is unreachable.\\n")
     if lock:
         os.remove(lock)
+    if mode.startswith("background"):  # ends its turn with a command running, pushed or not
+        import subprocess
+        if mode == "background-pushed":
+            subprocess.run(["git", "branch", "plan-demo-s" + stage[1:].lower()], check=True)
+        print(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash",
+                          "input": {"command": "pytest -q tests", "run_in_background": True}}]}}), flush=True)
+        print(json.dumps({"type": "system", "subtype": "task_started", "task_id": "b1", "tool_use_id": "t1"}),
+              flush=True)
     if mode == "pr":  # pushes its stage branch, then its merge is refused: the row never moves
         import subprocess
         subprocess.run(["git", "branch", "plan-demo-s" + stage[1:].lower()], check=True)
@@ -811,6 +885,17 @@ class DriverLoop(LoopBase):
         self.assertIn('its session\'s last words: "stage S0 pr"', line)
         self.assertTrue(state["stages"][0]["pushed"])
         self.assertEqual(self.ledger_now()["S0"]["status"], "todo")
+
+    def test_a_session_that_leaves_a_background_command_running(self):
+        for mode, tail in (("background", "nothing was pushed"), ("background-pushed", "its stage branch is pushed")):
+            with self.subTest(mode):
+                line, state = self.drive({"FAKE_MODE": mode})
+                self.assertTrue(line.startswith("STATUS: stage-background"), line)
+                self.assertIn("still running: `pytest -q tests`; its row is `todo`", line)
+                self.assertIn(tail, line)
+                self.assertIn(f'its session\'s last words: "stage S0 {mode}"', line)
+                self.assertEqual(state["stages"][0]["pending"], ["pytest -q tests"])
+                self.assertEqual([s["id"] for s in state["stages"]], ["S0"])  # nothing runs after it
 
     def test_an_old_stage_branch_does_not_count_as_a_push(self):
         self.git("branch", "plan-demo-s0")

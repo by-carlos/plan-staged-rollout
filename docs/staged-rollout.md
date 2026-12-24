@@ -390,9 +390,25 @@ locally**:
   sessions offer `spawn_task`, others `start_session`; the stage uses
   whichever is there. A `start_session` card starts with a click, or by
   telling Claude "start it".
-- **No chip on a phone or in a terminal.** Paste the printed command into a
-  fresh session instead. The printed command is always there; the chip is an
-  addition, never a replacement.
+- **No chip on a phone, in a terminal or in VS Code.** Paste the printed
+  command into a fresh session instead. The printed command is always there;
+  the chip is an addition, never a replacement.
+
+### A button in VS Code
+
+In the **VS Code extension**, the end of planning and of each stage in a
+`run: to-end` plan also puts a **Run to the end** button above the prompt box,
+with **Dismiss** beside it. Stages get no button of their own.
+
+- **It runs `plan-run-local` in the conversation you press it in.** That
+  conversation becomes the orchestrator: it keeps its model and effort, and
+  carries what it has already read. To start fresh, open a new conversation and
+  paste the printed command.
+- **The command keeps its own gate.** It shows its notice and waits for your
+  yes before any stage starts.
+- **It needs the extension at 2.1.299 or later** (2.1.304 on Amazon Bedrock and
+  other setups that don't fetch feature flags) and mods not turned off. Without
+  that, only the printed command appears.
 
 ### Running every stage on this machine
 

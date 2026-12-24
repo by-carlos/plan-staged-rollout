@@ -162,7 +162,10 @@ def validate_hook_modes():
     ).stdout.split(b"\0")
     for entry in filter(None, staged):
         meta, name = entry.decode("utf-8").split("\t", 1)
-        if name != "hooks/hooks.json" and meta.split()[0] != "100755":
+        # A mod's module and its tests are read by Claude Code, never executed.
+        if name == "hooks/hooks.json" or name.endswith((".ts", ".tsx")):
+            continue
+        if meta.split()[0] != "100755":
             err(f"{name}: mode {meta.split()[0]} in git, expected 100755 (hooks run on Linux and WSL2)")
 
 

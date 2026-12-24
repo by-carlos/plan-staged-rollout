@@ -12,6 +12,12 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **VS Code offers the whole run as a button.** In a `run: to-end` plan, the
+  end of planning and of each stage now puts **Run to the end** above the
+  prompt box in the VS Code extension, where there was only a command to copy.
+  Pressing it runs `plan-run-local` in that conversation, which still asks for
+  your yes before any stage starts. The plugin now ships a mod for this
+  (`hooks/vscode-offer.tsx`), which does nothing outside VS Code.
 - **Planning collects everything it needs from you in one list.** Large plans
   stopped midway for a choice, a program to install, a login or permission to
   touch a live system. `/plan-stages` now gathers all of these once the stages

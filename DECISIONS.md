@@ -337,7 +337,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `hooks/vscode-offer.tsx`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -914,11 +914,21 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   and the file is regenerated. Revisit: if real reviews still need the
   session's context to answer. Source: plan `run-to-end`, D-8
 - **In a `run: to-end` plan, the end of bootstrap and of every stage offers the
-  whole run (`/plan-run-local`), as the desktop-app card and the printed
-  command, not only the next stage; bootstrap's card starts it right away when
-  the first wave has no `human` or `live` stage.** — offering one stage at a
-  time brings back the per-stage handoff the flag removes. Revisit: if a route
-  outside the desktop app and terminal appears. Source: plan `run-to-end`, D-17
+  whole run (`/plan-run-local`), as the desktop-app card or the VS Code button
+  and the printed command, not only the next stage; bootstrap's card starts it
+  right away when the first wave has no `human` or `live` stage.** — offering
+  one stage at a time brings back the per-stage handoff the flag removes.
+  Revisit: if a route to a one-click offer appears in the terminal. Source:
+  plan `run-to-end`, D-17, and #470
+- **In the VS Code extension the offer is a button a mod draws
+  (`hooks/vscode-offer.tsx`), asked for by a tool the mod registers only there,
+  and it runs `/plan-run-local` in the current session.** — the extension has
+  no cards. A `vscode://anthropic.claude-code/open?prompt=…` link would open a
+  fresh conversation, but the chat panel (2.1.357) blanks every link that is
+  not `http`, `mailto`, `irc` or `xmpp`; opening that URL through the operating
+  system instead needs a different command on each one and cannot reach a
+  local window from a remote one. Revisit: if the panel makes those links
+  clickable, or a mod can open a new conversation. Source: #470
 
 - **When the local runner is left with only `human`, `live` or `local` stages
   that are ready, the orchestrator offers each as a card, waits with a

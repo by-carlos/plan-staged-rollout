@@ -991,7 +991,10 @@ also gets that list approved there, in a turn of its own.
       and clicking it starts the whole run right away; when it holds one,
       that stage's card comes first and the whole-run card is offered for
       after it, because the run stops in front of that stage. The cloud
-      runner is not offered: it does not run a plan to the end.
+      runner is not offered: it does not run a plan to the end. In the VS
+      Code extension, which has no cards, also offer the **Run to the end**
+      button, by following `commands/stage-run.md` step 7, *In the VS Code
+      extension*, as written.
     - **No `run` entry, or `run: watch` — today's wording, unchanged.** Offer
       the whole plan in one line: to run
       every remaining stage without starting each one,

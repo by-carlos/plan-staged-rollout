@@ -141,8 +141,10 @@ There is nothing to configure. Other routes, full requirements and updating:
 ## What this plugin installs
 
 Besides its commands and skills, the plugin registers three hooks (small
-scripts that Claude Code runs on its own at set moments). They are listed
-here so nothing runs in your session without your knowing.
+scripts that Claude Code runs on its own at set moments) and one
+[mod](https://code.claude.com/docs/en/plugins/mods/overview) (code that runs
+inside Claude Code). They are listed here so nothing runs in your session
+without your knowing.
 
 | Hook | Runs | What it does |
 |---|---|---|
@@ -155,6 +157,13 @@ your own permission rules still apply to everything. If Python 3.11 or later
 or `bash` is missing, they step aside and the command runs as if they were not
 there. Requirements per part are in the
 [prerequisites table](docs/install.md#where-it-runs).
+
+**The mod**, [`hooks/vscode-offer.tsx`](hooks/vscode-offer.tsx), does something
+only in the VS Code extension. It adds one tool that Claude calls at the end of
+planning or of a stage in a run-to-the-end plan, and draws a **Run to the end**
+button above the prompt box. Pressing it runs `plan-run-local`; nothing runs
+until you press it, and the command still shows its notice and waits for your
+yes.
 
 **Data.** The plugin collects no personal data, sends nothing anywhere of its
 own, and keeps nothing outside your repository (`.plan/`) and your machine.

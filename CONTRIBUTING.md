@@ -117,7 +117,7 @@ Layout:
     install.md                   # install, requirements, updating
     staged-rollout.md            # how a plan runs, from planning to close
     ON-THE-RUN.md                # running a plan in the cloud (plan-run-cloud)
-    tickets.md                   # create-issue and work-issue
+    tickets.md                   # create-issue, work-issue and nightshift
     ticket-templates.md          # customizing the ticket template
     faq.md                       # short answers to common questions
     reference.md                 # flags, statuses, .plan/ files
@@ -140,6 +140,7 @@ Layout:
     plan-usage-report.md         # plan-usage-report   — usage report from local session logs
   skills/create-issue/SKILL.md   # draft, review, post and verify one ticket
   skills/work-issue/SKILL.md     # work one named ticket to a confirmed merge
+  skills/nightshift/SKILL.md     # work a list of issues unattended, one pull request
   skills/handoff/
     SKILL.md                     # record the next step for a fresh session
     docs/rationale.md            # why the handoff rules are what they are

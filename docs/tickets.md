@@ -1,4 +1,4 @@
-# Tickets — `create-issue` and `work-issue`
+# Tickets — `create-issue`, `work-issue` and `nightshift`
 
 [Home](../README.md) · [Install](install.md) · [How it works](staged-rollout.md) · [Brainstorming](superpowers-brainstorming.md) · [One or many sessions](single-vs-multi-session.md) · [Cloud runs](ON-THE-RUN.md) · **Tickets** · [Ticket template](ticket-templates.md) · [FAQ](faq.md) · [Reference](reference.md) · [Why](why.md)
 
@@ -8,7 +8,9 @@ after you approve. `work-issue` works a ticket you name: if the ticket has an
 **AI prompt** section, Claude implements it; without one, Claude only guides
 you. Nothing is posted, pushed or merged without your yes. When the work runs
 past one session, [`handoff`](#pass-work-to-a-fresh-session--handoff) carries
-it into the next one.
+it into the next one. For a list of small issues,
+[`nightshift`](#work-a-list-while-you-are-away--nightshift) asks once, then
+works them unattended.
 
 ```mermaid
 flowchart LR
@@ -224,6 +226,65 @@ in a row (about half an hour) also stop the wait, with the error shown.
   Declined counts as abandoned, so it asks first. The session checks every 10
   minutes through Claude Code's `CronCreate` tool; without that tool it
   refuses.
+
+## Work a list while you are away — `nightshift`
+
+Small, well-described issues pile up because each one needs somebody to sit
+with it. Hand over a list instead:
+
+```
+/plan-staged-rollout:nightshift 12 14 15
+```
+
+Claude sorts the list, runs your repository's own checks on the untouched code,
+shows you the plan and asks one question. After your yes it works the issues one
+after the other on one branch, `nightshift/<date>`, and leaves **one pull
+request**. It never merges and never writes to an issue.
+
+**An issue runs alone when** it is open, has an **AI prompt** with no choice
+left open, is not labelled `needs:user`, waits on nothing outside the list, and
+names no [critical path](../skills/staged-rollout/references/risk-paths.md). A `[Decide]` or `[Spike]`
+issue is left out. Everything left out is listed with its reason. An issue that
+only mentions `CLAUDE.md` or `AGENTS.md`, as most do, still runs, but a commit
+that changes one of them is thrown away.
+
+**Each issue gets a fresh subagent**, on the model and effort the issue names.
+The main session then runs the checks itself, makes one commit, compares it
+with the critical paths, and only then pushes. An issue that turns out to need
+a decision, is refused a command, touches a critical path or still fails after
+two fixes is discarded completely, and so is anything that depends on it.
+
+**The run stops early** after two failures in a row for the same cause, or near
+the usage limit. The pull request then stays a draft, and its first line says
+why. A finished run writes the changelog and marks it ready for review.
+
+**What it needs, and what can stall it:**
+
+- **The Claude desktop app**, because the run reads your usage limits there. In
+  a terminal it cannot read them, so it does not start.
+- **A machine that stays awake**, with the session open.
+- **No permission prompts.** A command your machine wants to confirm holds the
+  whole run until somebody answers; the plugin cannot see that coming. Use a
+  permission mode that does not ask, such as auto mode, and check that your own
+  rules and hooks let a session commit, push a branch, discard its own changes
+  (`git reset --hard`, `git clean`) and open a pull request.
+- **Trust in the issues.** Their text becomes instructions to an unattended
+  session. The list marks an issue somebody else wrote: read it before the yes.
+
+**Before you merge,** look at the work as you would at a stranger's. To drop an
+issue, take its commit out *and* delete its `Closes #N` line, or merging closes
+it anyway. A merge commit keeps one commit per issue; a squash folds them.
+
+Settings are environment variables, all optional:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CLAUDE_NIGHTSHIFT_BRANCH_PREFIX` | `nightshift/` | What goes before the date in the branch name |
+| `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit |
+| `CLAUDE_NIGHTSHIFT_MAX_WEEKLY` | unset | The same for the weekly limit |
+
+Without the last two, no issue starts at 80% of the 5-hour limit or 90% of the
+weekly one. They can only make that stricter.
 
 ## Pass work to a fresh session — `handoff`
 

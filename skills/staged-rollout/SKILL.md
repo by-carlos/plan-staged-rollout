@@ -749,7 +749,8 @@ allow list and run marker), which copies the review into the final PR body
 and opens the PRs; the `/plan-run-local` orchestrator then asks exactly one
 `Merge?` per repository — the `## Repositories` rows in order, this one
 last — with the answers `merge and post as listed` and `don't merge`, each
-showing the full text of that repository's queued posts. On a yes it merges
+showing the full text of that repository's queued posts and naming every
+`CLAUDE.md` and `AGENTS.md` its PR changes. On a yes it merges
 that PR by its `final-merge` method and runs the queue executor
 (`run_review.py post --yes <repo> --confirm`), which posts each queued item
 once, without the run marker, and records it beside the queue; a `don't

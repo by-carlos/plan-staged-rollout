@@ -441,14 +441,27 @@ Work through these steps **in order**:
    repository — the `## Repositories` rows in order, this repository (`home`)
    last — each with its `final_merge` method and the **full text** of every
    queued post for it; a stopped run prints none, and then nothing is asked.
+   Run it from this repository's clone (or pass `--repo <clone>`): it also
+   compares each final PR with its default branch and lists, in
+   `instruction_files`, every `CLAUDE.md` and `AGENTS.md` the PR changes.
    Ask in that order, **one `AskUserQuestion` per repository**, header
    `Merge?`, with exactly two answers: `merge and post as listed` and `don't
    merge`. Before each dialog, in its own text turn, show that repository's
    PR URL (`gh pr list --head plan-<slug> --state open`, with `--repo` for
    another repository), the PR's change description, the sentence
    `final_merge.py line` prints for its method, and every queued post in
-   full (op, target, text), or "no queued posts". Nothing else is asked at
-   the end of a run.
+   full (op, target, text), or "no queued posts". In the same text, the agent
+   instructions:
+   - `instruction_files` lists files: name every one, and say that merging
+     changes the instructions agents follow in that repository. For one with a
+     `through`, say it is a link and name the file that changed
+     ("`AGENTS.md`, a link to `docs/agents.md`, which changed").
+   - `instruction_files_error` is not empty: say that nobody could check
+     whether this PR changes a `CLAUDE.md` or an `AGENTS.md`, give the reason,
+     and suggest a look at the PR's changed files before answering.
+   - An empty list and no error: say nothing about these files.
+
+   Nothing else is asked at the end of a run.
    - **`merge and post as listed`:** merge that PR by its method — a normal
      merge (`--merge --delete-branch`) for `merge` and `unchecked`, a squash
      (`--squash --delete-branch`) for `squash` and `squash-rule` — as its own

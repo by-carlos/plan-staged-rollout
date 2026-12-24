@@ -3,7 +3,8 @@
 
 Plan `run-to-end`, decision D-4. A run never starts a critical unit and never
 merges a unit whose diff touches a frozen critical path. This module builds
-that list, anchors it, and answers the two questions the local driver asks:
+that list, anchors it, and answers three questions, two for the local driver
+and one for the run's final ask:
 
 - **What class is this unit?** `classify(gate, paths, frozen)`: `standard`
   when its `gate` is `auto` or `local` and none of the paths it declares
@@ -20,6 +21,10 @@ that list, anchors it, and answers the two questions the local driver asks:
   `pointer` writes that line, so its wording cannot drift from what is let
   through. The line may name the root `DECISIONS.md`, or the document the
   plan's own `Decisions document:` line named when the run started.
+- **Which agent instructions did the whole run change?**
+  `instruction_changes(repo, base, head, frozen)`: every `CLAUDE.md` and
+  `AGENTS.md` the final PR changes, by any route, bar that pointer line. It
+  blocks nothing; the final ask names them (#544).
 
 The list has four sources (the format is `references/risk-paths.md`):
 
@@ -72,6 +77,7 @@ POINTER_LINE = ("- **Decisions in force live in [`{doc}`]({doc}).** Read the are
                 "must respect.")
 POINTER_FILES = ("CLAUDE.md", "AGENTS.md")
 DECISIONS_FILE = "DECISIONS.md"  # the document the line may always name
+MAX_LINKS = 40  # symlinks followed before a chain is taken for a loop, as Linux does
 DECISIONS_RE = re.compile(r"^\s*(?:[-*]\s+)?Decisions document:\s*`([^`\n]+)`", re.MULTILINE)
 DOC_RE = r"[A-Za-z0-9._/-]+"  # plain relative paths only: no web address, no words
 POINTER_RE = re.compile(re.escape(POINTER_LINE).replace(re.escape("{doc}"), f"(?P<doc>{DOC_RE})", 1)
@@ -440,6 +446,71 @@ def check_diff(repo: Path, base: str, head: str, frozen: dict, final_review: boo
         if pointed:
             line += f", bar the decisions pointer line added to {', '.join(f'`{p}`' for p in pointed)}"
     return {"paths": paths, "matches": found, "line": line}
+
+
+# --- the instructions a whole run changed -------------------------------------------
+
+def _tree(repo: Path, commit: str) -> dict[str, tuple[str, str]]:
+    """path -> (mode, object) of every file in a commit, a submodule as one entry."""
+    r = _git(repo, "ls-tree", "-r", "-z", "--full-tree", commit)
+    if r.returncode != 0:
+        raise CriticalError(f"git ls-tree {commit} failed: {r.stderr.strip()[:200]}")
+    rows = (row.partition("\t") for row in r.stdout.split("\0") if row)
+    return {path: (meta.split()[0], meta.split()[2]) for meta, _, path in rows}
+
+
+def _link_route(repo: Path, tree: dict[str, tuple[str, str]], link: str) -> list[str]:
+    """The paths a symlink leads through, in order: every further link (a
+    linked folder too) and, last, the file it ends at, whether or not that
+    file exists. It ends early where the link leaves the repository, enters a
+    submodule or loops."""
+    route, at, left, hops = [], [], link.split("/"), 0
+    while left:
+        part = left.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not at:
+                return route
+            at.pop()
+            continue
+        at.append(part)
+        path = "/".join(at)
+        mode, obj = tree.get(path, ("", ""))
+        if mode == "160000":
+            return [*route, path]
+        if mode == "120000":
+            if path != link:
+                route.append(path)
+            r = _git(repo, "cat-file", "blob", obj)
+            if r.returncode != 0:
+                raise CriticalError(f"the symlink {path} could not be read: {r.stderr.strip()[:200]}")
+            hops += 1
+            if r.stdout.startswith("/") or hops > MAX_LINKS:
+                return route
+            at.pop()
+            left = r.stdout.split("/") + left
+    return [*route, "/".join(at)]
+
+
+def instruction_changes(repo: Path, base: str, head: str, frozen: dict) -> list[dict]:
+    """Every `CLAUDE.md` and `AGENTS.md`, in any folder, that `head` changed
+    since its merge base with `base`, as {"path", "through"}. `through` is
+    empty when the file itself changed; for a symlink that did not, it names
+    the changed path it leads to. A file whose whole change is the decisions
+    pointer line (`pointer_only()`) is left out. Raises CriticalError when the
+    comparison cannot be made."""
+    since = merge_base(repo, base, head)
+    changed = {path for status, path in diff_paths(repo, base, head)
+               if not pointer_only(repo, since, head, status, path, frozen)}
+    out = {path: "" for path in changed if posixpath.basename(path) in POINTER_FILES}
+    tree = _tree(repo, head)
+    for path, (mode, _) in tree.items():
+        if mode == "120000" and path not in out and posixpath.basename(path) in POINTER_FILES:
+            through = next((p for p in _link_route(repo, tree, path) if p in changed), None)
+            if through:
+                out[path] = through
+    return [{"path": path, "through": out[path]} for path in sorted(out)]
 
 
 def main(argv: list[str] | None = None) -> int:

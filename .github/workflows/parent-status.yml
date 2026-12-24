@@ -1,11 +1,14 @@
-# Moves a parent issue to In progress when a sub-issue starts, and comments on
-# it when every sub-issue is closed. The logic and its rules live in
+# Moves a parent issue to In progress when a sub-issue starts, and closes it, or
+# comments when something is left, once every sub-issue is closed. The logic and its rules live in
 # by-carlos/claude-plugins.
 name: parent-status
 
 on:
   issues:
     types: [status_changed, closed]
+  schedule:
+    - cron: "0 12 * * *" # daily, 12:00 UTC: finds sub-issues closed in another repository
+  workflow_dispatch:
 
 jobs:
   parent:

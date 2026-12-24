@@ -1449,7 +1449,9 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
 - **The shared `parent-status` workflow in by-carlos/claude-plugins moves a
   parent issue; no skill does.** — a workflow also catches a status changed by
   hand or missed by a session, and keeps the skills shorter. A parent parked in
-  a board-only column is moved too. Revisit: if GitHub starts moving parents
+  a board-only column is moved too. It also closes a parent once every
+  sub-issue is closed, unless the parent has an AI prompt or the `needs:user`
+  label. Revisit: if GitHub starts moving parents
   itself, or issue statuses change before leaving preview. Source:
   by-carlos/claude-plugins#18
 - **A work-issue effort-log row takes board values as `--board-field

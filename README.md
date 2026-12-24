@@ -53,8 +53,12 @@ the docs, the tests, the decisions, and a blunt retro at the end.
 - **Work with several milestones becomes a programme**: one plan per
   milestone, each closing into `main` on its own, listed in order in
   `PROGRAMME.md` at the repo root.
-- **A stage that changes a running system is marked `gate: live`.** No
-  unattended run fires it, and only one runs at a time.
+- **Planning asks for everything it needs from you in one list**: decisions,
+  installs, logins and approvals, each with the stages it serves. Anything
+  left open blocks only those stages.
+- **A stage that changes a running system is marked `gate: live`** and comes
+  last, just before the review; the stages before it work against a fake or a
+  test copy. No unattended run fires it, and only one runs at a time.
 
 ### Run to the end (the default for new plans)
 

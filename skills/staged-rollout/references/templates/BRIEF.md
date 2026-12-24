@@ -65,6 +65,16 @@ flowchart LR
 **Plan review lenses:** <Lens> — <trigger that fired>; <Lens> — <trigger>.
 <Or, before the review has run: "not run yet".>
 
+## What this plan needs from you
+
+*From `PLAN.md` › What this plan needs from you.*
+
+| Item | Kind | Stages | State |
+|---|---|---|---|
+| <the item, in plain words> | <decision / install / login / live approval> | S2 | <settled / agreed / open — blocks S2> |
+
+<Or: "Nothing". Or, before bootstrap has collected it: "not collected yet".>
+
 ## Done when
 
 *From `PLAN.md` › Requirements › Done.*

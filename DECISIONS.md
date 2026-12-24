@@ -279,6 +279,24 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   the cap, and one line of reading needs no subagent). Revisit: if a finished
   plan still fails on an assumption nobody ran, or the checks are routinely
   marked impossible. Source: #477
+- **`/plan-stages` collects every decision, install, login and live approval
+  into one list, `PLAN.md` › What this plan needs from you, once the stage
+  files are final, and asks once for what is open; an open item blocks only
+  the stages it names. A default that a later stage uses is asked in planning
+  or settled in S0. The `live` stage goes last, just before the review stage,
+  and every stage before it names the fake or test copy it works against, or
+  why there is none.** — waiting for a person was the slow part of finished
+  plans, and defaults that changed mid-plan added stages. The list is
+  agreement and access only: a `live` stage still asks for its yes when it
+  runs, and `RUN-TOOLS.md` keeps its own approval question, which the list
+  points to instead of repeating. The decision-carry stage runs before the
+  closing `live` stage, so the wait holds up only the review. Rejected: asking
+  when a stage needs it (where the waiting came from); refusing to scaffold
+  until everything is answered (one open answer would hold up unrelated work);
+  `live` stages at the front by default (kept only where a later stage cannot
+  be built without one). Plans already scaffolded are unchanged. Revisit: if a
+  plan built on stand-ins fails at its live stage for something the stand-in
+  hid. Source: #521
 - **A plan closed with `plan-dir: keep` moves to `docs/plans/<slug>/`, in its
   own commit on the plan branch; nothing reads `docs/plans/`, and
   `/plan-stages` stops when the default branch still carries a flat `.plan/`.**

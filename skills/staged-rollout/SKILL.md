@@ -279,7 +279,8 @@ a person moves the Jira ticket to done.
 **Issue batches.** `/plan-stages` given only GitHub issue references builds
 a plan with one stage per issue: `scripts/issue_batch.py build` keeps the
 issues the maintainer authored (others are listed as skipped, with the
-reason), orders the stages by the issues' blocks links, classes each one with
+reason, as are closed issues, issues with no AI prompt and titles that open
+with `[Decide]` or `[Spike]`), orders the stages by the issues' blocks links, classes each one with
 the critical-class rules, and snapshots each issue's AI prompt verbatim into
 its stage file with a sha256. The plan writes `run: to-end`, `merge: auto`
 and the `final-merge` word `final_merge.py decide` returns, and lives on one

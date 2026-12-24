@@ -143,6 +143,55 @@ class ForeignAuthorSkipped(unittest.TestCase):
                          ["the issue is closed", "the issue has no AI prompt section"])
 
 
+class KindsSkipped(unittest.TestCase):
+    def skipped(self, title):
+        batch = build([ticket(50, title, "Change `app/model.py`.")], ["50"])
+        self.assertEqual(batch["stages"], [])
+        return batch["skipped"]
+
+    def test_a_decide_ticket_is_skipped_with_the_reason(self):
+        self.assertEqual(self.skipped("[Decide] Pick a store"),
+                         [{"issue": f"{REPO}#50",
+                           "why": "a decide ticket needs a person while it is worked"}])
+
+    def test_a_spike_is_skipped_with_the_reason(self):
+        self.assertEqual(self.skipped("[Spike] Try the cache"),
+                         [{"issue": f"{REPO}#50", "why": "a spike's code is never merged"}])
+
+    def test_case_and_a_tag_after_another_tag_count(self):
+        for title, why in (("[spike] try it", "a spike's code is never merged"),
+                           ("[infra] [Spike] try it", "a spike's code is never merged"),
+                           ("[infra][DECIDE] pick one",
+                            "a decide ticket needs a person while it is worked")):
+            with self.subTest(title=title):
+                self.assertEqual(self.skipped(title)[0]["why"], why)
+
+    def test_a_kind_without_an_ai_prompt_is_named_by_its_kind(self):
+        batch = build([ticket(50, "[Spike] Try it", "")], ["50"])
+        self.assertEqual(batch["skipped"][0]["why"], "a spike's code is never merged")
+
+    def test_a_tag_later_in_the_title_is_still_batched(self):
+        batch = build([ticket(50, "Document the [Spike] tag", "Edit `docs/a.md`."),
+                       ticket(51, "[infra] Retire [Decide]", "Edit `docs/b.md`.")], ["50", "51"])
+        self.assertEqual([s["issue"] for s in batch["stages"]], [f"{REPO}#50", f"{REPO}#51"])
+        self.assertEqual(batch["skipped"], [])
+
+    def test_the_other_issues_are_batched_and_the_report_names_the_skipped(self):
+        batch = build([ticket(50, "[Spike] Try it", "Try."),
+                       ticket(51, "Add the loader", "Edit `app/loader.py`.")], ["50", "51"])
+        self.assertEqual([s["issue"] for s in batch["stages"]], [f"{REPO}#51"])
+        self.assertIn(f"skipped {REPO}#50: a spike's code is never merged", ib.report(batch))
+
+    def test_a_batch_of_only_skipped_kinds_ends_like_any_all_skipped_batch(self):
+        batch = build([ticket(50, "[Spike] Try it", "Try."),
+                       ticket(51, "[Decide] Pick one", "Pick.")], ["50", "51"])
+        self.assertEqual((batch["stages"], len(batch["skipped"])), ([], 2))
+        self.assertIn("issue-batch: 0 stage(s) from", ib.report(batch))
+        with tempfile.TemporaryDirectory() as d:
+            ib.write_out(batch, Path(d))
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), ["batch.json", "index.md"])
+
+
 class ChangedIssueParked(unittest.TestCase):
     def test_an_issue_whose_snapshot_hash_changed_is_parked(self):
         batch = build(THREE, ["10", "20", "30"])

@@ -51,9 +51,10 @@ changes:
 
   It keeps only issues the maintainer (the account `gh` is signed in as, or
   `--maintainer`) authored and lists every other one as skipped with the
-  reason; a closed issue or one with no AI prompt is skipped too. Show its
-  report as the playback. A Jira reference is refused (exit 2): issue batches
-  are GitHub only. Exit 3 means a repository, named in the message, allows
+  reason; a closed issue or one with no AI prompt is skipped too, and so is
+  one whose title opens with `[Decide]` or `[Spike]`. Show its report as the
+  playback. A Jira reference is refused (exit 2): issue batches are GitHub
+  only. Exit 3 means a repository, named in the message, allows
   neither a merge commit nor a squash, which is a question for the user.
   `--repo` is this repository, where the plan lives. An issue of another
   repository becomes a stage of that repository; its clone must be at

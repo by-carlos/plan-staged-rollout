@@ -2,8 +2,9 @@
 """Turn a batch of GitHub issues into the stages of one plan.
 
 Bootstrap runs `build` at the start yes, when `/plan-stages` is given issue
-references instead of an idea: one stage per issue the maintainer authored,
-ordered by the issues' blocks links, each issue's AI prompt snapshotted
+references instead of an idea: one stage per issue the maintainer authored
+that can be worked unattended, ordered by the issues' blocks links, each
+issue's AI prompt snapshotted
 verbatim into its stage file with its hash. The plan that holds them writes
 `run: to-end`, `merge: auto` and the repository's `final-merge` value, and it
 lives on one integration branch (the plan branch), closed by one final PR.
@@ -21,6 +22,8 @@ becomes a stage of that repository, whose clone must sit beside this one as
 `../<name>`. A Jira key or URL is refused: issue batches are GitHub only.
 `--maintainer` defaults to the login `gh` is signed in as; an issue anyone else authored is skipped
 and listed with the reason, and so is a closed issue or one with no AI prompt.
+So is one whose title opens with `[Decide]` (it needs a person while it is
+worked) or `[Spike]` (its code is never merged).
 
 `build` writes into `--out` (a scratch folder, never `.plan/` directly):
 
@@ -81,6 +84,7 @@ import critical_paths
 import final_merge
 import multi_repo as mr
 import parked
+from ticket_core import KIND_TAGS, title_tags
 from work_core import prompt_tier
 
 GITHUB_REF_RE = re.compile(
@@ -91,6 +95,11 @@ SNAPSHOT_RE = re.compile(r"^Snapshot: sha256 `([0-9a-f]{64})`")
 PATH_RE = re.compile(r"`([\w.-]+(?:/[\w.*-]+)+/?|[\w-]+\.[A-Za-z]{1,8})`")
 DEFAULT_TIER = ("sonnet", "medium")
 FETCH_TIMEOUT_SECONDS = 120  # one issue's read
+# The ticket kinds no unattended stage can finish, by the tag that marks them.
+UNBATCHABLE = {
+    KIND_TAGS["decide"].strip("[]").lower(): "a decide ticket needs a person while it is worked",
+    KIND_TAGS["spike"].strip("[]").lower(): "a spike's code is never merged",
+}
 EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
            "xhigh": "xhigh", "max": "max"}
 STAGE_COMMENT = """<!-- This stage's flags (depends / mode / exec / model / effort / gate /
@@ -147,6 +156,11 @@ def prompt_hash(prompt: str) -> str:
 def slugify(title: str) -> str:
     words = re.findall(r"[a-z0-9]+", (title or "").lower())
     return "-".join(words[:5]) or "issue"
+
+
+def kind_skip(title: str) -> str | None:
+    """Why a ticket of this title's kind stays out of a batch, or None."""
+    return next((UNBATCHABLE[t] for t in title_tags(title) if t in UNBATCHABLE), None)
 
 
 def tier_of(prompt: str) -> tuple[str, str]:
@@ -286,6 +300,8 @@ def build(repo: str, refs: list[str], fetch, maintainer: str, frozen: dict,
             why = f"authored by {t.get('author') or 'an unknown account'}, not the maintainer ({maintainer})"
         elif t.get("state") and t["state"] != "open":
             why = f"the issue is {t['state']}"
+        elif kind_skip(t.get("title") or ""):
+            why = kind_skip(t.get("title") or "")
         elif not (t.get("ai_prompt") or "").strip():
             why = "the issue has no AI prompt section"
         if why:

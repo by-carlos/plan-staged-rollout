@@ -422,6 +422,14 @@ def frozen_list(repo: Path, plan_text: str, critical: Path | None) -> dict:
 
 # --- the sections --------------------------------------------------------------
 
+def session_log(rec: dict) -> str:
+    """The stage session's log as a path inside the git folder (the
+    `plan-run-local/<run>/<stage>.jsonl` the driver wrote), never absolute."""
+    if not rec.get("log"):
+        return "the session log is not recorded; `driver status` prints where the logs are"
+    return "session log `" + "/".join(Path(rec["log"]).parts[-3:]) + "` in the git folder"
+
+
 @section("blockers")
 def blockers(f: dict) -> list[str]:
     final = f["final"]
@@ -432,10 +440,21 @@ def blockers(f: dict) -> list[str]:
     for b in final["blocked"]:
         sid = b["id"]
         unit = parked.get(sid, {})
-        where = unit.get("pr") or unit.get("where") or last_record(f, sid).get("pr") or ""
-        look = where or f"`.plan/LEDGER.md` › notes of {sid}, and `.plan/BLOCKED.md` › {sid} if present"
+        rec = last_record(f, sid)
+        where = unit.get("pr") or unit.get("where") or rec.get("pr") or ""
+        notes = f"`.plan/LEDGER.md` › notes of {sid}, and `.plan/BLOCKED.md` › {sid} if present"
+        stopped = b["outcome"] in ("stage-dead", "stage-stopped")
+        if b["outcome"] == "stage-dead":  # nothing was written on its behalf, so no notes to read
+            look = "; ".join(p for p in (where, session_log(rec)) if p)
+        elif stopped:
+            look = "; ".join(p for p in (where or notes, session_log(rec)) if p)
+        else:
+            look = where or notes
         lines.append(f"- **{name_of(f, sid)}** — {b['outcome']}: {b['message']}")
         lines.append(f"  - Where to look: {look}")
+        if stopped:
+            lines.append("  - Before resuming: read the end of that log to see where the session stopped, "
+                         "and check the stage's row in the ledger and any branch or PR it left.")
     waiting = [e for e in final.get("not_run", []) if e.get("waits_on")]
     if waiting:
         lines.append("")

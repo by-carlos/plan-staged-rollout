@@ -76,6 +76,21 @@ class Render(unittest.TestCase):
         self.assertIn("/plan-run-local", block)
         self.assertIn("Dependent (S1) (waits on S0)", block)
 
+    def test_dead_stage_card_names_its_log_and_what_to_check(self):
+        stages = prl.parse_index(TO_END_PLAN)
+        ledger = prl.parse_ledger(FIXTURE_LEDGER)
+        blockers = [{"status": "stage-dead", "stage": "S0",
+                     "message": "S0 ended with its row still `todo`; nothing was written on its behalf"}]
+        final = prl.final_state(stages, ledger, {}, blockers)
+        log = "/home/someone/repo/.git/plan-run-local/demo/S0.jsonl"
+        records = [{"id": "S0", "log": log}]
+        block = rr.render(self.facts(final=final, records=records)).split("## Blockers", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("Where to look: session log `plan-run-local/demo/S0.jsonl` in the git folder", block)
+        self.assertNotIn("/home/someone", block)  # never an absolute personal path
+        self.assertNotIn("LEDGER.md", block)  # a dead stage wrote no notes, so none to point at
+        self.assertIn("Before resuming: read the end of that log", block)
+        self.assertEqual(rr.card_errors(rr.render(self.facts(final=final, records=records))), [])
+
     def test_not_verified_and_queued_full_text(self):
         text = rr.render(self.facts())
         self.assertIn("**Independent (S2)** — the ledger records it verified `no`", text)

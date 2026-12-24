@@ -778,6 +778,32 @@ class LastWordsTest(unittest.TestCase):
         for empty in (None, "", "  \n"):
             self.assertEqual(prl.last_words(empty), "; its session left no final message")
 
+    def test_long_message_ends_on_a_whole_word_and_says_so(self):
+        words = " ".join(f"word{i:03d}" for i in range(200))  # 9 characters a word
+        got = prl.last_words(words)
+        body = got.split('"')[1]
+        self.assertTrue(body.endswith(" … (shortened)"), body[-40:])
+        kept = body[: -len(" … (shortened)")]
+        self.assertLessEqual(len(kept), prl.LAST_WORDS_MAX)
+        # the cut falls between two words: the next character of the full text is a space
+        self.assertEqual(words[len(kept)], " ")
+        self.assertTrue(words.startswith(kept))
+
+    def test_message_at_the_cap_is_not_marked(self):
+        exact = "x" * prl.LAST_WORDS_MAX
+        self.assertNotIn("shortened", prl.last_words(exact))
+
+    def test_driver_keeps_the_whole_final_message_for_the_cap(self):
+        """watch_stage hands over the whole final message; last_words does the cut."""
+        text = "y" * 900
+        event = json.dumps({"type": "result", "result": text, "is_error": False})
+        proc = mock.Mock(stdout=io.StringIO(event + "\n"), returncode=0)
+        proc.wait.return_value = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            ran = prl.watch_stage(proc, Path(tmp) / "s.jsonl", {"id": "S0"},
+                                  {"idle_seconds": 60}, lambda: None, lambda *a: None)
+        self.assertEqual(ran["result"], text)
+
 
 class LoopBase(unittest.TestCase):
     """A throwaway clone on `plan-demo` holding `plan` and `ledger`, and a

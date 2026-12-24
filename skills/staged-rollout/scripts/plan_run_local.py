@@ -1573,14 +1573,20 @@ def where_text(rec: dict) -> str:
             + (f", PR {rec['pr']}" if rec.get("pr") else ""))
 
 
+LAST_WORDS_MAX = 500  # characters of a session's final message kept in a halt text
+
+
 def last_words(result: str | None) -> str:
     """`; its session's last words: "<text>"` for a halt message, from the
-    session's final message (already capped at 500 characters), or a note
-    that it left none. Flattened to one line, since the STATUS line is one
-    line, and the run's session reads this instead of the stage's log."""
+    session's final message, or a note that it left none. Flattened to one
+    line, since the STATUS line is one line. A message over LAST_WORDS_MAX
+    is cut at the last whole word that fits and marked as shortened."""
     text = " ".join((result or "").split())
     if not text:
         return "; its session left no final message"
+    if len(text) > LAST_WORDS_MAX:
+        head, space, _ = text[:LAST_WORDS_MAX].rpartition(" ")
+        text = (head if space else text[:LAST_WORDS_MAX]) + " … (shortened)"
     return f'; its session\'s last words: "{text}"'
 
 
@@ -1994,7 +2000,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
                     stop(proc)
                     break
             elif event.get("type") == "result":
-                result["result"] = (event.get("result") or "")[:500]
+                result["result"] = event.get("result") or ""  # last_words caps it
                 result["is_error"] = event.get("is_error")
                 result["usage"] = event.get("usage")
     try:

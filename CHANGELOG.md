@@ -27,6 +27,15 @@ elsewhere. See 0.4.0 for the split.
   stages it names. The [`live-last`](examples/live-last/.plan/PLAN.md) example
   shows one.
 
+### Fixed
+
+- **The run review says how to act on a stage that stopped.** For a stage that
+  ended stopped or dead, its blocker card now names the session's log (a path
+  inside the git folder, never an absolute one) and says what to check before
+  resuming. A dead stage no longer points at notes nothing wrote. A session's
+  last words are cut at a whole word and marked as shortened, where they used
+  to stop mid-word.
+
 ### Changed
 
 - **The step that changes a live system comes last.** In a new plan, a

@@ -159,9 +159,3 @@ Its two triggers are the whole contract: **read before changing a covered
 path**, and **write in the same pull request** that settles something. When
 the decisions live in an adopted document instead, the line names that
 document.
-
-In a plan that runs to the end this is the only change to a `CLAUDE.md` or an
-`AGENTS.md` that merges without a person, so there the plugin's
-`skills/staged-rollout/scripts/critical_paths.py pointer --file <the file>
---doc <the document>` writes it: one line, added to the file as it is, with
-nothing else changed.

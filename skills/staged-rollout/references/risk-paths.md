@@ -63,8 +63,10 @@ starts with `/`. `*` stops at `/`, `**` does not.
 **The one change let through.** The final review (`SF`) may add the decisions
 pointer line (`decisions-format.md`, *The pointer line*) to a `CLAUDE.md` or an
 `AGENTS.md`, and the driver still merges it: only when that one line is the
-file's whole change, or a new file's whole content, and it names a document
-that exists in the repository. The line's wording is fixed; `critical_paths.py
+file's whole change, or a new file's whole content, and it names an existing
+`DECISIONS.md` at the repository's root, or the document that a
+``Decisions document: `<path>` `` line in the plan's `PLAN.md` named when the
+run started. The line's wording is fixed; `critical_paths.py
 pointer` writes it. Any other change to either file, the same line from
 another stage, or a file that a `Critical:` line or a folder pattern such as
 `.claude/` also covers, is held like the rest.

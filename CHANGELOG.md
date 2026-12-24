@@ -67,7 +67,8 @@ elsewhere. See 0.4.0 for the split.
   one line.** That review adds a line to the project's `CLAUDE.md` or
   `AGENTS.md` saying where decisions are kept, and the run held any change to
   the file for a person. The driver now merges exactly that line, written by a
-  script, from the final review only. Any other change to either file is still
+  script, from the final review only. The line may name `DECISIONS.md`, or the
+  document on your plan's new `Decisions document:` line, and nothing else. Any other change to either file is still
   held, and so is this one when a `Critical:` line of yours names the file.
 - **The run review says how to act on a stage that died or stopped short.**
   Its card pointed at notes nobody had written and gave the resume command

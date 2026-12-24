@@ -800,13 +800,15 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 - **One change to an agent-control file merges without a person: the final
   review of a `run: to-end` plan adding the decisions pointer line to a
   `CLAUDE.md` or an `AGENTS.md`, when that line, written by
-  `critical_paths.py pointer` and naming a document in the repository, is the
+  `critical_paths.py pointer` and naming the root `DECISIONS.md` or the
+  document on the plan's `Decisions document:` line as the run started, is the
   file's whole change. Both files stay in the class, a `Critical:` line or a
   protected folder that covers one still holds it, and anything wider needs a
   new approval from the maintainer.** — without it every project lacking the
   line stops one step before its closeout. The wording is a constant in the
   script, not read from the format file, so nothing edited during a run moves
-  what is let through. Rejected: leaving the line for a person at the merge (a
+  what is let through. Rejected: any document in the repository (the line could
+  then point agents at a file the run itself wrote); leaving the line for a person at the merge (a
   manual step per project); taking `CLAUDE.md` out of the class (a stage could
   then rewrite the instructions that steer the next one). Revisit: if a run is
   held over another line it was told to write. Source: #527

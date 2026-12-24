@@ -18,7 +18,8 @@ that list, anchors it, and answers the two questions the local driver asks:
   the decisions pointer line, and nothing else, to a `CLAUDE.md` or an
   `AGENTS.md` (`pointer_only()`). The caller says it is the final review.
   `pointer` writes that line, so its wording cannot drift from what is let
-  through.
+  through. The line may name the root `DECISIONS.md`, or the document the
+  plan's own `Decisions document:` line named when the run started.
 
 The list has four sources (the format is `references/risk-paths.md`):
 
@@ -70,6 +71,8 @@ POINTER_LINE = ("- **Decisions in force live in [`{doc}`]({doc}).** Read the are
                 "it, and add or edit an entry in the same pull request when a change settles something future work "
                 "must respect.")
 POINTER_FILES = ("CLAUDE.md", "AGENTS.md")
+DECISIONS_FILE = "DECISIONS.md"  # the document the line may always name
+DECISIONS_RE = re.compile(r"^\s*(?:[-*]\s+)?Decisions document:\s*`([^`\n]+)`", re.MULTILINE)
 DOC_RE = r"[A-Za-z0-9._/-]+"  # plain relative paths only: no web address, no words
 POINTER_RE = re.compile(re.escape(POINTER_LINE).replace(re.escape("{doc}"), f"(?P<doc>{DOC_RE})", 1)
                         .replace(re.escape("{doc}"), "(?P=doc)").encode())
@@ -154,6 +157,12 @@ def critical_lines(text: str | None) -> list[str]:
     return [line.strip() for line in (text or "").splitlines() if CRITICAL_RE.match(line)]
 
 
+def decision_docs(plan_text: str | None) -> list[str]:
+    """The adopted decisions documents a plan names on a `Decisions document:`
+    line, as paths from the repository's root."""
+    return [posixpath.normpath(p.strip()) for p in DECISIONS_RE.findall(plan_text or "")]
+
+
 def line_patterns(lines: list[str]) -> list[str]:
     """Each backticked pattern on `Critical:` lines; the prose is the reason."""
     out = []
@@ -209,7 +218,8 @@ def anchor(repo: Path, plan_text: str | None, env: dict, ref: str | None = None,
         raise CriticalError(f"the plugin's risk paths file could not be read ({RISK_PATHS})")
     return {"anchored": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "default_branch": ref, "commit": commit, "plugin": parse_risk_paths(text),
-            "plan": critical_lines(plan_text), "owner": critical_lines(_read(owner_file(env)))}
+            "plan": critical_lines(plan_text), "decisions": decision_docs(plan_text),
+            "owner": critical_lines(_read(owner_file(env)))}
 
 
 def rebuild(repo: Path, record: dict) -> dict:
@@ -232,7 +242,8 @@ def rebuild(repo: Path, record: dict) -> dict:
         entries += [{"pattern": p, "source": source} for p in line_patterns(lines)]
     entries += [{"pattern": p, "source": "risk"} for p in plugin["risk"]]
     return {"commit": commit, "default_branch": record.get("default_branch", ""),
-            "entries": entries, "never": list(plugin.get("never") or [])}
+            "entries": entries, "never": list(plugin.get("never") or []),
+            "decisions": [DECISIONS_FILE, *(record.get("decisions") or [])]}
 
 
 def save_anchor(path: Path, record: dict) -> None:
@@ -327,7 +338,8 @@ def pointer_only(repo: Path, base: str, head: str, status: str, path: str, froze
     the decisions pointer line and nothing else. Only for a file the list holds
     solely as a `CLAUDE.md` or an `AGENTS.md`: a `Critical:` line naming it, or
     a folder pattern such as `.claude/`, still holds it. The document the line
-    names has to be a file in the repository."""
+    names has to be the run's decisions document (`frozen["decisions"]`) and a
+    file in the repository."""
     if not all(e["source"] == "agent" and e["pattern"] in POINTER_FILES for e in every_match(path, frozen)):
         return False
     after = _file_at(repo, head, path)
@@ -340,7 +352,7 @@ def pointer_only(repo: Path, base: str, head: str, status: str, path: str, froze
     if doc is None:
         return False
     target = posixpath.normpath(posixpath.join(posixpath.dirname(path), doc))
-    return not doc.startswith("/") and _file_at(repo, head, target) is not None
+    return not doc.startswith("/") and target in frozen["decisions"] and _file_at(repo, head, target) is not None
 
 
 def write_pointer(repo: Path, rel: str, doc: str) -> str:
@@ -356,6 +368,10 @@ def write_pointer(repo: Path, rel: str, doc: str) -> str:
         raise CriticalError(f"{rel} is not a {' or an '.join(POINTER_FILES)}; add the line by hand")
     if path.is_symlink():
         raise CriticalError(f"{rel} is a symlink; name the file it points at")
+    allowed = [DECISIONS_FILE, *decision_docs(_read(repo / ".plan" / "PLAN.md"))]
+    if posixpath.normpath(doc) not in allowed:
+        raise CriticalError(f"{doc} is not this plan's decisions document ({', '.join(allowed)}); a person adds the "
+                            "line, or names the document on a `Decisions document:` line in PLAN.md before the run")
     if not (repo / doc).is_file():
         raise CriticalError(f"there is no {doc} in the repository to point at")
     shown = posixpath.relpath(doc, posixpath.dirname(rel) or ".")

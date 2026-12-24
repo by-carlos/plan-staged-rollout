@@ -257,7 +257,8 @@ Clean pass only, as above.
   --doc <the document>` (both from the repository's root; add `--repo <this
   stage's worktree>` when the shell is not in it), and change nothing
   else in that file, since the driver merges this stage only when that line is
-  the file's whole change. Exit `3` means a person has to add it: leave the
+  the file's whole change and names `DECISIONS.md` or the document on
+  `PLAN.md`'s `Decisions document:` line. Exit `3` means a person has to add it: leave the
   file alone, record it as a loose end, and carry on.
 - [ ] **Run the cold-reader check.** Dispatch a fresh subagent with only the
   repository, told never to open `.plan/`, and ask it at least: *how do I

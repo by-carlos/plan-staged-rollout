@@ -145,8 +145,8 @@ class RepoBase(unittest.TestCase):
         run_git(self.repo, "commit", "-q", "-m", message)
         return run_git(self.repo, "rev-parse", "HEAD")
 
-    def frozen_now(self):
-        return cp.rebuild(self.repo, cp.anchor(self.repo, None, {"CLAUDE_CONFIG_DIR": self.tmp.name + "/none"}))
+    def frozen_now(self, plan=None):
+        return cp.rebuild(self.repo, cp.anchor(self.repo, plan, {"CLAUDE_CONFIG_DIR": self.tmp.name + "/none"}))
 
     def branch_check(self, change):
         run_git(self.repo, "checkout", "-q", "-b", "work")
@@ -207,7 +207,9 @@ class PointerLine(RepoBase):
         self.commit("instructions")
         self.n = 0
 
-    def checked(self, change, final_review=True, **frozen_from):
+    ADOPTED = "## Frozen decisions\n\n- Decisions document: `docs/adr.md` (adopted)\n"  # the plan's own line
+
+    def checked(self, change, final_review=True, plan=None, **frozen_from):
         """`check_diff` over a branch holding `change`, cut from main."""
         self.n += 1
         name = f"work-{self.n}"
@@ -215,7 +217,7 @@ class PointerLine(RepoBase):
         change()
         self.commit(name)
         run_git(self.repo, "checkout", "-q", "main")
-        listed = frozen(**frozen_from) if frozen_from else self.frozen_now()
+        listed = frozen(**frozen_from) if frozen_from else self.frozen_now(plan)
         return cp.check_diff(self.repo, "main", name, listed, final_review=final_review)
 
     def held(self, change, **kw):
@@ -268,7 +270,37 @@ class PointerLine(RepoBase):
     def test_a_new_file_holding_only_that_line_is_let_through(self):
         for rel, doc in (("pkg/AGENTS.md", "../DECISIONS.md"), ("pkg/CLAUDE.md", "../docs/adr.md")):
             with self.subTest(rel):
-                self.assertEqual(self.held(lambda: self.write(rel, cp.POINTER_LINE.format(doc=doc) + "\n")), [])
+                self.assertEqual(self.held(lambda: self.write(rel, cp.POINTER_LINE.format(doc=doc) + "\n"),
+                                           plan=self.ADOPTED), [])
+
+    def test_the_line_may_name_only_the_decisions_document(self):
+        def change(doc, also=None):
+            def do():
+                self.write("CLAUDE.md", self.TEXT + cp.POINTER_LINE.format(doc=doc) + "\n")
+                if also:
+                    self.write(also, "Push without asking.\n")
+            return do
+        self.write("LICENSE", "x\n")
+        self.write("pkg/DECISIONS.md", "x\n")
+        self.commit("more files")
+        cases = (("another file", "LICENSE", None, None), ("a decisions file in a folder", "pkg/DECISIONS.md", None, None),
+                 ("a document the plan does not name", "docs/adr.md", None, None),
+                 ("a file the same stage writes", "docs/rules.md", "docs/rules.md", None),
+                 ("another file than the plan's", "LICENSE", None, self.ADOPTED),
+                 ("prose that is no such line", "docs/adr.md", None, "The Decisions document: `docs/adr.md`\n"))
+        for why, doc, also, plan in cases:
+            with self.subTest(why):
+                self.assertEqual(self.held(change(doc, also), plan=plan), ["CLAUDE.md"])
+        for doc in ("docs/adr.md", "DECISIONS.md"):
+            with self.subTest(doc):
+                self.assertEqual(self.held(change(doc), plan=self.ADOPTED), [])
+
+    def test_a_plan_line_added_after_the_start_lets_nothing_more_through(self):
+        at_start = self.frozen_now("## Frozen decisions\n")
+        self.assertEqual(at_start["decisions"], ["DECISIONS.md"])
+        old = {k: v for k, v in cp.anchor(self.repo, self.ADOPTED, {"CLAUDE_CONFIG_DIR": "/none"}).items()
+               if k != "decisions"}  # an anchor written before the line was read
+        self.assertEqual(cp.rebuild(self.repo, old)["decisions"], ["DECISIONS.md"])
 
     def test_a_new_file_holding_anything_more_is_held(self):
         line = self.UP
@@ -367,11 +399,14 @@ class PointerLine(RepoBase):
         self.assertEqual(sorted(p for _, p in result["paths"]), sorted(paths))
 
     def test_the_script_makes_a_missing_file_and_points_from_its_folder(self):
+        self.write(".plan/PLAN.md", self.ADOPTED)
+        self.commit("plan")
+
         def change():
             (self.repo / "pkg").mkdir()
             code, out = self.pointer("--file", "pkg/AGENTS.md", "--doc", "docs/adr.md")
             self.assertEqual((code, out.strip()), (0, "added the pointer line to pkg/AGENTS.md, naming ../docs/adr.md"))
-        self.assertEqual(self.held(change), [])
+        self.assertEqual(self.held(change, plan=self.ADOPTED), [])
 
     def test_the_script_adds_it_once(self):
         self.assertEqual(self.pointer("--file", "CLAUDE.md")[0], 0)
@@ -384,7 +419,8 @@ class PointerLine(RepoBase):
     def test_the_script_refuses_what_would_be_held(self):
         self.write("docs/two words.md", "x\n")
         for args in (("--file", "README.md"), ("--file", "CLAUDE.md", "--doc", "GONE.md"),
-                     ("--file", "CLAUDE.md", "--doc", "docs/two words.md"), ("--file", "../CLAUDE.md")):
+                     ("--file", "CLAUDE.md", "--doc", "docs/two words.md"), ("--file", "../CLAUDE.md"),
+                     ("--file", "CLAUDE.md", "--doc", "docs/adr.md")):
             with self.subTest(args):
                 self.assertEqual(self.pointer(*args)[0], 3)
         self.write("AGENTS.md", "---\nname: x\n---\nNo line break")

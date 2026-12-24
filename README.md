@@ -10,8 +10,9 @@ done only when its acceptance check has run, the output is recorded in
 `LEDGER.md` (the plan's progress file in your repo), and its PR is merged.
 
 It also includes two skills for single tickets: `create-issue` writes a
-GitHub issue or Jira ticket, and `work-issue` has Claude work one. See
-[Tickets](docs/tickets.md).
+GitHub issue or Jira ticket, and `work-issue` has Claude work one. A third,
+`nightshift`, works a list of small GitHub issues while you are away and
+leaves one pull request to review. See [Tickets](docs/tickets.md).
 
 And for work that needs a few sessions but no plan, there is `handoff`: type
 it when a session is getting long or you are stopping for the day. It writes
@@ -26,6 +27,7 @@ fresh session on it. See
 | A build that needs **about 10 or more sessions**, a solution design, and something only a plan gives (parallel waves, risky writes, a review worth its cost) | a **staged rollout** |
 | Work you want to stop for days and pick up exactly where you left it | a **staged rollout** |
 | One task that fits in **one to three sessions** | a **ticket**: `create-issue`, then `work-issue` |
+| Several small GitHub issues that need no decision from you | **`nightshift`**: one yes, then one pull request to review |
 | Several pieces under that line that depend on each other | **linked tickets** (a parent with children, or "blocked by" links), worked as a chain of sessions, each ending with `handoff` |
 | **A question you must answer before you can design** — a PoC, a spike, or an ask with no edge ("review everything, etc.") | a **discovery plan**: it delivers the decision, not the prototype; the build is the next plan |
 | **No settleable design at all** — every session would legitimately rewrite the decisions | neither, for now |
@@ -195,8 +197,9 @@ merge question per repository.
 
 ## Commands and skills
 
-All commands start with `/plan-staged-rollout:`. Five of them (`plan-stages`,
-`plan-run-local`, `plan-run-cloud`, `plan-close` and `plan-usage-report`) start only when you type
+All commands start with `/plan-staged-rollout:`. Six of them (`plan-stages`,
+`plan-run-local`, `plan-run-cloud`, `plan-close`, `plan-usage-report` and
+`nightshift`) start only when you type
 the command, so they do not add to the skill list every session loads.
 `handoff` starts only when you type it or accept a dialog that offers it; the
 others also start from plain language once the plugin is installed.
@@ -211,6 +214,7 @@ others also start from plain language once the plugin is installed.
 | See where the plugin's time and tokens go, in a report you can share | `plan-usage-report` | Type the command only |
 | Write one ticket | `create-issue` | "create an issue for …" |
 | Have Claude work one ticket | `work-issue <ticket>` | "work issue 124" |
+| Have Claude work a list of small GitHub issues unattended | `nightshift <issues>` | Type the command only |
 | Hand the next step to a fresh session | `handoff [step]` | Type the command only |
 
 ## Documentation

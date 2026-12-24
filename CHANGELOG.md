@@ -26,6 +26,15 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`/nightshift` works a list of small GitHub issues while you are away.** Type
+  `/plan-staged-rollout:nightshift 12 14 15`, answer one question and leave.
+  Claude works the issues one after the other on a single branch, one commit
+  each, and leaves one pull request that says what was done, what was skipped
+  and why. An issue that needs a decision, is refused a command, touches a
+  critical path or keeps failing its checks is thrown away, with everything
+  that depends on it. It never merges and never writes to an issue. It needs
+  the desktop app, where it can read your usage limits, and a machine that
+  stays awake; a command your machine wants to confirm still holds it up. (#522)
 - **VS Code offers the whole run as a button.** In a `run: to-end` plan, the
   end of planning and of each stage now puts **Run to the end** above the
   prompt box in the VS Code extension, where there was only a command to copy.

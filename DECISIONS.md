@@ -1083,7 +1083,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/nightshift/SKILL.md`, `skills/staged-rollout/scripts/nightshift.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1232,6 +1232,27 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   line (error handling in shell glue, no tested output), and trimming the
   ticket text (a small share of a session). Revisit: if a digest gets too big
   for one tool output. Source: by-carlos/claude-lab#444
+
+- **An unattended run over a list of issues (`/nightshift`) asks once, works on
+  one branch with one commit per issue, and leaves one pull request: it never
+  merges and never writes to an issue. An issue that needs a decision, is
+  refused a command, touches a critical path or fails after two fixes is
+  discarded whole, with its dependents. The session runs the checks itself, and
+  `nightshift.py done` passes a commit before it is pushed.** — a list of small
+  issues is too little for a plan, and nobody is there to answer. Bad work has
+  to come out before the merge: replaying a ten-issue batch, 9 of 10 later
+  reverts conflicted. `Closes` stands only in the pull request's body, because
+  one in a commit still closes an issue whose work was reverted. An issue that
+  only names `CLAUDE.md` or `AGENTS.md` runs, with a note: 10 of the 14 latest
+  prompts here tell the worker to follow that file, and the check on each
+  commit still discards a change to it. It does not start without a usage
+  reading, so not in a terminal. Rejected: one session and one pull request per
+  issue (many merges, and conflicts between them); building it into
+  `work-issue` (that skill has a person present, and its questions are the
+  point); a tier read from the prompt alone (`assess` also reads the issue's
+  fields); waiting out a usage reset (a start check that says no ends the run).
+  Revisit: if runs often stop at the usage line, or a run is discarded over a
+  file it was only told to read. Source: #522
 
 - **`work-issue` creates a GitHub issue's branch with `gh issue develop`, before
   any commit; if that fails it branches in the clone and carries on.** — the

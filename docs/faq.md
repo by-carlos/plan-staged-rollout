@@ -313,6 +313,11 @@ On GitHub, "work 124 after 123" records 124 as blocked by 123 and watches
 completed. Keep the session open. It is one session per ticket, so a chain of
 three tickets is three sessions.
 
+For a list of small GitHub issues that need nothing from you, type
+`/plan-staged-rollout:nightshift 12 14 15`: one yes, one branch, one pull
+request to review. See
+[Work a list while you are away](tickets.md#work-a-list-while-you-are-away--nightshift).
+
 ### Should this be a ticket or a plan?
 
 One to three sessions of work: a ticket. Four or more, with parts that depend

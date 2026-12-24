@@ -3,6 +3,9 @@ name: release-publish
 on:
   push:
     branches: [main]
+    # A release always changes the plugin manifest, so no other merge starts a run. The check
+    # below still decides: this file can change without its version changing.
+    paths: [.claude-plugin/plugin.json]
 
 jobs:
   publish:

@@ -63,7 +63,10 @@ changes:
 - **Step 4** takes the generated stages as the implementation stages, in the
   blocks order the script chose, and adds the decision-carry stage and `SF`
   as usual. A stage the script gated `human` names a critical path in its AI
-  prompt: keep that gate.
+  prompt: keep that gate. The order and the stage files stay the script's, so
+  no stage gets a *Works against* line: when an issue changes a live system,
+  set its row to `gate: live` and say in `PLAN.md` that the issue's AI prompt
+  is its spec, which is why no stand-in is named.
 - **Steps 5 and 6** write the plan flags line from the script's `index.md`
   (`run: to-end` · `merge: auto` · `plan-dir: delete` · `final-merge:
   <the word final_merge.py decide returned>`), use its index rows, and copy
@@ -87,9 +90,10 @@ changes:
 
 Then work through these steps **in order**. The user is asked things at three
 points only — the playback (step 2), the one batch (step 3), and the review
-ask with the brief (step 8) — plus the commit OK (step 9) and, only when a
-`run: to-end` plan needs commands beyond the run's fixed list, the approval of
-that list (the end of step 8), in a turn of its own.
+ask with the brief (step 8) — plus the commit OK (step 9) and, at the end of
+step 8, only when something is still open, the one list of what the plan needs
+from them. A `run: to-end` plan that needs commands beyond the run's fixed list
+also gets that list approved there, in a turn of its own.
 
 1. **Weight gate (first, before anything else).** Bootstrap is the
    highest-leverage session of a plan. Verify from your own system prompt that
@@ -300,7 +304,13 @@ that list (the end of step 8), in a turn of its own.
    - **Needs you** — taste, irreversible, cost, security, or anything
      external: put to the user. Each comes with the options you weighed and a
      recommended answer.
-   - **Default for now** — a working default, flagged with when to revisit.
+   - **Default for now** — a working default, flagged with when to revisit,
+     for a choice no later stage uses: only the stage that applies it does. A
+     choice a later stage builds on is redone work when it changes, so it
+     never stays here. Ask it in this batch as **Needs you**; or, when the
+     work itself can answer it (a measurement, a prototype), have S0 settle
+     it, tagged `(Default for now — S0 settles it)`. The stages are not drawn
+     yet, so judge from the requirements; step 4 checks again.
 
    **Programme check** — after the pushback and shape check in step 2, never
    before. Count the outcomes in the confirmed requirements that could each
@@ -358,7 +368,19 @@ that list (the end of step 8), in a turn of its own.
    a new **Needs you** question; say so when it happens. A **Needs you**
    decision the user leaves unanswered stays *pending* and names the stages
    that wait on it (template wording `(Needs you — pending; blocks S<N>)`) —
-   only those stages are blocked, and step 6 still scaffolds.
+   only those stages are blocked, and step 6 still scaffolds. What only the
+   finished stages can show (an install, a login, an approval, a decision the
+   decomposition uncovers) waits for the one list at the end of step 8, which
+   repeats no question of this batch.
+
+   **Test the questions first.** Before the batch goes out, and before a
+   second ask, run
+   [`references/question-check.md`](../skills/staged-rollout/references/question-check.md)
+   on every question in it in one go: each **Needs you** decision with its
+   options, the starting-state question and the lens list. The run-mode
+   question has fixed words and is not tested. The record,
+   `question-check.json`, goes in a scratch folder for this bootstrap (the
+   session scratchpad), never the repository.
 
    Outcomes land **directly as Frozen decisions in the scaffolded `PLAN.md`**,
    each tagged with its group — never as a separate spec document (a second
@@ -379,8 +401,9 @@ that list (the end of step 8), in a turn of its own.
 
    **When the plan flags line will read `plan-dir: delete`** (the default, per
    step 5), also add the **decision-carry stage** `S<N>: carry decisions out of
-   .plan/` as the row just before `SF`: `depends` on every other stage
-   except `SF`, `SF` then `depends` on it, `gate: auto`, scaffolded from
+   .plan/` as the row just before `SF`, or just before the closing `live`
+   stages when the plan has them: `depends` on every other stage
+   except `SF` and those, `SF` then `depends` on it, `gate: auto`, scaffolded from
    `stage-decision-carry.md` — not a copy of `stage-N.md`. Its Goal and
    Acceptance are already in the template; the scaffold fills only the
    placeholders. Skip it entirely when the plan will carry `plan-dir: keep`.
@@ -451,13 +474,40 @@ that list (the end of step 8), in a turn of its own.
    default, and neither `human` nor `local` changes anything until a plan is
    actually run unattended. Then apply the skill's **group by gate** rule to
    the graph: `human` stages go at the **front** (where frozen decisions get
-   settled or amended), `live` stages at the front or the **end**, and the
-   review stage last, with the mechanical `auto` stages in between — never a
-   `human` or `live` stage wedged between two `auto` ones unless a dependency
+   settled or amended), `live` stages go **last**, just before the review
+   stage, with the mechanical `auto` stages in between — never a
+   `human` stage wedged between two `auto` ones unless a dependency
    edge genuinely forces it. `local`
    stages carry no design question, so they need no such front-loading — they
    sit wherever the dependency graph puts them. When the human-grouping rule
    and the graph disagree, the graph wins and you say so.
+
+   **The live stage goes last.** It `depends` on every stage numbered
+   before it, the decision-carry stage included, and `SF` `depends` on it, so
+   its wait for a person holds up only the review. That edge is the order itself: it
+   is the one edge that names no artifact. Several `live` stages run one after
+   another. A `live` stage goes at the front only when a later stage cannot be
+   built without what it creates, and no stand-in can take its place; write
+   that reason in `PLAN.md`. Its Steps ask for the user's yes right before the
+   first change to the live system.
+
+   **Every stage before it names what it works against.** In a plan with a
+   `live` stage, each earlier stage file fills the template's `Works against:`
+   line: the fake or test copy it uses in place of the live system (a recorded
+   response, a local container, a sandbox account), reads included, or `no
+   live system`. If no stand-in can exist, the line says why, and working
+   against the real system becomes a **Needs you** decision: in step 3's batch
+   when it is already visible there, otherwise on step 8's list. A stage that
+   builds the stand-in is a stage like any other, and those using it
+   `depends` on it.
+
+   **Check the defaults again.** Now that the stages exist, name the stages
+   that use each **Default for now** decision. When one other than the stage
+   applying it does, the entry moves: S0 settles it when the work can answer
+   it, else it becomes a pending **Needs you** on step 8's list. For each one
+   S0 settles, S0 gets a step that settles it and rewrites its `PLAN.md` entry
+   as **Decided**, with the evidence, and an Acceptance check that the entry
+   reads **Decided**; every stage that uses it `depends` on S0.
 
    **A pending decision is a `depends` fact too.** Every stage a pending
    **Needs you** decision names must be one that genuinely consumes it — the
@@ -474,7 +524,10 @@ that list (the end of step 8), in a turn of its own.
    rule), when nobody has run it to see. The stage that builds on it gets an
    Acceptance check that runs the real thing and shows that behaviour: a test
    with a stand-in only repeats the assumption, so it passes even when the
-   assumption is wrong. Give the stage the `gate` that run needs. Where a real
+   assumption is wrong. A test copy of the real service (a sandbox account, a
+   throwaway database) counts as the real thing; a fake does not. When only
+   the live system can show the behaviour, the check goes in the `live` stage.
+   Give the stage the `gate` that run needs. Where a real
    run is impossible, the stage's Acceptance says so and names who verifies the
    behaviour. A decision that rests on no such assumption gets no extra check.
 
@@ -641,6 +694,8 @@ that list (the end of step 8), in a turn of its own.
      review` row and every stage's `gate` and `estimate`;
    - the real checks from step 4 (*An unverified assumption*), each with the
      stage whose Acceptance carries it;
+   - from step 4, each stage's `Works against:` value when the plan has a
+     `live` stage, and S0's step and check for each default it settles;
    - the frozen git model and worktree model from step 5, and the complete
      plan flags line it decided (`run`, `merge`, `plan-dir` and `final-merge`);
    - on a starting-state **yes**, the S0 step and Acceptance check from
@@ -676,8 +731,9 @@ that list (the end of step 8), in a turn of its own.
    only the copies are touched.
 
    Instruct it to fill every placeholder in `<repo>/.plan/`, using the
-   copies there as its templates — **except `BRIEF.md` and `PLAN.md` ›
-   Plan review, which it leaves untouched** (steps 7 and 8 own them), and
+   copies there as its templates — **except `BRIEF.md` and, in `PLAN.md`,
+   Plan review and What this plan needs from you, which it leaves untouched**
+   (steps 7 and 8 own them), and
    `parked-analysis.md`, the final review's analysis brief, kept exactly as
    copied; in `PARKED.md` it fills only the slug in the title:
    `stage-N.md` **once per stage**, each
@@ -770,18 +826,60 @@ that list (the end of step 8), in a turn of its own.
    taste, cost or something external, go to the user in **one** ask, each
    with a recommended outcome — together with the brief (the artifact link,
    or the `.plan/BRIEF.md` path where there is none) and an invitation to
-   give feedback on it. Apply the answers and the feedback to `PLAN.md`,
+   give feedback on it. Run `references/question-check.md` on those questions
+   first, as step 3 does, in one go, adding to the same
+   `question-check.json`. Apply the answers and the feedback to `PLAN.md`,
    write the record into `PLAN.md` › Plan review (date, lenses with their
    triggers, one line per digest finding with its outcome), and regenerate
    the brief (step 7). A finding that reaches the digest is never silently
    dropped.
 
-   **Then the extra commands — `run: to-end` plans only, batches of issues
-   included.** A stage session of such a run may use only a fixed list of
+   **Then what the plan needs from the user — one list, asked once.** The
+   stage files are final now, so nothing a person must provide should turn up
+   later. Go through every one of them, the frozen decisions and the
+   starting-state commands, and fill `PLAN.md` › What this plan needs from you
+   with one row per item, each naming the stages it serves and its state:
+   - **decision** — every **Needs you** decision, answered or pending, by name
+     and `D-<n>`. The answer itself stays in Frozen decisions.
+   - **install** — every program a stage runs that this machine may lack.
+   - **login** — every account or permission a stage needs. A step 1 login
+     check that was not `ready` is one of these.
+   - **live approval** — every live system a `live` stage changes.
+
+   Check before asking: a program that is there, or a login whose status
+   command answers without printing a secret, is `settled`. Then:
+
+   1. **Show the whole list in one message**, settled rows included, and ask
+      only for the open ones. An item already answered in step 3 or in the
+      review ask is not asked again. Run `references/question-check.md` on
+      what is asked, as step 3 does. Nothing open: show the list, ask nothing.
+      Nothing at all: write `Nothing.` in the section and say so.
+   2. **Do what the user approves right then.** Run each approved install and
+      check it. For a login, start the sign-in and let the user complete it,
+      then check it; never ask for a password or token in the conversation,
+      and never write one to a file. Put each decision's answer in Frozen
+      decisions.
+   3. **A live approval is not the yes to make the change.** It settles access
+      and agreement that the stage may run; the `live` stage still asks for
+      its yes when it runs. Record it as `agreed`.
+   4. **Whatever is left stays `open — blocks S<N>`**: not answered, declined,
+      or an install or login that failed. It blocks only the stages it names,
+      and the commit goes ahead.
+
+   An answer that changes a stage updates its file and the list, and only a
+   row that is new then is asked. Regenerate the brief (step 7).
+
+   **The extra commands — `run: to-end` plans only, batches of issues
+   included.** They are collected in the same pass and asked right after the
+   list. An install that `.plan/RUN-TOOLS.md` holds is shown in the list as
+   `asked next, with the extra commands` and settled by that approval, so it
+   is never asked twice; a yes to the list never approves these commands. If
+   that approval ends without the install, its row becomes `open — blocks
+   S<N>` like any other. A stage session of such a run may use only a fixed list of
    tools (the file tools, `git`, `python3`, read-only `gh`, a few read-only
    shell commands), so a stage whose steps or acceptance need anything else
-   fails with nobody there. Now that the stage files are final, go through
-   every one of them, the starting-state commands and the repo's CI and test
+   fails with nobody there. Go through
+   every stage file, the starting-state commands and the repo's CI and test
    scripts, and list **every** other command a session will run, and any that
    has to be installed. None: write no file and ask nothing. Otherwise write
    the list yourself to `.plan/RUN-TOOLS.md` and get it approved exactly as
@@ -842,7 +940,9 @@ that list (the end of step 8), in a turn of its own.
 
 11. **End announcement.** State explicitly that **bootstrap is finished and no
     stage was executed**, and where the brief is (the artifact link, and
-    `.plan/BRIEF.md` on the plan branch). Then print the **wave structure and
+    `.plan/BRIEF.md` on the plan branch). Name every row of `PLAN.md` › What
+    this plan needs from you that is still open, with the stages it blocks, or
+    say that nothing is. Then print the **wave structure and
     critical path**, derived from the `Depends` column — never stored as a
     column of its own, since waves are a view of the graph and a stored copy
     is what drifts. Wave 0 is every stage with no `depends`; wave *k* is every
@@ -891,7 +991,10 @@ that list (the end of step 8), in a turn of its own.
       and clicking it starts the whole run right away; when it holds one,
       that stage's card comes first and the whole-run card is offered for
       after it, because the run stops in front of that stage. The cloud
-      runner is not offered: it does not run a plan to the end.
+      runner is not offered: it does not run a plan to the end. In the VS
+      Code extension, which has no cards, also offer the **Run to the end**
+      button, by following `commands/stage-run.md` step 7, *In the VS Code
+      extension*, as written.
     - **No `run` entry, or `run: watch` — today's wording, unchanged.** Offer
       the whole plan in one line: to run
       every remaining stage without starting each one,

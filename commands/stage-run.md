@@ -620,6 +620,16 @@ Work through these steps **in order**:
      `run: watch`, gets no whole-run offer here: its announcement stays
      exactly as above.
 
+     **In the VS Code extension there is no card, but there is a button.** When
+     the `mcp__plan-staged-rollout__offer_whole_run` tool is listed (the plugin
+     registers it only there), this is not a cloud session and the run is not
+     `--unattended`, also call it with `plan` set to the slug. It puts a **Run
+     to the end** button above the prompt box, which runs the command in this
+     session, on its current model and effort. Say so in one line, and that
+     pasting the printed command into a new conversation starts it fresh
+     instead. When the tool is not listed, say
+     nothing about it.
+
    - If no stages remain runnable (all `done`/`skipped`), point the user at
      closeout — the typed command **`/plan-staged-rollout:plan-close`**
      — instead, with the launch hint `plan-close.md` defines (*Launch hint*:

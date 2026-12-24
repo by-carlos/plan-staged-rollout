@@ -120,9 +120,13 @@ In order, it:
 - **triages the decisions and asks once.** Each decision the build needs is
   **Decided** (reversible and low impact, settled with its reason),
   **Needs you** (taste, cost, security, anything irreversible or external) or
-  **Default for now** (a working default with when to revisit). Every
+  **Default for now** (a working default that no later stage uses, with when
+  to revisit; one that a later stage builds on is asked now or settled in the
+  first stage). Every
   **Needs you** decision, with the options weighed and a recommendation, goes
-  to you in one batch, along with the list of plan-review lenses. You can
+  to you in one batch, along with the list of plan-review lenses. Before you
+  see them, a small subagent that knows nothing else reads the questions, and
+  any it cannot follow is rewritten. You can
   promote any other item to a question in the same reply. An unanswered one
   stays pending and blocks only the stages that need it;
 - **proposes a programme when the work has several milestones.** When the
@@ -139,7 +143,9 @@ In order, it:
   wait measured in days (a soak period, a vendor's reply) is never a stage:
   it is recorded as a dated follow-up in the plan's parked work, and closeout
   files it as an issue after your yes. A stage that deploys or changes a running system is marked
-  `gate: live`: no driver fires it, and only one runs at a time;
+  `gate: live`: no driver fires it, and only one runs at a time. It comes
+  last, just before the review stage, and every stage before it names the fake
+  or test copy it works against, or says why there is none;
 - **adds the review stage**, `SF`, as the last stage (see
   [Review](#3-review--the-last-stage));
 - **prints the waves and the critical path** worked out from `depends`. A
@@ -153,6 +159,13 @@ In order, it:
 - **generates the brief** (see [The brief](#the-brief));
 - **reviews the plan before anything is committed** (see
   [Plan review](#plan-review));
+- **collects what the plan needs from you, in one list.** Once the stages are
+  final it gathers every decision, program to install, login and approval for
+  a live system into `PLAN.md` › *What this plan needs from you*, shows it in
+  one message and asks only for what is still open. Installs you approve and
+  logins are done right then. Anything left open blocks only the stages it
+  names. Agreeing to a live change here does not make it: that stage still
+  asks for your yes when it runs;
 - **commits `.plan/` (after your OK) and pushes the plan branch.** **No
   stage runs during planning.** It ends by saying so and telling you exactly what to run next:
   the first stage's command and its recommended model and effort. In the
@@ -377,9 +390,25 @@ locally**:
   sessions offer `spawn_task`, others `start_session`; the stage uses
   whichever is there. A `start_session` card starts with a click, or by
   telling Claude "start it".
-- **No chip on a phone or in a terminal.** Paste the printed command into a
-  fresh session instead. The printed command is always there; the chip is an
-  addition, never a replacement.
+- **No chip on a phone, in a terminal or in VS Code.** Paste the printed
+  command into a fresh session instead. The printed command is always there;
+  the chip is an addition, never a replacement.
+
+### A button in VS Code
+
+In the **VS Code extension**, the end of planning and of each stage in a
+`run: to-end` plan also puts a **Run to the end** button above the prompt box,
+with **Dismiss** beside it. Stages get no button of their own.
+
+- **It runs `plan-run-local` in the conversation you press it in.** That
+  conversation becomes the orchestrator: it keeps its model and effort, and
+  carries what it has already read. To start fresh, open a new conversation and
+  paste the printed command.
+- **The command keeps its own gate.** It shows its notice and waits for your
+  yes before any stage starts.
+- **It needs the extension at 2.1.299 or later** (2.1.304 on Amazon Bedrock and
+  other setups that don't fetch feature flags) and mods not turned off. Without
+  that, only the printed command appears.
 
 ### Running every stage on this machine
 

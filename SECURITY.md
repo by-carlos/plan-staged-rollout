@@ -34,7 +34,8 @@ at; `main` is the working branch and is not a distribution channel.
 ## What is in scope
 
 Plan-staged rollout is a Claude Code plugin: markdown skills, a `SessionStart`
-hook, and the `.plan/` scaffold they write into your project. There is no
+hook, a mod that draws one button in VS Code, and the
+`.plan/` scaffold they write into your project. There is no
 server and no service of its own. In scope:
 
 - A skill that can be induced to write, commit, push or merge something without

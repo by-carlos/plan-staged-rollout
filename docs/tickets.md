@@ -60,8 +60,12 @@ flowchart LR
    what it can first: a claim that nobody made and nothing backs up is taken
    out, and a detail that does not stop the work is left out or listed as to
    be confirmed. An unknown that decides whether an acceptance criterion is
-   met is always asked, and so is a choice left open in a build ticket. What is left comes to you as questions under the drafted ticket, each quoting the line
-   it is about and carrying a default. No question is dropped: with more than
+   met is always asked, and so is a choice left open in a build ticket. What is
+   left comes to you as questions under the drafted ticket, each quoting the line
+   it is about and carrying a default. Each one is first tried on a small
+   subagent that sees only the question; if it cannot say what is being
+   decided, the question is rewritten before you see it, and one that stays
+   unclear says so. No question is dropped: with more than
    5 left for one ticket (the template's `max_questions`), it says the ticket
    isn't ready, lists them all, and offers to take your answers, turn it into
    a spike or a decide ticket, split it, or not post it.
@@ -114,8 +118,7 @@ flowchart LR
     p -->|no| g["Guide only:<br/>a step plan,<br/>nothing changed"]
     p -->|yes| b["Branch, implement,<br/>commit"]
     b --> c["Gap check,<br/>verification step"]
-    c --> push{"Push?"}
-    push -->|yes| pr["Push and<br/>open the PR"]
+    c --> pr["Push and<br/>open the PR"]
     pr --> w["Wait for<br/>green checks"]
     w --> m{"Merge?"}
     m -->|yes| d([Merged])
@@ -144,36 +147,66 @@ flowchart LR
 | Step | Asks? |
 |---|---|
 | Posting a comment on the ticket | **Post it?** |
-| Pushing, opening the PR and linking it from the ticket | **Push?** (one yes for all three) |
+| Pushing and opening the PR | No: it changes nothing for anyone until a merge |
+| Linking the PR from the ticket | GitHub: no comment is posted, the issue already shows the PR. Jira: **Post it?** |
 | Watching the pull request's checks | No |
-| Merging | **Merge?**, always its own question, asked once the checks are green |
+| Closing a ticket the merge will leave open (another base than the default branch, Jira, a related ticket the work also finishes) | **Close?**, before the merge question; closed after the merge only on a yes |
+| A follow-up the run found | **Follow-up?**, before the merge question |
+| Merging | Exactly once, when the checks are green: **Merge?**, or [your machine's own prompt](#if-your-machine-already-asks-before-a-merge) |
 | Status changes your template sets (for example, to in-progress) | No: naming the ticket authorizes them |
 | The blocked-by link that `--after` records | No: same reason |
 
-**How it closes.** Before **Push?** it runs a gap check and, when there is
-something a person can check, a verification step. In the desktop app it then
-lowers the session's effort to low for the mechanical rest (the **Push?**
-question says so, and the app may ask you to confirm), and leaves it there: it
-restores the effort only if new work starts in the same session. It never changes the model. A failed check is fixed and asked
-about with **Push?** again before the fix goes out.
+**How it closes.** Before the push it runs a gap check and, when there is
+something a person can check, a verification step. Then it pushes and opens
+the pull request without asking. The pull request starts with a
+`Change description:` paragraph of at most 60 plain words, the same text the
+merge question opens on. In the desktop app it also lowers the session's
+effort to low for the mechanical rest (it says so in one line, and the app
+may ask you to confirm), and leaves it there: it restores the effort only if
+new work starts in the same session. It never changes the model at this
+point. A failed check is fixed, checked again and pushed.
 
 **Running headless or unattended.** `work-issue` has no unattended mode of its
-own, and nobody watching changes none of the yeses above:
+own. With nobody watching:
 
-- The model is never changed, and the effort is left as it is.
-- Without a yes to the push, the branch stays local. Nothing is merged without
-  a yes to **Merge?**.
-- If the launch already gave the push yes, a pending verification step does
-  not hold it: the pull request opens, its body says the step is still open,
-  and it has to pass before any merge.
+- The model and the effort are left as they are.
+- It pushes and opens the pull request, and posts no comment.
+- It never merges, whatever your template says. The pull request stays open.
+- A pending verification step does not hold the push: the pull request body
+  says the step is still open, and it has to pass before any merge.
 - Watching the checks asks nothing. A repository with no checks ends the wait
   after 3 minutes; a check that never finishes keeps it waiting.
 
 After a merge, it lists any tickets that were waiting on this one and are now
-free.
+free. The merge question is the last one: after it the run asks nothing, starts
+nothing in the background and ends on a statement, so you can close the session.
+A step that fails after the merge is reported in that closing message.
 
 It works in your current clone: one branch per ticket, no worktree unless you
 ask, never a commit to the default branch, never a force-push.
+
+### If your machine already asks before a merge
+
+Some people have a Claude Code hook or permission rule that asks before every
+`gh pr merge`. With it, each merge would be confirmed twice. Say so in
+[your own template](ticket-templates.md), and that prompt becomes the one
+confirmation:
+
+```toml
+[work]
+merge_confirmation = "machine"
+```
+
+`work-issue` then skips its **Merge?** question, shows its findings and
+warnings in a message, and runs the merge command so your prompt appears.
+
+> [!WARNING]
+> **Turn this on only if that prompt exists.** The plugin cannot check. On a
+> machine without one, the merge runs with no question at all. An allow rule,
+> or a mode that approves commands for you, is not a prompt.
+
+It works only in a template that your own config file names. In a template a
+repository supplies, it is ignored and **Merge?** is still asked.
 
 ### Waiting on another ticket
 

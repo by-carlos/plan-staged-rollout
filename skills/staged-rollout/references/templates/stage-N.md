@@ -12,7 +12,8 @@ when the stage starts and when its PR opens. `/plan-close` writes `Closes <ref>`
 optional; a stage without it runs unchanged. -->
 
 > First read `.plan/PLAN.md` (Requirements › Outcome and Out of scope, Frozen
-> decisions, Operating protocol) and this stage's ledger slice
+> decisions, What this plan needs from you, Operating protocol) and this
+> stage's ledger slice
 > (`python3 .plan/ledger_slice.py --stage <N>`). Follow the protocol,
 > including the finish protocol: this stage ends when its Acceptance passes.
 > <List any extra docs to read for THIS stage, or delete this line.>
@@ -23,6 +24,13 @@ optional; a stage without it runs unchanged. -->
 State the outcome, not the steps. If the outcome is only a finding,
 verification or document, name the later stage that consumes it — no
 consumer means this stage should not exist on its own.>
+
+Works against: <the fake or test copy this stage uses in place of the live system, and how to start it | no live system | the real system — why no stand-in can exist, and the decision that allows it>
+
+<!-- Keep the line above only in a plan that has a `gate: live` stage, on every
+stage before it; delete it otherwise. The `live` stage itself deletes it too:
+its Steps name the real system, and the step before the first change to it
+asks for the user's yes, even though planning recorded the approval. -->
 
 ## Steps
 

@@ -12,17 +12,20 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
-- **A plan that runs to the end can use your project's own build tool.** Its
-  stage sessions were held to a fixed list of tools, so a project that needs
-  `npm`, `dotnet`, `make` or `cargo` could not check its work. Planning now
-  writes every extra command to `.plan/RUN-TOOLS.md`, shows you the list, and
-  asks you to approve it in a question of its own; missing tools are installed
-  then, not during the run. The run uses only the list you approved: editing
-  the file later has no effect on a run in progress, and the next start stops
-  with `tools-unapproved` until you approve the change. `gh`, shells, network
-  clients and publishing commands are refused even if you approve them. An
-  approved build tool can run any script in your project, which the question
-  says. Plans that need nothing extra are asked nothing.
+- **VS Code offers the whole run as a button.** In a `run: to-end` plan, the
+  end of planning and of each stage now puts **Run to the end** above the
+  prompt box in the VS Code extension, where there was only a command to copy.
+  Pressing it runs `plan-run-local` in that conversation, which still asks for
+  your yes before any stage starts. The plugin now ships a mod for this
+  (`hooks/vscode-offer.tsx`), which does nothing outside VS Code.
+- **Planning collects everything it needs from you in one list.** Large plans
+  stopped midway for a choice, a program to install, a login or permission to
+  touch a live system. `/plan-stages` now gathers all of these once the stages
+  are final, writes them to `PLAN.md` under *What this plan needs from you*,
+  shows the list in one message and asks only for what is open. Approved
+  installs and logins are done right then. An item left open blocks only the
+  stages it names. The [`live-last`](examples/live-last/.plan/PLAN.md) example
+  shows one.
 - **Every new ticket is a build, a spike or a decide ticket.** `create-issue`
   settles the kind from your words before it drafts, and shows it in the
   preview. A build ticket ends in a change to merge and needs nobody while it
@@ -38,6 +41,22 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **The step that changes a live system comes last.** In a new plan, a
+  `gate: live` stage goes just before the review stage, instead of at either
+  end, and every stage before it names the fake or test copy it works against,
+  or says why there is none. Agreeing to the change while planning does not
+  make it: that stage still asks for your yes when it runs.
+- **A working default that a later stage uses no longer stays open.** It is
+  asked while planning, or the first stage settles it. Plans already
+  scaffolded are not changed.
+- **`work-issue` asks everything before the merge.** It used to be able to end
+  on a question, such as whether to close a related ticket, which went
+  unanswered once you took the merge as the end. When a merge will leave a
+  ticket open (a base that is not the default branch, a Jira ticket, a related
+  ticket the work also finishes), it now asks about closing it before the
+  merge question and closes it afterwards. Follow-up offers come before the
+  merge question too. After a merge it asks nothing and ends on a statement; a
+  step that fails there is reported.
 - **A run to the end now protects `AGENTS.md` as it does `CLAUDE.md`.** A
   stage that changes an `AGENTS.md`, in any folder, is left for a person to
   merge. Until now only `CLAUDE.md` was held.
@@ -56,6 +75,44 @@ elsewhere. See 0.4.0 for the split.
   inside the clone's git folder, and what to check before resuming. A
   session's last message that is too long to keep whole ends on a whole word
   and says `[shortened]`, in the review and in the driver's status line.
+
+## [0.32.0] - 2026-12-23
+
+### Added
+
+- **A plan that runs to the end can use your project's own build tool.** Its
+  stage sessions were held to a fixed list of tools, so a project that needs
+  `npm`, `dotnet`, `make` or `cargo` could not check its work. Planning now
+  writes every extra command to `.plan/RUN-TOOLS.md`, shows you the list, and
+  asks you to approve it in a question of its own; missing tools are installed
+  then, not during the run. The run uses only the list you approved: editing
+  the file later has no effect on a run in progress, and the next start stops
+  with `tools-unapproved` until you approve the change. `gh`, shells, network
+  clients and publishing commands are refused even if you approve them. An
+  approved build tool can run any script in your project, which the question
+  says. Plans that need nothing extra are asked nothing.
+- **Questions are tested on a cold reader before you see them.** When
+  `create-issue` or `/plan-stages` writes a question, a subagent on the
+  cheapest model reads it with nothing else and says what is being decided and
+  what each option changes. A question it gets wrong, or that uses a code or
+  points to something not shown, is rewritten and tried again, at most twice;
+  one that still fails is marked as possibly unclear. All the questions of one
+  message cost one reader call per attempt. Fixed questions such as `Post it?`
+  are not tested. With no subagent available, it says so and asks anyway.
+
+- **`work-issue` can leave the merge question to your machine.** If a hook or
+  permission rule of yours already asks before `gh pr merge`, set
+  `merge_confirmation = "machine"` under `[work]` in your ticket template. The
+  **Merge?** question is then skipped, and your prompt is the one
+  confirmation. Turn it on only if that prompt exists: the plugin cannot
+  check, and without one the merge runs unasked. It is off by default, and
+  ignored in a template that only a repository's config names.
+- **Every pull request `work-issue` opens starts with a change description:** a
+  `Change description:` paragraph of at most 60 plain words, also shown when
+  the merge is confirmed. It comes first with a `pr_template` layout too.
+
+### Fixed
+
 - **Stage time estimates now settle on measured times.** `estimates.py
   calibrate` compared past times with estimates that had already been scaled,
   so each plan's factor corrected the last plan's and estimates stayed several
@@ -102,6 +159,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **`work-issue` no longer asks before it pushes.** Once its own checks have
+  passed, it pushes the branch and opens the pull request, unattended runs
+  included; a merge still needs a confirmation, and an unattended run never
+  merges. On GitHub it no longer comments on the issue, which already shows
+  the pull request; the pull request body names the session instead, and
+  `--resume` finds the work from the linked branch. On Jira the linking
+  comment now has its own **Post it?**.
 - **The starting ranges for stage estimates are much shorter.** They come from
   88 measured stages: most take 10 to 30 minutes, whatever their size. A stage
   judged longer than 1 hour (was 4) is now split.
@@ -2718,7 +2782,8 @@ Initial public release of the `carlos-plugins` marketplace.
     *not* to use it.
 - Marketplace manifest, root and plugin READMEs, and MIT license.
 
-[Unreleased]: https://github.com/by-carlos/plan-staged-rollout/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/by-carlos/plan-staged-rollout/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.32.0
 [0.31.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.31.0
 [0.30.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.30.0
 [0.29.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.29.0

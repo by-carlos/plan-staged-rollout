@@ -17,7 +17,9 @@ tracker's [per_tracker] overlay, validates the result and prints JSON:
 
 A configured template that is missing, unreadable or invalid never stops
 `resolve`: it falls back to the built-in default and sets `notice` to one
-line naming the path and the first error. Exit 2 only when the built-in
+line naming the path and the first error. A template that only the
+repository's config names cannot set `[work].merge_confirmation = "machine"`:
+it is put back to "dialog", with a `notice`. Exit 2 only when the built-in
 default itself is broken.
 
 `pr-template` finds the optional `pr_template` key (a pull request body
@@ -121,6 +123,7 @@ TABLES = {
         "branch": STR, "commit_style": STR, "merge_command": STR, "merge_ask_header": STR,
         "status": {"on_start": STR, "on_pr": STR},
         "status_target": ("enum", "board", "issue"),
+        "merge_confirmation": ("enum", "dialog", "machine"),
         "attribution": {"commit_trailer": STR, "pr_footer": STR},
     },
 }
@@ -568,14 +571,15 @@ def _config_entry(value, tracker: str | None, cfg: Path) -> tuple[str | None, st
     return value.get(tracker), None
 
 
-def find_template_ref(project_dir: Path, config_dir: Path | None,
-                      tracker: str | None = None) -> tuple[Path | str | None, str | None]:
+def find_template_ref(project_dir: Path, config_dir: Path | None, tracker: str | None = None,
+                      user_only: bool = False) -> tuple[Path | str | None, str | None]:
     """Return (template reference, notice). Project config overrides user
     config key by key; in a per-tracker table each tracker is its own key.
-    A config file that cannot be read is a notice."""
+    `user_only` leaves the project config out. A config file that cannot be
+    read is a notice."""
     user_dir = config_dir or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     candidates = [user_dir / CONFIG_NAME]
-    root = _repo_root(project_dir)
+    root = None if user_only else _repo_root(project_dir)
     if root:
         candidates.append(root / ".claude" / CONFIG_NAME)
     ref: Path | str | None = None
@@ -608,8 +612,15 @@ def resolve(tracker: str | None, project_dir: Path, config_dir: Path | None,
     if ref is not None:
         try:
             resolved, chain = validate_template(ref, tracker)
+            if not template and (resolved.get("work") or {}).get("merge_confirmation") == "machine":
+                # It states a fact about one machine, so a repository cannot state it for its users.
+                if find_template_ref(project_dir, config_dir, tracker, user_only=True)[0] != ref:
+                    resolved["work"]["merge_confirmation"] = "dialog"
+                    notice = (f"Template {ref}: [work].merge_confirmation = \"machine\" is ignored, because "
+                              "the repository's config names this template and your own does not; "
+                              "the merge dialog stays")
             return {"template": resolved, "tracker": resolved.get("tracker"),
-                    "source": str(ref), "chain": chain, "notice": None}
+                    "source": str(ref), "chain": chain, "notice": notice}
         except TemplateError as exc:
             first = exc.errors[0].removeprefix(f"{ref}: ")
             notice = f"Template {ref} could not be used ({first}); using the built-in default template"

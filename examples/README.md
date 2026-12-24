@@ -171,6 +171,29 @@ ledger stays at home for every stage. The URL is a placeholder on a reserved
 `.invalid` host, with no userinfo; the plugin validator runs the shared
 `multi_repo.py` check on this plan.
 
+## [`live-last/`](live-last/) — one list of what the plan needs, and the live change last
+
+A plan that needs a program installed, a login and one change to a live
+database. Only the files that show it are included: [`PLAN.md`](live-last/.plan/PLAN.md)
+and three stage files; the decision-carry stage, the review stage and the
+ledger are left out.
+
+### What to notice
+
+- **Everything a person must provide is in one table**, `PLAN.md` › *What this
+  plan needs from you*. The login is still open, and it blocks only the live
+  change (S3): the first three stages can run.
+- **The live change is the last stage before the review.** S3 `depends` on
+  every stage before it, so its wait for a person holds up only the review.
+- **The stages before it name their stand-in.** S0 and S1 say on their `Works
+  against:` line that they use `shop_test`, a throwaway database, and how to
+  start it.
+- **A default that a later stage uses is settled first.** The batch size (D-3)
+  is used by S3, so S0 measures it and closes it. The order of the regions
+  (D-4) is used by one stage only, so it stays a default.
+- **An approval in planning is not the yes to change anything.** The table says
+  `agreed`; S3 still asks right before it runs the script.
+
 ## [`tickets/`](tickets/) — a custom ticket template and the draft it produces
 
 The examples above are about plans. This one covers the ticket skills

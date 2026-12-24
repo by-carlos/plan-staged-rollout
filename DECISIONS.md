@@ -279,6 +279,24 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   the cap, and one line of reading needs no subagent). Revisit: if a finished
   plan still fails on an assumption nobody ran, or the checks are routinely
   marked impossible. Source: #477
+- **`/plan-stages` collects every decision, install, login and live approval
+  into one list, `PLAN.md` › What this plan needs from you, once the stage
+  files are final, and asks once for what is open; an open item blocks only
+  the stages it names. A default that a later stage uses is asked in planning
+  or settled in S0. The `live` stage goes last, just before the review stage,
+  and every stage before it names the fake or test copy it works against, or
+  why there is none.** — waiting for a person was the slow part of finished
+  plans, and defaults that changed mid-plan added stages. The list is
+  agreement and access only: a `live` stage still asks for its yes when it
+  runs, and `RUN-TOOLS.md` keeps its own approval question, which the list
+  points to instead of repeating. The decision-carry stage runs before the
+  closing `live` stage, so the wait holds up only the review. Rejected: asking
+  when a stage needs it (where the waiting came from); refusing to scaffold
+  until everything is answered (one open answer would hold up unrelated work);
+  `live` stages at the front by default (kept only where a later stage cannot
+  be built without one). Plans already scaffolded are unchanged. Revisit: if a
+  plan built on stand-ins fails at its live stage for something the stand-in
+  hid. Source: #521
 - **A plan closed with `plan-dir: keep` moves to `docs/plans/<slug>/`, in its
   own commit on the plan branch; nothing reads `docs/plans/`, and
   `/plan-stages` stops when the default branch still carries a flat `.plan/`.**
@@ -319,7 +337,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
+Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `hooks/vscode-offer.tsx`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -912,11 +930,21 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   and the file is regenerated. Revisit: if real reviews still need the
   session's context to answer. Source: plan `run-to-end`, D-8
 - **In a `run: to-end` plan, the end of bootstrap and of every stage offers the
-  whole run (`/plan-run-local`), as the desktop-app card and the printed
-  command, not only the next stage; bootstrap's card starts it right away when
-  the first wave has no `human` or `live` stage.** — offering one stage at a
-  time brings back the per-stage handoff the flag removes. Revisit: if a route
-  outside the desktop app and terminal appears. Source: plan `run-to-end`, D-17
+  whole run (`/plan-run-local`), as the desktop-app card or the VS Code button
+  and the printed command, not only the next stage; bootstrap's card starts it
+  right away when the first wave has no `human` or `live` stage.** — offering
+  one stage at a time brings back the per-stage handoff the flag removes.
+  Revisit: if a route to a one-click offer appears in the terminal. Source:
+  plan `run-to-end`, D-17, and #470
+- **In the VS Code extension the offer is a button a mod draws
+  (`hooks/vscode-offer.tsx`), asked for by a tool the mod registers only there,
+  and it runs `/plan-run-local` in the current session.** — the extension has
+  no cards. A `vscode://anthropic.claude-code/open?prompt=…` link would open a
+  fresh conversation, but the chat panel (2.1.357) blanks every link that is
+  not `http`, `mailto`, `irc` or `xmpp`; opening that URL through the operating
+  system instead needs a different command on each one and cannot reach a
+  local window from a remote one. Revisit: if the panel makes those links
+  clickable, or a mod can open a new conversation. Source: #470
 
 - **When the local runner is left with only `human`, `live` or `local` stages
   that are ready, the orchestrator offers each as a card, waits with a
@@ -1021,7 +1049,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1042,6 +1070,22 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   user's wish), and lowering the number of questions alone (it cuts by count,
   not by worth). Revisit: if claims taken out are often put back at the
   approval gate. Source: maintainer review of a failed run, 2026-12-23
+- **A question that `create-issue` or `/plan-stages` writes is read by a
+  cheapest-tier subagent that gets only the question, before the user sees it;
+  a wrong or incomplete reading means a rewrite, at most two, then it is asked
+  marked as possibly unclear. One reader call per attempt covers the whole
+  message, what the question means is written down before the reader runs, and
+  fixed-wording gates are not tested.** — the rule that a question must make
+  sense on its own was already written in step 4.6 and still failed, because
+  the session that wrote the question judged it with the background in mind.
+  The cheapest model is right here, unlike for the gap review: a weaker reader
+  is a stricter test. The reader is the `Explore` type because it starts
+  without `CLAUDE.md`, memory or git status, which the general type loads
+  (checked by asking one of each). Rejected: more wording in the skills (what
+  fails today); testing fixed questions (their options never change); one
+  reader per question (the cost grows with the message). Revisit: if questions
+  still come back as unclear after passing, or clear ones are often failed.
+  Source: #520
 - **An acceptance criterion is never "not decided yet": an unknown that
   decides whether one is met is asked, and every other open point goes in its
   own `To be confirmed` section.** — a dry run settled the reviewer's only
@@ -1110,12 +1154,39 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   reference or the footer. Revisit: if layouts need to differ per tracker.
   Source: #438
 
-- **`work-issue` always asks `Merge?` in a dialog and never arms keep-alive,
-  whatever an output style or `CLAUDE.md` says.** — an answer typed into the
-  session is a turn the user started, and the app then holds the note that
-  wakes the session that started the work. Accepted cost: one prompt-cache
-  rewrite when the dialog waits longer than the cache lives. Revisit: if the
-  app sends that note for user-started turns. Source: 2026-12-14
+- **`work-issue` has every merge confirmed exactly once: in its `Merge?`
+  dialog or, with `[work].merge_confirmation = "machine"`, at the prompt the
+  user's machine raises on the merge command. An unattended run never
+  merges.** — a person whose hook or permission rule already asks was
+  confirming the same merge twice. The plugin cannot see whether such a prompt
+  exists, so the key is off by default and its documentation says what turning
+  it on without one does. It states a fact about one machine, so it counts
+  only in a template the user's own config names; from a repository's config it
+  is ignored with a notice. The script honours it only when
+  `CLAUDE_CODE_SESSION_ATTENDED` is `1`: a live `claude -p` test did not
+  recognise by itself that nobody was watching. Rejected: removing the dialog for everyone (an
+  installation with no prompt would merge unasked). Revisit: if Claude Code
+  lets a plugin see that a prompt will fire. Source: #523
+
+- **The `Merge?` question is never plain text, and `work-issue` never arms
+  keep-alive, whatever an output style or `CLAUDE.md` says.** — an answer
+  typed into the session is a turn the user started, and the app then holds
+  the note that wakes the session that started the work. Accepted cost: one
+  prompt-cache rewrite when the dialog waits longer than the cache lives.
+  Revisit: if the app sends that note for user-started turns. Source:
+  2026-12-14
+
+- **The merge question is the last one a `work-issue` run asks. After a merge
+  it asks nothing, starts no background command and ends on a statement;
+  closing a ticket the merge leaves open, and any follow-up, are asked before
+  it and acted on after it.** — the person takes the merge as the end and
+  closes the session, so a later question is never answered and whatever
+  waits on that session keeps waiting. A step that fails after the merge is
+  reported, and a ticket not yet closed stays open. Rejected: dropping
+  `Closes #N` and closing the ticket as the last step, which leaves it open
+  whenever something fails after the merge and gives up a link people and
+  tools rely on. Revisit: if the app keeps a closed session's question
+  answerable. Source: #518
 
 - **`work-issue` does its setup in one `work_core.py start` call, which only
   reads; the claim stays the adapter's own `--confirm` call. The digest prints
@@ -1129,10 +1200,11 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   for one tool output. Source: by-carlos/claude-lab#444
 
 - **`work-issue` creates a GitHub issue's branch with `gh issue develop`, before
-  `Push?`; if that fails it branches in the clone and carries on.** — the
+  any commit; if that fails it branches in the clone and carries on.** — the
   issue then shows its branch from the start. The branch carries no commits, so
   naming the ticket is enough authority for it, as for the status write;
-  commits still wait for `Push?`. The link is a convenience, so losing it never
+  commits still wait for the gap and acceptance checks. The link is a
+  convenience, so losing it never
   stops the work. Rejected: `--checkout`, because `gh` has no directory option
   and would switch whatever repo the session sits in; and stopping on a failed
   link, which would block users without write access. Revisit: if users object
@@ -1145,15 +1217,21 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   distributions ship a `gh` that has them. Source: by-carlos/workstation#99,
   2026-11-27
 
-- **`work-issue` closes in one pass: gap and acceptance checks on the head
-  before `Push?`, effort lowered to `low` for the mechanical rest, the
-  checks watched without asking, and `Merge?` asked once, on green. The
+- **`work-issue` closes in one pass: gap and acceptance checks on the head,
+  then the push and the pull request without a question, effort lowered to
+  `low` for the mechanical rest, the checks watched without asking, and the
+  merge confirmed once, on green. The
   effort stays low after the run and is restored only when new work starts;
   `weight-check` is unchanged.** —
   asking about watching and asking to merge before the checks reported cost
   the user extra turns, and checking before the push lets a finding be fixed
-  without a second push. `Push?` stays, because this public plugin's users
-  have not otherwise agreed to a push. Effort, never the model: an effort
+  without a second push. The push is not asked about, because a branch and an
+  open pull request change nothing for anyone until a merge, and the merge is
+  confirmed; this replaces the earlier choice to ask (#523). A ticket comment is
+  seen by others, so it keeps its own yes: on Jira the one that links the pull
+  request, while on GitHub none is posted, since the issue already shows it and
+  the body names the session. Rejected: a setting that turns the push question
+  off, since it protects nothing the merge confirmation does not. Effort, never the model: an effort
   change keeps the prompt cache and a model switch rewrites it (measured,
   2026-12-07). Most runs finish at the merge, so restoring at the
   end would ask for a change nothing uses; a session started from this one

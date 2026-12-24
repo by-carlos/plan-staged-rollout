@@ -108,10 +108,19 @@ commit — there is no extra stage.
 - **Decision triage.** Every decision the plan needs goes into one of three
   groups: **Decided** (reversible and low impact — settled with its reason),
   **Needs you** (taste, irreversible, cost, security or anything external) or
-  **Default for now** (a working default, flagged to revisit). Only **Needs
+  **Default for now** (a working default no later stage uses, flagged to
+  revisit). Only **Needs
   you** reaches the user, in **one batch**, each question with a recommended
   answer. A **Needs you** decision still pending blocks only the stages that
-  name it, not the plan.
+  name it, not the plan. A default that a later stage builds on is asked in
+  the batch, or settled in S0, which the stages using it `depend` on.
+- **What the plan needs from the user.** Once the stage files are final,
+  bootstrap collects everything a person must provide (decisions, installs,
+  logins, approvals for a live system) into one list, `PLAN.md` › What this
+  plan needs from you, shows it in one message and asks once for what is
+  still open. Approved installs and logins are done right then. An item left
+  open blocks only the stages it names. An approval there is agreement that
+  the `live` stage may run; that stage still asks for its yes when it runs.
 - **The brief.** After decomposition, generate `.plan/BRIEF.md` from
   `PLAN.md` — a one-page view to check the plan against, never a second
   source. Feedback on it is applied to `PLAN.md` and the brief regenerated.
@@ -161,18 +170,26 @@ the review lenses' triggers — never by how many stages it has.
   that nothing downstream uses spends a session and changes nothing. The
   standing review stage is the one exception, because its outcomes are
   themselves actions.
-- **Group by gate.** Alongside "group by effort": put the stages that need
-  a person — `gate: human` (frozen decisions get settled or amended, or
-  acceptance needs a person) and `gate: live` (the stage changes a running
-  system) — at the **front** or the **end** of the dependency graph, as far as
-  the dependencies allow, with the review stage last; keep the middle
+- **Group by gate.** Alongside "group by effort": put the `gate: human`
+  stages (frozen decisions get settled or amended, or acceptance needs a
+  person) at the **front** of the dependency graph, as far as the
+  dependencies allow, and the `gate: live` stages (the stage changes a running
+  system) **last**, just before the review stage; keep the middle
   mechanical, `gate: auto` and (when the plan opts in) `merge: auto`. Never
-  interleave a human or live gate between two auto stages unless a dependency
+  interleave a human gate between two auto stages unless a dependency
   edge genuinely forces it: an unattended runner stops at every `human` and
   `live` stage, so one in the middle of an auto run cuts the run in two for no
-  reason. Decisions that only
+  reason. A `live` stage goes at the front only when a later stage cannot be
+  built without what it creates and no stand-in can take its place, and
+  `PLAN.md` says why. Decisions that only
   surface mid-build still go through `blocked` (see *Statuses and human-gated
   stages*) — the rule shapes the graph, it doesn't forbid surprises.
+- **Build against a stand-in, change the live system once.** In a plan with a
+  `live` stage, every earlier stage names what it works against on its
+  `Works against:` line: a fake or a test copy of the live system, or `no live
+  system`. When none can exist, the line says why and the user decides, in
+  planning. The `live` stage `depends` on every stage before it, so its
+  wait for a person holds up only the review.
 - **Number in running order, with plain IDs.** Stages are `S0`, `S1`, … plus
   `SF`, numbered in the order they run: stages that can run side by side get
   consecutive numbers, and no stage is numbered below anything it `depends`
@@ -195,7 +212,8 @@ the review lenses' triggers — never by how many stages it has.
 - **Decision-carry stage when `plan-dir: delete`.** A plan whose flags line says
   `plan-dir: delete` loses its frozen decisions with the folder, so bootstrap
   also adds one stage, scaffolded from `stage-decision-carry.md`, numbered just
-  below `SF` and `depends` on every other stage. It maps each frozen decision
+  below `SF` (below the closing `live` stages, when the plan has them) and
+  `depends` on every other stage before it. It maps each frozen decision
   to a drop, a `DECISIONS.md` entry or an ADR with a target path, and writes
   them. A plan with `plan-dir: keep` gets no such stage. It changes neither
   closeout nor the review stage's triage: decisions amended after it ran are

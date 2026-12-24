@@ -6,7 +6,9 @@ here; a copy is what drifts.
 
 Scaffolded ONLY when the plan flags line says `plan-dir: delete`; a plan with
 `plan-dir: keep` has no such stage, so delete this file's copy there. It takes
-the number just below `SF` and `depends` on every other stage but `SF`. -->
+the number just below `SF` and `depends` on every other stage but `SF`. In a
+plan that ends on a `live` stage it runs before that stage instead, so its
+`depends` leaves the closing `live` stages out. -->
 
 > First read `.plan/PLAN.md` (Frozen decisions + Operating protocol) and
 > `.plan/LEDGER.md`, and the `DECISIONS.md` format spec, `decisions-format.md`:
@@ -21,6 +23,8 @@ This plan deletes `.plan/` at closeout, and its frozen decisions live nowhere
 else. Move the ones still in force into the docs that own them while every
 build stage has landed, so the final review stage (`SF`) finds them already
 carried and only has to catch what changed afterwards.
+
+Works against: no live system
 
 ## Steps
 

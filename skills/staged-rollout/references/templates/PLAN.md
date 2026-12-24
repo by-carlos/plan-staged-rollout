@@ -35,9 +35,11 @@ stage (Operating protocol, finish step 3). Each decision carries its triage
 group: **Decided** (reversible and low impact — settled with its reason, not
 asked), **Needs you** (taste, irreversible, cost, security or anything
 external — asked in the one bootstrap batch, and the answer recorded) or
-**Default for now** (a working default, flagged to revisit). A **Needs you**
+**Default for now** (a working default no later stage uses, flagged to
+revisit). A **Needs you**
 decision still waiting for its answer names the stages that wait on it;
-only those stages are blocked.
+only those stages are blocked. A default a later stage builds on is settled in
+S0, tagged `S0 settles it` until S0 rewrites the entry as **Decided**.
 
 A value that an earlier stage may still settle or change and a later stage
 uses (a version, a name, a path) is a decision too: it gets its own entry
@@ -55,6 +57,8 @@ same commit; feedback on the brief is applied here, never to the brief.
   the recommended answer.>
 - **D-4 — <decision>** *(Default for now — revisit at <stage or condition>)*.
   <The default and what would change it.>
+- **D-5 — <decision>** *(Default for now — S0 settles it)*. <The default, how
+  S0 settles it, and the stages that use it.>
 - **Git strategy:** branch-per-stage (fixed — the only supported model).
   `.plan/` is **tracked** on the plan branch and the plan branch has an
   **upstream** — both are load-bearing, not housekeeping (preflight step 0.0).
@@ -104,6 +108,29 @@ same commit; feedback on the brief is applied here, never to the brief.
   Done check or regression it repairs (never a feature), with the user present
   and saying yes, at most 3 per plan (a fourth is a hard stop in every mode).
   Unattended, `SF` stops and asks instead of adding a fix.
+
+## What this plan needs from you
+
+Everything a person must provide, collected once the stages were final and
+asked in one message: decisions, programs to install, logins, and approvals
+for a live system. An open item blocks only the stages it names (Operating
+protocol, step 3). Never write a password or token here: name the login only.
+
+| Item | Kind | Stages | State |
+|---|---|---|---|
+| <the decision in words> (D-2) | decision | S1, S3 | settled |
+| <the decision in words> (D-3) | decision | S2 | open — blocks S2 |
+| <program> | install | S1 | settled |
+| <which login, for which account or service> | login | S2 | open — blocks S2 |
+| <which live system, and the change> | live approval | S4 | agreed |
+
+`Stages` = every stage the item serves. `State` = `settled`, `agreed` (a live
+approval only) or `open — blocks S<N>`. An install or login is settled for
+the machine the plan was made on; a stage run elsewhere checks it there. A
+decision's answer stays in Frozen decisions; its row changes in the same edit. `agreed` settles access and
+agreement that the stage may run: the `live` stage still asks for its yes
+right before it changes the live system. A plan that needs nothing says
+`Nothing.` in place of the table.
 
 ## Plan review
 
@@ -657,6 +684,14 @@ with the changes in *A stage in another repository*, below. Every other stage
    skipped one, still commits its `PLAN.md`/`LEDGER.md` changes and still
    opens a PR. A depends-stage with no PR means preflight step 0.0 was
    skipped, not that the stage was exempt.
+
+   **Open items.** Then read *What this plan needs from you*. A row still
+   `open` that names this stage stops it, and a row that names only other
+   stages never does. Attended, ask for that item now; once it is settled,
+   update the row (and the frozen decision it points to) on this stage's
+   branch, regenerate the brief, and go on. Unattended, record a block
+   (*Recording a block*) naming the item. A plan without that section has
+   nothing to check here.
 4. **Branch & worktree:** the stage runs in its own sibling worktree and the
    clone stays on the plan branch (frozen decision above). Create branch and
    worktree together from the plan branch, which preflight step 2 already

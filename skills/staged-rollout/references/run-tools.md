@@ -63,7 +63,11 @@ control for both, which is why the approval text says so.
 ## Asking for the approval
 
 Always with the user present, and always in a turn of its own: nothing else is
-asked in the same question.
+asked in the same question. At bootstrap it comes right after the list of what
+the plan needs from the user (`PLAN.md` › What this plan needs from you). An
+install in this file is shown there as `asked next, with the extra commands`,
+is not asked there, and reads `settled` once step 4 below has checked it. A
+yes to that list is never an approval of this one.
 
 1. Run `driver tools --repo <clone>`, adding `--plan-branch plan-<slug>` while
    the plan branch is not checked out yet. It prints the commands, what they

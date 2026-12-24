@@ -10,8 +10,27 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **Planning collects everything it needs from you in one list.** Large plans
+  stopped midway for a choice, a program to install, a login or permission to
+  touch a live system. `/plan-stages` now gathers all of these once the stages
+  are final, writes them to `PLAN.md` under *What this plan needs from you*,
+  shows the list in one message and asks only for what is open. Approved
+  installs and logins are done right then. An item left open blocks only the
+  stages it names. The [`live-last`](examples/live-last/.plan/PLAN.md) example
+  shows one.
+
 ### Changed
 
+- **The step that changes a live system comes last.** In a new plan, a
+  `gate: live` stage goes just before the review stage, instead of at either
+  end, and every stage before it names the fake or test copy it works against,
+  or says why there is none. Agreeing to the change while planning does not
+  make it: that stage still asks for your yes when it runs.
+- **A working default that a later stage uses no longer stays open.** It is
+  asked while planning, or the first stage settles it. Plans already
+  scaffolded are not changed.
 - **`work-issue` asks everything before the merge.** It used to be able to end
   on a question, such as whether to close a related ticket, which went
   unanswered once you took the merge as the end. When a merge will leave a

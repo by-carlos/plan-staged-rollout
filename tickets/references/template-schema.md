@@ -172,7 +172,8 @@ list_style = "bullets"         # "bullets" | "free"
 - Built-in default: In plain terms / Context / Out of scope (optional) /
   Acceptance Criteria / To be confirmed (optional) / AI prompt (optional), all
   at H2, bullets.
-- `create-issue` puts open points in the section titled `To be confirmed`. A
+- `create-issue` puts facts the worker still has to look up in the section
+  titled `To be confirmed`, never a choice a person has to make. A
   template that sets its own `body.sections` adds one to get it; without it,
   open points go in a last bullet of Context.
 
@@ -223,9 +224,13 @@ The built-in default allows `Story`, `Task` and `Bug` on Jira (default
 `Story`), and GitHub's own `Task`, `Bug` and `Feature` on GitHub (default
 `Task`). Jira's `Epic` and `Subtask` are left out because they group or split
 other tickets; a team template adds them, or its site's own types. A spike
-under a template that allows no `Spike` type keeps the default type: its
-title starts with a `[Spike]` tag, and the ticket states the time box and
-what the investigation must produce.
+under a template that allows no `Spike` type keeps the default type.
+
+Every ticket is one of three kinds: build, spike or decide. The kind is not a
+template setting, and no type or label is needed for it. A spike's title opens
+with `[Spike]` and a decide ticket's with `[Decide]`, whatever its type; a
+build ticket carries neither. With `prefix_one_of`, the tag comes after the
+prefix (`[infra] [Spike] Try ...`).
 
 ## `[priority]`
 

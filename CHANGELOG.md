@@ -23,6 +23,18 @@ elsewhere. See 0.4.0 for the split.
   clients and publishing commands are refused even if you approve them. An
   approved build tool can run any script in your project, which the question
   says. Plans that need nothing extra are asked nothing.
+- **Every new ticket is a build, a spike or a decide ticket.** `create-issue`
+  settles the kind from your words before it drafts, and shows it in the
+  preview. A build ticket ends in a change to merge and needs nobody while it
+  is worked. A spike tries something out inside a time box and ends in evidence
+  and a recommendation; its title opens with `[Spike]`. A decide ticket needs
+  you and ends in recorded choices and the build tickets they lead to; its
+  title opens with `[Decide]`. A choice only you can make can no longer hide
+  in a build ticket under "ask before you build on it": you answer it, or it
+  becomes a spike or decide ticket that blocks the build ticket. The rest of
+  *To be confirmed* is for facts the worker can look up. A spike now carries
+  its tag even when your template has a `Spike` type. Tickets that already
+  exist are not changed, and `work-issue` works as before.
 
 ### Changed
 

@@ -1287,7 +1287,8 @@ def cmd_set_fields(args) -> tuple[int, dict]:
         req = load_json(args.fields)
         draft = {"tracker": "jira", "target": {"site": args.site, "project": args.key.split("-")[0]},
                  "title": "-", "type": "-", "fields": req.get("fields", {}),
-                 "draft_notes": {"confirmations": req.get("confirmations", {})}}
+                 # A stand-in kind, like the title and type above: the issue exists already.
+                 "draft_notes": {"kind": "build", "confirmations": req.get("confirmations", {})}}
         trimmed = {"fields": template.get("fields", {}), "links": template.get("links", {})}
         payload, errors, _ = build(draft, trimmed, env)
         if errors:

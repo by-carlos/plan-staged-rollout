@@ -334,6 +334,14 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   instructions to an unattended session, so only what was approved at the
   start runs. Revisit: if batches need Jira or another author's issues.
   Source: plan `run-to-end`, D-12; #472
+- **An issue batch skips an issue whose title opens with `[Decide]` or
+  `[Spike]`, and lists it with the reason.** — a batch runs with nobody to
+  answer and merges each stage, while a decide ticket needs a person while it
+  is worked and a spike's code is never merged. Rejected: a stage with gate
+  `human` (the plan could not finish unattended); running spikes and leaving
+  their pull requests open (a new way for a stage to end). Revisit: if spikes
+  or decide tickets gain an unattended mode.
+  Source: #545
 
 ## Running stages
 

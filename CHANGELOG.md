@@ -10,6 +10,13 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A batch of issues leaves out decide and spike tickets.** An issue whose
+  title opens with `[Decide]` or `[Spike]` was made into a stage like any
+  other, so it ran with nobody to answer and its pull request was merged into
+  the plan branch. It is now listed as skipped, with the reason. (#545)
+
 ### Added
 
 - **VS Code offers the whole run as a button.** In a `run: to-end` plan, the

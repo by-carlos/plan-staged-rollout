@@ -46,6 +46,14 @@ elsewhere. See 0.4.0 for the split.
   merge question too. After a merge it asks nothing and ends on a statement; a
   step that fails there is reported.
 
+### Fixed
+
+- **A run to the end can work in a stage's own worktree.** A stage session in
+  the home repository was refused commands aimed at `../<repo>-s<N>`, so it
+  opened the stage PR by hand and never ran the artifacts check. The local
+  driver now opens that folder to the session with `--add-dir`, making it
+  first, empty, when the stage has no worktree yet.
+
 ## [0.32.0] - 2026-12-23
 
 ### Added

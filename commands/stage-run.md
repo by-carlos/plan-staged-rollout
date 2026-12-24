@@ -33,6 +33,15 @@ command. **A refused command is not by itself a stop:** run its parts one at
 a time, or read the files with the file tools, and stop only when a step the
 protocol needs is itself refused.
 
+**In a run to the end, the stage worktree has one place.** For a stage in the
+home repository, `/plan-run-local`'s driver opens `../<repo>-s<N>` to this
+session before it starts, so the folder may already be there, empty. That is
+expected, not an orphan: leave it, and `git worktree add` the stage branch at
+exactly that path (`PLAN.md` step 4).
+A command aimed at a folder that was not opened is refused, so never make the
+worktree elsewhere. To work there, `cd` into it as a command of its own, or use
+`git -C`: a chain such as `cd <worktree> && git commit …` can be refused.
+
 **Under `--unattended`, never end the turn while a command this session
 started in the background is still running.** Ending the turn can end the
 session: the command is killed, and the stage is left with no outcome. Wait

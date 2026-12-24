@@ -1051,6 +1051,19 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   open points inside Context (they read as background). Revisit: if points
   listed as to be confirmed often turn out to change a criterion. Source:
   maintainer, 2026-12-23
+- **Every ticket `create-issue` files is a build, a spike or a decide ticket,
+  and only a decide ticket needs the user while it is worked. A spike or
+  decide ticket says so in a title tag, and `check` refuses a build ticket that
+  still has an open choice, with no waiver.** — an open choice used to travel in
+  the AI prompt as "ask before you build on it", so a ticket filed as buildable
+  stopped halfway to ask. A choice with no answer in the preview stays open
+  and is not settled by a default, because a default nobody confirmed is the same
+  hidden choice. Rejected: only build and decide (a spike needs no person but
+  delivers no change to merge); a label or an issue type as the marker (both
+  have to exist in the target first); `needs:user` (it means one step only a
+  person can do). Revisit: if build tickets still stop to ask what was meant,
+  or if most asks are held up over choices the worker could have made.
+  Source: #519
 - **The gap review cuts no question. A ticket with more than
   `review.max_questions` (5) still open after the session has settled what it
   can is called not ready, and the ways on are to answer them, investigate,
@@ -1182,8 +1195,9 @@ Paths: `skills/create-issue/SKILL.md`, `skills/work-issue/SKILL.md`, `tickets/re
   #343
 
 - **The default template offers only types the tracker ships with, and a
-  spike keeps the default type unless a template allows a `Spike` type: a
-  `[Spike]` title tag, a stated time box and a stated result.** — neither
+  spike keeps the default type unless a template allows a `Spike` type. Either
+  way it has a `[Spike]` title tag (#519), a stated time box and a stated
+  result.** — neither
   GitHub nor Jira ships a Spike type, and a title tag works where creating
   labels is forbidden. Jira's Epic and Subtask stay out because they group or
   split other tickets, so a split links a child to its parent with GitHub

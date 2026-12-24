@@ -11,7 +11,7 @@
   "labels": ["backend"],
   "priority": "High",
   "estimate": {"kind": "points", "value": 3},
-  "draft_notes": {"investigated": true},
+  "draft_notes": {"kind": "build", "investigated": true},
   "fields": {"team": "Alpha"},
   "parent": "ABC-100",
   "links": [{"kind": "blocks", "direction": "outward", "target": "ABC-200"}]

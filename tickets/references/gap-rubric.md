@@ -11,7 +11,8 @@ pointed questions, not a rewrite.
 - **Model:** a Sonnet-tier subagent, never a Haiku-tier one (a lighter
   model is likely to skip a rule without saying so). The main session never
   reviews its own draft.
-- **Input:** the draft Ticket (see `adapter-contract.md`), the resolved
+- **Input:** the draft Ticket (see `adapter-contract.md`), its kind and the
+  open choices the drafter recorded, the resolved
   template, this rubric and, when there was one, the **source material** the
   ask was drafted from (the thread, document or existing ticket, as text)
   and the **findings** the asking session handed in (`findings.md`: facts
@@ -60,15 +61,22 @@ pointed questions, not a rewrite.
   and the skill reports them, but never asks about them.
 - **Blockers** must be answered or explicitly waived by the user before the
   approval gate. The waiver is recorded in the draft notes, never in the
-  ticket body.
+  ticket body. An `open-choice` is never waived: the user answers it, or it
+  moves to a spike or decide ticket that blocks this one.
 
 ## What is worth a question
 
 - **An unknown is not a gap by itself.** Raise one only when the work cannot
-  start without the answer. What the work itself will decide (where a new
-  service runs, how a switch is rolled back, which tool is used) is not
-  raised, unless the draft claims it is already settled. A point the draft
-  lists under `To be confirmed` is already named as open: do not raise it.
+  start without the answer. What the worker can look up, or settle by the
+  code's own conventions without changing what the ticket delivers (which file
+  holds it, how a switch is rolled back), is not raised, unless the draft
+  claims it is already settled. A fact the draft lists under `To be confirmed`
+  is already named as open: do not raise it.
+- **A choice is not an unknown.** When only a person can make it and the
+  ticket does not say what they chose, it is an `open-choice` finding in a
+  build ticket, also when the draft lists it under `To be confirmed` or tells
+  the worker to ask. In a spike or decide ticket, the open choices are the
+  work: raise one only when no criterion covers it.
 - **An acceptance criterion is never open.** When nobody could tell whether a
   criterion is met without an answer the draft does not give, raise it as
   `measurable-ac`, even when the draft lists that answer as to be confirmed.
@@ -86,7 +94,7 @@ common gaps come first.
 | # | Check | Severity | Fails when |
 |---|---|---|---|
 | 1 | `structure` | blocker | A required section is missing or empty, or the sections are out of template order. |
-| 2 | `measurable-ac` | blocker | An acceptance criterion cannot be checked by someone other than the author ("investigate", "improve", "get approved", "works well"), or there are none. Each one must name an observable result. |
+| 2 | `measurable-ac` | blocker | An acceptance criterion cannot be checked by someone other than the author ("investigate", "improve", "get approved", "works well"), or there are none. Each one must name an observable result. What a criterion must cover follows the kind the prompt gives. A **spike's** criteria name the evidence, the recommendation and the time box. A **decide** ticket's name the choices to record and the three ways it can end: the build tickets exist, the decision is not to build, or the missing fact is named with the ticket that will get it. |
 | 3 | `stands-alone` | blocker | The body is only a link or a one-line ask: a reader must open something else to learn what is wanted. A linked thread or document must be summarized in the body. |
 | 4 | `why` | gap | Context does not say why the work exists, or why now if it is urgent. |
 | 5 | `named-references` | gap | A bare URL, a bare ticket key, or a bare repo or document name. Every reference is a link whose text is a human-readable name, with the identifier after it. |
@@ -107,6 +115,7 @@ common gaps come first.
 | 20 | `earns-its-place` | nit | A bullet or sentence outside the AI prompt repeats what another section already says, or removing it would cause neither a wrong outcome nor a question for whoever does the work. Name what to remove or which two to merge; never rewrite it. Never raised on the AI prompt (it repeats guardrails on purpose, because an agent follows nothing outside it), on a constraint, safeguard, rollback or "stop when" condition, or on anything the source material or the findings state. |
 | 21 | `how-in-criteria` | nit | An acceptance criterion says how the work is done (a step, a command, a tool) instead of the result someone can check. Name it: the drafter moves the how to the template's section for the approach, or to the AI prompt when the template has no such section, or to Context when the ticket has neither, and keeps the result as the criterion. |
 | 22 | `missing-blocks-link` | blocker | The text says this work must wait for, or come before, another ticket (a sibling in the batch or an existing ticket: "after stage 2", "once the docs land", "blocked by the schema ticket"), and `links` has no `blocks` link for that pair in the stated direction. Read the whole text, not only the Context section. Orderings against a team, a system or an approval are not this check: they stay `dependencies`. The question names the pair and the direction wanted: link it, or say why it is not one. |
+| 23 | `open-choice` | blocker | A **build** ticket hides a choice only a person can make: which of two behaviours, whether something is wanted at all, what may be spent, dropped or broken. Look in the criteria, in `To be confirmed` and in the AI prompt ("decide whether", "either ... or", "if wanted", "ask which"). Skip a choice the prompt already lists as recorded, and a detail the worker can settle without changing what the ticket delivers. A choice the draft states as settled is row 18 (`unsourced-decision`), not this. The question names the choice and its options. |
 
 Template rules from `[review].extra_checks` run after these with severity
 `gap`. Tickets matching `[review].skip_when` (for example, machine-created
@@ -141,6 +150,7 @@ The skill is exercised by hand on at least three synthetic drafts:
 - a draft whose Context restates In plain terms and whose criteria list
   steps (should hit `earns-its-place` and `how-in-criteria`, and leave the
   AI prompt and every guardrail untouched)
+- a build ticket with a choice nobody made (should hit `open-choice`)
 
 Real tickets that informed the ranking are kept privately and are not
 fixtures.

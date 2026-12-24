@@ -29,6 +29,8 @@ A draft is a Ticket (references/adapter-contract.md) plus an optional
 `draft_notes` object that is never rendered or posted:
 
     "draft_notes": {
+      "kind": "build|spike|decide",
+      "open_choices": ["<a choice only a person can make, not answered yet>"],
       "confirmations": {"<field key>": "<value name the user chose>"},
       "waivers": ["<check>: <why the user waived it>"],
       "investigated": true,
@@ -37,6 +39,14 @@ A draft is a Ticket (references/adapter-contract.md) plus an optional
       "source_key": "<key of the ticket this one is written from>",
       "light_review": "<the already-reviewed design this child comes from>"
     }
+
+`kind` says who the ticket needs while it is worked and how it ends: a build
+ticket needs no person and ends in a change to merge, a spike needs no person
+and ends in evidence and a recommendation, a decide ticket needs a person and
+ends in recorded choices. A spike or decide ticket carries its tag in the
+title (KIND_TAGS). `check` refuses a build ticket that still has an open
+choice; `prepare`, `batch-review-prompt` and `render` carry on with one, so
+the choice can be put to the user under the drafted ticket.
 
 A draft may name a sibling draft of the same batch run that is not posted yet
 as `@batch:<subfolder>` (see resolve_batch); `check` and `render` take the
@@ -68,8 +78,12 @@ TICKET_KEYS = {
     "labels", "priority", "estimate", "fields", "parent", "links", "state",
     "assignee", "draft_notes",
 }
-NOTES_KEYS = {"confirmations", "waivers", "investigated", "read", "provenance", "source_key",
-              "light_review"}
+NOTES_KEYS = {"kind", "open_choices", "confirmations", "waivers", "investigated", "read", "provenance",
+              "source_key", "light_review"}
+# The three kinds of ticket, and the title tag each one carries. A title tag,
+# because labels and issue types may not exist in the target repository.
+KIND_TAGS = {"build": None, "spike": "[Spike]", "decide": "[Decide]"}
+OPEN_CHOICE_ERROR = "open choice: "  # prefix of the errors settled() leaves out
 CHILD_BODY_CAP = 4096  # bytes of rendered body; a proposed starting value (issue 358)
 SEVERITIES = ("blocker", "gap", "nit")
 
@@ -79,6 +93,7 @@ DATE_RE = re.compile(
     re.IGNORECASE,
 )
 URGENCY_RE = re.compile(r"\b(urgent|asap|eod|today|tomorrow|immediately|critical)\b|!!", re.IGNORECASE)
+TAG_RE = re.compile(r"\s*\[([^\]]*)\]")
 BULLET_RE = re.compile(r"^[-*+] ", re.MULTILINE)
 NUMBERED_RE = re.compile(r"^\d+[.)] ", re.MULTILINE)
 EFFORT_LINE_RE = re.compile(r"^\W*proposed model/effort:\W*\w", re.IGNORECASE)
@@ -145,6 +160,56 @@ def _scale_index(scale: list, value) -> int | None:
         if item == value and type(item) is type(value):
             return i
     return None
+
+
+def title_tags(title: str, prefixes: list[str] | None = None) -> list[str]:
+    """The bracketed tags a title opens with, lower case and without their
+    brackets, read after a template prefix that is not itself a tag
+    ("infra: [Spike] Try ..." opens with `spike`)."""
+    rest = title.strip()
+    plain = [p for p in prefixes or [] if not TAG_RE.fullmatch(p.strip())]
+    for prefix in sorted(plain, key=len, reverse=True):
+        if rest.startswith(prefix):
+            rest = rest[len(prefix):]
+            break
+    tags = []
+    while m := TAG_RE.match(rest):
+        tags.append(m.group(1).strip().lower())
+        rest = rest[m.end():]
+    return tags
+
+
+def check_kind(t: dict, d: dict) -> list[str]:
+    """Errors for a draft's kind, its title tag and its open choices."""
+    notes = d.get("draft_notes") or {}
+    kind = notes.get("kind")
+    if not (isinstance(kind, str) and kind in KIND_TAGS):
+        return [f"draft_notes.kind: must be one of {list(KIND_TAGS)}, got {kind!r}"]
+    errors: list[str] = []
+    title = str(d.get("title") or "").strip()
+    found = title_tags(title, (t.get("title") or {}).get("prefix_one_of"))
+    for other, tag in KIND_TAGS.items():
+        if tag is None or not title:
+            continue
+        carries = tag.strip("[]").lower() in found
+        if other == kind and not carries:
+            errors.append(f"title: a {kind} ticket opens with {tag}")
+        elif other != kind and carries:
+            errors.append(f"title: {tag} is for a {other} ticket, and this one is a {kind} ticket")
+    choices = notes.get("open_choices")
+    if choices is not None and not (isinstance(choices, list)
+                                    and all(isinstance(x, str) and x.strip() for x in choices)):
+        errors.append("draft_notes.open_choices: must be a list of the choices still open")
+    elif choices and kind == "build":
+        errors += [f"{OPEN_CHOICE_ERROR}{c.strip()} (a build ticket cannot have one: record the user's answer, "
+                   "or move it to a spike or decide ticket that blocks this one)" for c in choices]
+    return errors
+
+
+def settled(errors: list[str]) -> list[str]:
+    """The errors that are not an open choice. A draft whose only errors are
+    open choices can be reviewed and shown, never posted."""
+    return [e for e in errors if not e.startswith(OPEN_CHOICE_ERROR)]
 
 
 # ------------------------------------------------------------------- check
@@ -272,6 +337,7 @@ def check_draft(t: dict, d: dict, draft_dir: Path | None = None) -> tuple[list[s
             errors.append(f"body: {size} bytes; a child of a reviewed design is capped at {CHILD_BODY_CAP}: "
                           "keep 3-5 design lines and point to the parent for the rest")
 
+    errors += check_kind(t, d)
     errors += check_batch_refs(d, draft_dir)
 
     return errors, warnings
@@ -718,9 +784,14 @@ FINDINGS_NOTE = (
     "draft states as fact.")
 
 
+KIND_NOTE = (
+    "The drafter's own record, for the `open-choice` and `measurable-ac` checks. A choice listed here is "
+    "already known: raise only the ones it misses.")
+
+
 def _draft_parts(t: dict, d: dict, duplicates: list | None, source: str | None,
                  siblings: list[str] | None, level: str = "##", findings: str | None = None) -> list[str]:
-    """What is reviewed for one draft: the draft, its guarded answers, duplicates,
+    """What is reviewed for one draft: its kind, the draft, its guarded answers, duplicates,
     source and the findings the asking session handed in."""
     source, findings = (source or "").strip(), (findings or "").strip()
     draft = {k: v for k, v in d.items() if k != "draft_notes"}
@@ -728,7 +799,11 @@ def _draft_parts(t: dict, d: dict, duplicates: list | None, source: str | None,
     recorded = (d.get("draft_notes") or {}).get("confirmations") or {}
     guarded = {k: {"ask_when": f.get("ask_when"), "recorded_answer": recorded.get(k)}
                for k, f in (t.get("fields") or {}).items() if f.get("confirm_values")}
+    notes = d.get("draft_notes") or {}
+    kind = {"kind": notes.get("kind"), "open_choices": notes.get("open_choices") or []}
     parts = [
+        f"{level} Kind and recorded open choices\n\n" + KIND_NOTE + "\n\n```json\n"
+        + json.dumps(kind, indent=2, ensure_ascii=False) + "\n```",
         f"{level} Guarded fields and recorded answers\n\n```json\n"
         + json.dumps(guarded, indent=2, ensure_ascii=False) + "\n```",
         f"{level} Draft\n\n```json\n" + json.dumps(draft, indent=2, ensure_ascii=False) + "\n```",
@@ -766,7 +841,7 @@ def review_prompt(t: dict, d: dict, duplicates: list | None, source: str | None 
     shared = _shared_parts(t)
     draft_parts = _draft_parts(t, d, duplicates, source, siblings, findings=findings)
     parts = [REVIEW_HEAD.format(extra=_extra(t)),
-             shared[0], shared[1], draft_parts[0], shared[2], *draft_parts[1:]]
+             shared[0], shared[1], *draft_parts[:2], shared[2], *draft_parts[2:]]
     return "\n\n".join(parts) + "\n"
 
 
@@ -812,7 +887,7 @@ def _optional_text(path: Path) -> str | None:
 def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
     """One prompt for one reviewer covering every draft of a batch run, with
     the rubric and template loaded once. Each work folder must hold a
-    draft.json that passes check; its source.md, findings.md, siblings.txt
+    draft.json that passes check, open choices aside; its source.md, findings.md, siblings.txt
     and dupes.json are read as `prepare` reads them. Returns (prompt, errors)."""
     errors: list[str] = []
     sections: list[str] = []
@@ -822,7 +897,7 @@ def batch_review_prompt(t: dict, works: list[Path]) -> tuple[str, list[str]]:
             errors.append(f"{work}: no draft.json")
             continue
         d = load_json(str(draft_path))
-        errs, _ = check_draft(t, d, work.resolve())
+        errs = settled(check_draft(t, d, work.resolve())[0])
         if errs:
             errors.append(f"{work}: check fails ({len(errs)} errors); run prepare in that folder")
             continue
@@ -936,7 +1011,7 @@ def review_filter(t: dict, raw: str, light: bool = False) -> dict:
 def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     """The mechanical steps of a run, in one call. Resolves the template
     into work/template.json once; when work/draft.json exists, checks it
-    and, if it passes, writes work/review-prompt.md from the optional
+    and, if it passes (open choices aside), writes work/review-prompt.md from the optional
     source.md, findings.md, siblings.txt and dupes.json beside it. `next` names the
     step the skill takes after this call."""
     import ticket_template  # local: the template loader is only needed here
@@ -955,7 +1030,7 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
         return out
     errors, warnings = check_draft(t, load_json(str(draft)), work.resolve())
     out["check"] = {"ok": not errors, "errors": errors, "warnings": warnings}
-    if errors:
+    if settled(errors):
         out["next"] = "fix every check error in draft.json, then run prepare again"
         return out
     optional = {name: work / name for name in ("siblings.txt", "dupes.json")}
@@ -969,6 +1044,9 @@ def prepare(work: Path, tracker: str, project_dir: Path) -> dict:
     out["review_prompt"] = str(work / "review-prompt.md")
     out["next"] = ("gap review: dispatch the Sonnet reviewer on review-prompt.md (step 4); "
                    "in a batch, build one prompt with batch-review-prompt instead (Batch mode)")
+    if errors:
+        out["next"] += ("; the open choices listed under check are questions for the user (step 4.6): "
+                        "check refuses the ticket until each one is answered or moved")
     return out
 
 
@@ -1013,7 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.op == "prepare":
         out = prepare(Path(args.work), args.tracker, Path(args.project_dir).resolve())
         print(json.dumps(out, indent=2, ensure_ascii=False))
-        return 1 if out.get("check", {}).get("errors") else 0
+        return 1 if settled(out.get("check", {}).get("errors") or []) else 0
 
     t = load_template(args.template)
 
@@ -1060,8 +1138,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, indent=2, ensure_ascii=False))
         return 1 if errors else 0
     if args.op == "render":
-        if errors:
-            print(json.dumps({"ok": False, "errors": errors}, indent=2, ensure_ascii=False))
+        if settled(errors):
+            print(json.dumps({"ok": False, "errors": settled(errors)}, indent=2, ensure_ascii=False))
             return 1
         sys.stdout.write(render_body(t, for_review(t, data, draft_dir)))
         return 0

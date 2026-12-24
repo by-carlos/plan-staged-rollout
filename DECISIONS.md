@@ -823,6 +823,17 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   plugin's own instructions tell a session to read: a real run ended at its
   final review because reading the effort was refused. Source: plan
   `run-to-end`, D-5; #468
+- **Under `run: to-end`, the local driver passes a home stage's worktree with
+  `--add-dir`, making `../<repo>-s<N>` as an empty folder before the launch when
+  the stage has none.** — `dontAsk` refused `cd <worktree> && …` there, and
+  Claude Code ignores `--add-dir` for a folder that does not exist at launch
+  (headless sessions, Claude Code 2.1.334, on Windows); `git worktree add`
+  fills an empty one. Rejected: `cd`, `sed` or `EnterWorktree` on the allow
+  list (wider for every session, and the folder stays out of reach); the driver
+  cutting the branch and worktree itself (preflight would read a fresh stage as
+  a resume); a location argument for the finishing scripts (`git` and file
+  commands there stay refused). Revisit: if a session must work in a stage
+  folder of another name. Source: #524
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status

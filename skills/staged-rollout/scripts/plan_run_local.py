@@ -30,6 +30,10 @@ Stages side by side. Every stage whose `depends` are all `done` or `skipped`
 is runnable, and the driver keeps several in flight, in index order. Each
 session starts in the clone, which stays on the plan branch, and makes its
 own stage worktree (the skill's Git model), so they never share a checkout.
+Under `run: to-end` the session may work only in folders it was given, so the
+driver passes a home stage's worktree with `--add-dir`: the existing one, or
+`../<repo>-s<N>`, made empty before the launch and removed if nothing was put
+in it.
 The ramp-up: before any stage's usage is measured, at most START_AT_ONCE run
 at once; after that, one more starts only while, for each usage window, the
 share plus the average measured increase of every stage in flight and of the
@@ -1590,6 +1594,44 @@ def add_dirs(placed: dict) -> list[str]:
     return ["--add-dir", str(placed["clone"]), "--add-dir", str(placed["worktree"])]
 
 
+def home_worktrees(repo: Path, plan_branch: str, stage_id: str) -> tuple[list[Path], Path | None]:
+    """The folders outside the clone that a home stage's session works in, for
+    `--add-dir`, and the one that may be removed if the session leaves it empty.
+
+    A stage that already has a worktree gets that. Otherwise the folder
+    `../<repo>-s<N>` is made here, empty, for the session's `git worktree add`
+    to fill: Claude Code ignores `--add-dir` for a folder that is not there at
+    launch. A folder of that name holding anything else is left out."""
+    want = mr.branch_re(plan_branch.removeprefix("plan-"), stage_id)
+    path, registered, found = None, False, []
+    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
+        if line.startswith("worktree "):
+            path = Path(line[len("worktree "):])
+        elif line.startswith("branch refs/heads/") and want.fullmatch(line[len("branch refs/heads/"):]):
+            registered = True
+            if path.is_dir():
+                found.append(path)
+    if registered:
+        return found, None
+    new = repo.parent / f"{repo.name}-s{stage_arg(stage_id).lower()}"
+    try:
+        new.mkdir(exist_ok=True)
+        if any(new.iterdir()):
+            return [], None
+    except OSError:
+        return [], None
+    return [new], new
+
+
+def drop_if_empty(folder: Path | None) -> None:
+    """Remove the folder `home_worktrees` made, when nothing was put in it."""
+    if folder is not None:
+        try:
+            folder.rmdir()
+        except OSError:  # it holds the stage's worktree, or is already gone
+            pass
+
+
 def current_branch(repo: Path) -> str:
     r = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     if r.returncode:
@@ -2842,6 +2884,12 @@ class Driver:
             cmd = [*cmd, *add_dirs(placed)]
             record.update({"repo": placed["repo"], "branch": placed["branch"],
                            "worktree": placed["worktree"], "pr": ""})
+        made = None
+        if conf.get("to_end") and not stage.get("repo"):
+            # The stage's worktree is beside the clone the session starts in, and
+            # `dontAsk` refuses a command there unless the folder is added (#524).
+            dirs, made = home_worktrees(self.repo, self.branch, sid)
+            cmd = [*cmd, *(arg for d in dirs for arg in ("--add-dir", str(d)))]
         self.doing = f"starting {sid}'s session"
         log = Path(record["log"])
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -2879,6 +2927,7 @@ class Driver:
                 self.metering.remove(sid)
             if proxy:
                 proxy.stop()
+            drop_if_empty(made)
             raise
         record["pid"] = proc.pid
         with self.lock:
@@ -2899,6 +2948,7 @@ class Driver:
                        "exit_code": proc.returncode}
             if proxy:
                 proxy.stop()
+            drop_if_empty(made)
             with self.lock:  # its stream has ended: later readings are no longer its own
                 self.metering.remove(sid)
             self.finished.put((sid, ran))

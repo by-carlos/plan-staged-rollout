@@ -820,6 +820,19 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   manual step per project); taking `CLAUDE.md` out of the class (a stage could
   then rewrite the instructions that steer the next one). Revisit: if a run is
   held over another line it was told to write. Source: #527
+- **The final merge ask of a `run: to-end` plan names every `CLAUDE.md` and
+  `AGENTS.md` the final PR changes, bar the decisions pointer line alone:
+  `run_review.py asks` compares each repository's whole plan branch with its
+  default branch after closeout, judges it against the list frozen at the
+  run's start, and follows a symlink with one of those names to the file it
+  leads to. It informs and never blocks; a comparison that cannot run is said
+  in the ask, never shown as "no change".** — the check on each stage's PR does
+  not see a commit made straight on the plan branch, closeout's own changes or
+  an edited symlink target, and one check at the end covers every route.
+  Rejected: blocking each route on its own (a session may run `git` and
+  `python3`, so another route is always left); stopping the run on such a
+  change (the work is done and a person is about to be asked anyway). Revisit:
+  if another critical path reaches a final merge unnoticed. Source: #544
 - **Under `run: to-end`, a stage session is launched on an allow list and
   posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
   file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,

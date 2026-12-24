@@ -35,7 +35,12 @@ the plan's declared defaults, asks exactly one `Merge?` per repository --
 the `## Repositories` rows in order, home last -- with the two answers
 `merge and post as listed` and `don't merge`, each ask carrying the full
 text of every queued post for that repository. A stopped run asks nothing:
-the review shows its blockers and the resume command instead.
+the review shows its blockers and the resume command instead. The `asks`
+subcommand adds the agent instructions each final PR changes
+(`instruction_files()`, #544): the driver checks each stage's diff, which
+misses a commit made straight on the plan branch, closeout's own changes and
+an edit to the file a symlink leads to. `asks` runs after closeout, so one
+comparison covers every route.
 
 The queue executor (`post_queue()`, subcommand `post`) runs the driver's
 queue file only for the repositories whose merge the person said yes to,
@@ -57,7 +62,9 @@ it absorbs in the driver's copy of `PARKED.md`, beside the queue.
 
 Subcommands:
 
-  asks  --state-dir D --plan .plan/PLAN.md   the final ask as JSON
+  asks  --state-dir D --plan .plan/PLAN.md [--repo R]
+                                      the final ask as JSON; R is the plan's own
+                                      repository (default: the current folder)
   post  --state-dir D --plan .plan/PLAN.md --yes <repo> [--yes <repo>] [--confirm]
   cap   --plan-dir .plan [--mine K]   may one more side-by-side be built? exit 3: no
   check --plan-dir .plan              the card rule on the defaults files and
@@ -758,6 +765,43 @@ def final_asks(final: dict, plan_text: str, queue: list[dict], posted: list[dict
     return asks
 
 
+def instruction_files(home: Path, state_dir: Path, plan_text: str, branch: str, name: str) -> dict:
+    """What one repository's final PR (`branch` into the default branch, both
+    fetched first) does to its agent instructions, as two fields of its ask:
+    `instruction_files`, the list of `cp.instruction_changes()`, judged against
+    the list frozen at the run's start; and `instruction_files_error`, empty,
+    or why there is no list (which is then None, never an empty one)."""
+    import plan_run_local as prl  # it imports this module, so only here
+
+    try:
+        if not branch:
+            raise cp.CriticalError("the status file names no plan branch")
+        if name == HOME:
+            repo, anchor = home, state_dir / prl.CRITICAL_FILE
+            if _git(repo, "rev-parse", "--git-dir").returncode != 0:
+                raise cp.CriticalError(f"{repo} is not a git repository: run this in the plan's clone, "
+                                       "or name it with --repo")
+        else:
+            row = next(r for r in mr.parse_repos(plan_text) if r["name"] == name)
+            repo, anchor = mr.check_clone(home, row), prl.sibling_anchor(state_dir, name)
+        record = cp.load_anchor(anchor)
+        if record is None:
+            raise cp.CriticalError(f"the list frozen at the run's start could not be read ({anchor.name})")
+        default = cp.default_ref(repo).removeprefix("origin/")
+        if not default:
+            raise cp.CriticalError("no default branch was found (`git remote set-head origin --auto` sets one)")
+        r = _git(repo, "fetch", "--quiet", "origin",
+                 *(f"+refs/heads/{b}:refs/remotes/origin/{b}" for b in (default, branch)),
+                 env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        if r.returncode != 0:
+            raise cp.CriticalError(f"fetching {default} and {branch} failed: {r.stderr.strip()[:200]}")
+        changed = cp.instruction_changes(repo, f"refs/remotes/origin/{default}", f"refs/remotes/origin/{branch}",
+                                         cp.rebuild(repo, record))
+    except (cp.CriticalError, mr.StageStop, mr.PlanFormatError, OSError, subprocess.SubprocessError) as e:
+        return {"instruction_files": None, "instruction_files_error": str(e) or type(e).__name__}
+    return {"instruction_files": changed, "instruction_files_error": ""}
+
+
 def post_text(item: dict, filed: dict) -> str | None:
     """What an item will post, in full; None when nothing of it is left."""
     if item.get("op") != CREATE_ISSUES:
@@ -1020,6 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("asks", help="the final ask as JSON: one Merge? per repository, or none")
     a.add_argument("--state-dir", required=True, type=Path)
     a.add_argument("--plan", required=True, type=Path)
+    a.add_argument("--repo", type=Path, default=Path("."), help="the plan's own repository")
     q = sub.add_parser("post", help="post the queue for the repositories whose merge was said yes to")
     q.add_argument("--state-dir", required=True, type=Path)
     q.add_argument("--plan", required=True, type=Path)
@@ -1074,6 +1119,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         asks = final_asks(final, plan_text, load_jsonl(args.state_dir / "queue.jsonl"),
                           load_jsonl(args.state_dir / POSTED_FILE))
+        top = _git(args.repo, "rev-parse", "--show-toplevel").stdout.strip()
+        for ask in asks:
+            ask.update(instruction_files(Path(top or args.repo).resolve(), args.state_dir, plan_text,
+                                         status.get("plan_branch") or "", ask["repo"]))
         print(json.dumps({"asks": asks}, indent=2, ensure_ascii=False))
         return 0
     if not args.yes:

@@ -16,6 +16,13 @@ elsewhere. See 0.4.0 for the split.
   title opens with `[Decide]` or `[Spike]` was made into a stage like any
   other, so it ran with nobody to answer and its pull request was merged into
   the plan branch. It is now listed as skipped, with the reason. (#545)
+- **The last merge question of a run to the end names changed agent
+  instructions.** Each stage was checked for changes to `CLAUDE.md` and
+  `AGENTS.md`, but a commit made straight on the plan branch, a change made
+  while closing the plan, or an edit to the file one of them links to could
+  reach the final pull request unmentioned. The text shown with that question
+  now names every such file, or says so when it could not check. The agreed
+  pointer line to the decisions document is still not reported. (#544)
 
 ### Added
 

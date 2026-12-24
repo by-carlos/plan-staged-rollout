@@ -130,7 +130,28 @@ one a step names when that step needs more than this file says.
 
 ## 2. Floor test
 
-Two questions, before any draft exists:
+**Kind first.** Before the floor test, settle what kind of ticket this is.
+Every ticket is one of three kinds, known when it is filed:
+
+- **build**: needs no person while it runs and ends in a change to merge.
+  Its acceptance criteria are all checkable, and it is done when they pass.
+  It carries no open choice.
+- **spike** (also a proof of concept): needs no person while it runs. It has
+  a time box, and ends in evidence and a recommendation. Its code is thrown
+  away and never merged. Its title starts with `[Spike]`.
+- **decide** (also a design or an open question): needs the person. It ends in
+  recorded choices and the build tickets they lead to. Its title starts with
+  `[Decide]`.
+
+Take the kind from the ask: a proof of concept is a spike; a design or an
+open question is decide; a fix whose choices the person has made is build. Ask
+only when the ask does not make the kind clear, in one `AskUserQuestion`, header
+`Kind?`. Record it as `draft_notes.kind` and show it in the preview. A build
+ticket with a choice still open is never filed as a build: the choice is
+answered, or the ticket becomes a spike or decide ticket that blocks the build
+ticket (`blocks` link).
+
+Then two questions, before any draft exists:
 
 1. **Is a ticket worth it?** Describing the work must cost less than doing
    it. When the work is mechanical, located in a repo this session can
@@ -155,8 +176,14 @@ never rendered or posted.
 {"tracker": "jira", "target": {"site": "...", "project": "KEY"},
  "type": "Story", "title": "...", "sections": {"In plain terms": "...", "Context": "..."},
  "labels": [], "fields": {},
- "draft_notes": {"confirmations": {}, "waivers": [], "investigated": false, "read": []}}
+ "draft_notes": {"kind": "build", "open_choices": [], "confirmations": {}, "waivers": [], "investigated": false, "read": []}}
 ```
+
+- **Kind and open choices:** `draft_notes.kind` is `build`, `spike` or `decide`
+  (step 2). `draft_notes.open_choices` lists every choice the drafter could not
+  settle from the ask or the source, each in a few words. `check` refuses a
+  build ticket with any open choice, refuses a spike or decide title without
+  its tag, and refuses a build title with one.
 
 - Fill the template's sections in its order, following each section's
   `guidance`. Leave an optional section out rather than writing filler.
@@ -181,7 +208,10 @@ never rendered or posted.
   that is still open and does not decide whether a criterion is met (where it
   runs, which repo, who manages an identity) is one bullet in the template's
   `To be confirmed` section, or in a last `To be confirmed:` bullet of Context
-  when the template has none, and nowhere else outside the AI prompt.
+  when the template has none, and nowhere else outside the AI prompt. A
+  choice is not an open point: it goes in `draft_notes.open_choices`, and it
+  is answered, or the ticket is split into a spike or decide ticket (step 2).
+  Only a fact the worker can look up stays under `To be confirmed`.
 - **Type:** the template's `[types].default`, unless the user named a type
   (a bug report names the template's bug type), the ask rewrites an
   existing ticket (keep its type) or step 5 proposes a spike the template
@@ -253,9 +283,12 @@ never rendered or posted.
   the work lands in one, required or not. It is the one place where
   repetition is required: restate every guardrail the description carries
   (what must not be touched, rollback, when to stop) and every open point,
-  each marked "ask before you build on it", because `work-issue`
+  each marked "ask before you build on it" (a spike or decide ticket only: a
+  build ticket has none, since `check` refuses it), because `work-issue`
   follows no instruction outside the prompt, and include the line "If this
-  prompt and the ticket description disagree, stop and ask."
+  prompt and the ticket description disagree, stop and ask." A spike's prompt
+  says its code is never merged. A decide ticket's prompt settles the choices
+  with the user and builds nothing.
 - **Acceptance Criteria** are a numbered list (`1.`, `2.`); `check` refuses
   bullets there.
 - Run `core check --template template.json draft.json` and fix every error
@@ -418,13 +451,20 @@ every other check.
 **Spikes.** A spike takes the `Spike` type when the template allows one.
 Otherwise it keeps the template's default type and its title starts with a
 `[Spike]` tag (a title tag, because labels are never created). Either way
-the ticket states the time box, and an acceptance criterion names what the
-investigation must produce.
+the ticket states the time box, and its acceptance criteria name the
+evidence and the recommendation it produces, and the time box.
+
+**Decide.** A decide ticket keeps the template's default type and its title
+starts with `[Decide]`. Its acceptance criteria name the choices to record,
+and how it can end: the choices are recorded and the build tickets exist, the
+decision is not to build, or the missing fact is named with the ticket that
+will get it.
 
 ## 6. Approval gate
 
 Show the preview first, in its own message:
 
+- kind (build, spike or decide), with its title tag where it has one
 - title, type, labels, priority with its reason, estimate with its reason
   (and whether it will be set or only proposed). On GitHub, run `build` first
   (it only reads) and take the type from its output: show it when the payload's

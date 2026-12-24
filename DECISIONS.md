@@ -1417,6 +1417,21 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   config folder). Revisit: when Atlassian changes a tool again, or if the
   adapter ever makes the call itself. Source: #507
 
+- **Every `create-issue` ticket is a build, a spike or a decide ticket, known
+  when it is filed; a build ticket with a choice still open is never filed,
+  and `check` refuses it.** — a ticket that reads as buildable while a choice
+  inside it is open stops `work-issue` halfway to ask. A spike is kept apart
+  from decide because it runs without the person and its code is thrown away,
+  so calling it decide would make it wait for a person it does not need. The
+  kind is recorded as `draft_notes.kind`, and a spike or decide title carries
+  its `[Spike]` or `[Decide]` tag, a title tag rather than a label because
+  labels are never created. Rejected: only build and decide (a spike fits
+  neither); a label or an issue type as the marker (both must exist in the
+  repository first); reusing `needs:user`, which means one step only a person
+  can do. Revisit: the three names and tags are the proposal in #519, to be
+  confirmed by the maintainer; a drafter that finds no kind-less draft in
+  use can make `kind` required. Source: #519
+
 ## Handoff
 
 Paths: `skills/handoff/SKILL.md`, `skills/handoff/docs/rationale.md`

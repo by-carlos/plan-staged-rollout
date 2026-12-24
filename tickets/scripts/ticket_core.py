@@ -69,7 +69,12 @@ TICKET_KEYS = {
     "assignee", "draft_notes",
 }
 NOTES_KEYS = {"confirmations", "waivers", "investigated", "read", "provenance", "source_key",
-              "light_review"}
+              "light_review", "kind", "open_choices"}
+# A ticket's kind (issue 519): build ends in a change to merge and needs no
+# person; spike is time-boxed, its code is never merged; decide needs the
+# person and ends in recorded choices. A spike or decide title carries its tag.
+KINDS = ("build", "spike", "decide")
+KIND_TAGS = {"spike": "[Spike]", "decide": "[Decide]"}
 CHILD_BODY_CAP = 4096  # bytes of rendered body; a proposed starting value (issue 358)
 SEVERITIES = ("blocker", "gap", "nit")
 
@@ -191,6 +196,8 @@ def check_draft(t: dict, d: dict, draft_dir: Path | None = None) -> tuple[list[s
             if URGENCY_RE.search(title):
                 warnings.append("title: carries an urgency word; urgency belongs in priority")
 
+    errors += check_kind(notes, title)
+
     types = t.get("types", {})
     if d.get("type") and types.get("allowed") and d["type"] not in types["allowed"]:
         errors.append(f"type: {d['type']!r} is not one of {types['allowed']}")
@@ -275,6 +282,40 @@ def check_draft(t: dict, d: dict, draft_dir: Path | None = None) -> tuple[list[s
     errors += check_batch_refs(d, draft_dir)
 
     return errors, warnings
+
+
+def check_kind(notes: dict, title: str) -> list[str]:
+    """Errors for a draft's kind (`draft_notes.kind`) and open choices
+    (`draft_notes.open_choices`), issue 519. A draft without a kind is read as
+    a build for the open-choice rule, but must not carry a spike or decide tag,
+    so an old draft keeps working until it is re-drafted."""
+    errors: list[str] = []
+    kind = notes.get("kind")
+    open_choices = notes.get("open_choices") or []
+    if open_choices and not (isinstance(open_choices, list)
+                             and all(isinstance(x, str) and x.strip() for x in open_choices)):
+        errors.append("draft_notes.open_choices: must be a list of the choices still open")
+        open_choices = []
+    if kind is not None and kind not in KINDS:
+        errors.append(f"draft_notes.kind: {kind!r} is not one of {list(KINDS)}")
+        return errors
+    if kind in KIND_TAGS:
+        if not title.startswith(KIND_TAGS[kind]):
+            errors.append(f"title: a {kind} ticket must start with {KIND_TAGS[kind]!r}")
+        return errors
+    # build, or no kind recorded
+    for tag in KIND_TAGS.values():
+        if title.startswith(tag):
+            errors.append(f"title: carries {tag!r} but draft_notes.kind is "
+                          f"{kind or 'not recorded'}; record the kind it really is")
+    if kind is None and open_choices:
+        errors.append("draft_notes.kind: required when a choice is still open (build, spike or decide)")
+    if kind == "build":
+        for choice in open_choices:
+            errors.append(f"draft_notes.open_choices: a build ticket cannot carry an open choice "
+                          f"({choice!r}): answer it, or make this a spike or decide ticket that "
+                          "blocks the build")
+    return errors
 
 
 def is_light(d: dict) -> bool:

@@ -12,6 +12,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **`create-issue` names every ticket build, spike or decide.** A build ticket
+  ends in a change to merge; a spike ends in evidence and a recommendation and
+  its code is never merged; a decide ticket needs you and ends in recorded
+  choices. A spike or decide title starts with `[Spike]` or `[Decide]`. A build
+  ticket with a choice still open is refused by the check, so it is answered
+  first or split into a spike or decide ticket that blocks it. The three names
+  and tags are proposed and still to be confirmed by the maintainer (#519).
+
 - **VS Code offers the whole run as a button.** In a `run: to-end` plan, the
   end of planning and of each stage now puts **Run to the end** above the
   prompt box in the VS Code extension, where there was only a command to copy.

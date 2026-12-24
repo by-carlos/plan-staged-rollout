@@ -43,7 +43,8 @@ class GuardedQuestion(unittest.TestCase):
 
 
 DRAFT = {"tracker": "jira", "target": {"site": "x", "project": "K"}, "type": "Story",
-         "title": "List every server", "sections": {"Context": "- why", "Acceptance Criteria": "1. done"}}
+         "title": "List every server", "sections": {"Context": "- why", "Acceptance Criteria": "1. done"},
+         "draft_notes": {"kind": "build"}}
 
 
 class ReviewPrompt(unittest.TestCase):
@@ -339,6 +340,111 @@ class InvestigatedFields(unittest.TestCase):
         self.assertTrue(any(e.startswith("fields.effort.set_only_if:") for e in errors), errors)
 
 
+class TicketKind(unittest.TestCase):
+    """Every ticket is a build, a spike or a decide ticket (issue 519): the title
+    tag matches the kind, and a build ticket has no open choice."""
+
+    CHOICE = "Whether old exports are deleted or kept"
+
+    def draft(self, title: str, **notes) -> dict:
+        d = json.loads(json.dumps(DRAFT))
+        d["title"], d["draft_notes"] = title, notes
+        d["sections"]["In plain terms"] = "Every server is listed."
+        return d
+
+    def errors(self, title: str, template: dict = TEMPLATE, **notes) -> list[str]:
+        return ticket_core.check_draft(template, self.draft(title, **notes))[0]
+
+    def test_a_kind_is_required_and_is_one_of_three(self):
+        for notes in ({}, {"kind": "poc"}, {"kind": None}, {"kind": ["build"]}):
+            errs = self.errors("List every server", **notes)
+            self.assertEqual(len(errs), 1, errs)
+            self.assertTrue(errs[0].startswith("draft_notes.kind: must be one of ['build', 'spike', 'decide']"), errs)
+
+    def test_each_kind_passes_with_its_own_title(self):
+        self.assertEqual(self.errors("List every server", kind="build"), [])
+        self.assertEqual(self.errors("[Spike] Try the bulk export", kind="spike"), [])
+        self.assertEqual(self.errors("[Decide] Choose where exports are kept", kind="decide"), [])
+
+    def test_a_spike_or_decide_ticket_needs_its_tag_at_the_start(self):
+        for title in ("Try the bulk export", "Try the bulk export [Spike]"):
+            self.assertEqual(self.errors(title, kind="spike"), ["title: a spike ticket opens with [Spike]"])
+        self.assertEqual(self.errors("[Spike] Choose a store", kind="decide"),
+                         ["title: [Spike] is for a spike ticket, and this one is a decide ticket",
+                          "title: a decide ticket opens with [Decide]"])
+
+    def test_a_build_ticket_refuses_both_tags(self):
+        self.assertEqual(self.errors("[Spike] List every server", kind="build"),
+                         ["title: [Spike] is for a spike ticket, and this one is a build ticket"])
+        self.assertEqual(self.errors("[infra] [decide] List every server", kind="build"),
+                         ["title: [Decide] is for a decide ticket, and this one is a build ticket"])
+
+    def test_the_tag_follows_a_prefix_the_template_requires(self):
+        t = json.loads(json.dumps(TEMPLATE))
+        t["title"]["prefix_one_of"] = ["[infra]", "app: "]
+        for title in ("[infra] [Spike] Try the bulk export", "app: [Spike] Try the bulk export"):
+            self.assertEqual(self.errors(title, t, kind="spike"), [])
+        self.assertEqual(self.errors("app: Try the bulk export", t, kind="spike"),
+                         ["title: a spike ticket opens with [Spike]"])
+        self.assertEqual(self.errors("app: [Spike] List every server", t, kind="build"),
+                         ["title: [Spike] is for a spike ticket, and this one is a build ticket"])
+
+    def test_a_spike_type_does_not_replace_the_tag(self):
+        t = json.loads(json.dumps(TEMPLATE))
+        t["types"]["allowed"].append("Spike")
+        d = dict(self.draft("Try the bulk export", kind="spike"), type="Spike")
+        self.assertEqual(ticket_core.check_draft(t, d)[0], ["title: a spike ticket opens with [Spike]"])
+
+    def test_a_build_ticket_with_an_open_choice_is_refused_and_a_waiver_does_not_help(self):
+        errs = self.errors("List every server", kind="build", open_choices=[self.CHOICE],
+                           waivers=[f"open-choice: {self.CHOICE}"])
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn(self.CHOICE, errs[0])
+        self.assertEqual(ticket_core.settled(errs), [])
+
+    def test_open_choices_are_the_work_of_the_other_two_kinds(self):
+        for kind, title in (("spike", "[Spike] Try the bulk export"), ("decide", "[Decide] Choose a store")):
+            self.assertEqual(self.errors(title, kind=kind, open_choices=[self.CHOICE]), [])
+
+    def test_open_choices_must_be_a_list_of_sentences(self):
+        for bad in ("one choice", [""], [3]):
+            self.assertEqual(self.errors("List every server", kind="build", open_choices=bad),
+                             ["draft_notes.open_choices: must be a list of the choices still open"])
+
+    def test_an_open_choice_can_be_reviewed_and_shown_but_check_still_refuses_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp, "d0")
+            work.mkdir()
+            draft = work / "draft.json"
+            draft.write_text(json.dumps(self.draft("List every server", kind="build", open_choices=[self.CHOICE])),
+                             encoding="utf-8")
+            template = work / "template.json"
+            template.write_text(json.dumps(TEMPLATE), encoding="utf-8")
+            out = ticket_core.prepare(work, "jira", Path(tmp))
+            self.assertFalse(out["check"]["ok"])
+            self.assertIn("questions for the user", out["next"])
+            self.assertIn(self.CHOICE, Path(out["review_prompt"]).read_text(encoding="utf-8"))
+            self.assertEqual(ticket_core.batch_review_prompt(TEMPLATE, [work])[1], [])
+            codes = {}
+            for op in ("render", "check"):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    codes[op] = ticket_core.main([op, "--template", str(template), str(draft)])
+            self.assertEqual(codes, {"render": 0, "check": 1})
+            # Any other error still stops all of them.
+            draft.write_text(json.dumps(self.draft("[Spike] List every server", kind="build",
+                                                   open_choices=[self.CHOICE])), encoding="utf-8")
+            self.assertNotIn("review_prompt", ticket_core.prepare(work, "jira", Path(tmp)))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ticket_core.main(["render", "--template", str(template), str(draft)]), 1)
+
+    def test_the_reviewer_gets_the_kind_and_an_open_choice_is_a_blocker(self):
+        prompt = ticket_core.review_prompt(TEMPLATE, self.draft("[Decide] Choose a store", kind="decide",
+                                                                open_choices=[self.CHOICE]), None)
+        self.assertIn('"kind": "decide"', prompt)
+        self.assertIn(self.CHOICE, prompt)
+        self.assertEqual(ticket_core.rubric_severities()["open-choice"], "blocker")
+
+
 class BatchAndLightReview(unittest.TestCase):
     """Batch filing (issue 358): one reviewer for the batch, light review for a
     child of an already-reviewed design, and a body cap on such children."""
@@ -350,7 +456,7 @@ class BatchAndLightReview(unittest.TestCase):
 
     def child(self, **sections):
         d = self.single(**sections)
-        d["draft_notes"] = {"light_review": "Handle oversized work (#355)"}
+        d["draft_notes"] = {"kind": "build", "light_review": "Handle oversized work (#355)"}
         return d
 
     def gap_items(self):

@@ -12,5 +12,5 @@
   "fields": {"effort": "low"},
   "priority": "P1",
   "estimate": {"kind": "size", "value": "S"},
-  "draft_notes": {"confirmations": {}, "waivers": [], "investigated": true}
+  "draft_notes": {"kind": "build", "confirmations": {}, "waivers": [], "investigated": true}
 }

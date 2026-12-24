@@ -76,6 +76,8 @@ rendered or posted:
 
 ```json
 "draft_notes": {
+  "kind": "build",
+  "open_choices": [],
   "confirmations": {"<field key>": "<value name the user explicitly chose>"},
   "waivers": ["<check>: <why the user waived it>"],
   "investigated": true,
@@ -84,6 +86,15 @@ rendered or posted:
   "source_key": "ABC-123"
 }
 ```
+
+`kind` is required: `build`, `spike` or `decide`. `check` requires a title
+that opens with `[Spike]` or `[Decide]` for those two (after a template's
+`prefix_one_of`), and refuses both tags on a build ticket. `open_choices`
+lists the choices only a person can make that nobody has made yet. `check`
+refuses a build ticket while the list has an entry, so no adapter builds one;
+`prepare`, `batch-review-prompt` and `render` carry on, because the user
+answers the choice under the drafted ticket. No tracker is told the kind: the
+title tag is all that lands.
 
 The work counts as **investigated** when `investigated` is true or `read`
 lists anything (`ticket_core.investigated`). `read` is how a delegated

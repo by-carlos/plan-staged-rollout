@@ -251,7 +251,15 @@ Clean pass only, as above.
   (`CLAUDE.md`, `AGENTS.md` or the equivalent), worded as in the spec's *The
   pointer line* and naming the adopted document when that is the target. Skip
   it when the file already carries one, or when the triage kept nothing and
-  no decisions document exists.
+  no decisions document exists. Under `run: to-end`, for a `CLAUDE.md` or an
+  `AGENTS.md`, never write it by hand: run the plugin's
+  `skills/staged-rollout/scripts/critical_paths.py pointer --file <the file>
+  --doc <the document>` (both from the repository's root; add `--repo <this
+  stage's worktree>` when the shell is not in it), and change nothing
+  else in that file, since the driver merges this stage only when that line is
+  the file's whole change and names `DECISIONS.md` or the document on
+  `PLAN.md`'s `Decisions document:` line. Exit `3` means a person has to add it: leave the
+  file alone, record it as a loose end, and carry on.
 - [ ] **Run the cold-reader check.** Dispatch a fresh subagent with only the
   repository, told never to open `.plan/`, and ask it at least: *how do I
   test this*, *where is \<a part the plan built\>*, and *why \<a decision the
@@ -282,7 +290,8 @@ ledger. Re-running the stage resumes from the first unticked box. -->
   ledger notes, with how the list was approved, and every entry or ADR on it
   exists at its target path.
 - The README describes what the plan built, and the pointer line is present
-  whenever a decisions document exists.
+  whenever a decisions document exists, or is a recorded loose end because the
+  script said a person has to add it.
 - The cold-reader check's questions, answers and fixes are in the ledger
   notes, and its last pass had no misses.
 
@@ -292,5 +301,6 @@ ledger. Re-running the stage resumes from the first unticked box. -->
 none expected; `.plan/PARKED.md` (its entries and the proposed issue set);
 the decisions record it wrote (`DECISIONS.md` or the adopted document, and any
 ADRs); the README or module doc it updated; the agent instructions file that
-gained the pointer line. No product code — this stage writes documentation
-only.>
+gained the pointer line, in words and never as a backticked path in a
+`run: to-end` plan, where a critical path named here keeps the stage from
+starting. No product code — this stage writes documentation only.>

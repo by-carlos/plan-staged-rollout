@@ -22,8 +22,9 @@ by moving `release` without bumping the version.
    `vx.y.z`, cuts the GitHub release with that version's changelog section as
    the notes, and fast-forwards `release` to the tagged commit.
 
-- **`release-publish.yml` runs on every push to `main` and does nothing unless
-  the version changed**, so ordinary merges are unaffected.
+- **`release-publish.yml` runs on a push to `main` that changes
+  `.claude-plugin/plugin.json`, and does nothing unless the version changed**,
+  so ordinary merges are unaffected.
 - **Both workflows need the `RELEASE_TOKEN` repository secret** — a personal
   access token with repository write access. The default `GITHUB_TOKEN` cannot
   be used: pushes it makes do not trigger other workflows, so the release pull

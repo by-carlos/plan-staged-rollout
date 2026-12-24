@@ -279,7 +279,8 @@ only. Work through these steps **in order**:
    flat for the whole plan. For a `stage-stopped`, `stage-dead` or
    `stage-background` stage the
    message already carries what the stage's session said last (`its
-   session's last words: "…"`, at most 500 characters, or that it left
+   session's last words: "…"`, at most 500 characters and ending in
+   `… [shortened]` when the session wrote more, or that it left
    none): that is the account of what happened, and you relay it. With stages side by side, more than one may
    need a person: the line's status is the first one found, and each
    further one follows as ` · also <status>: <message>`. Handle each by its

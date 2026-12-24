@@ -16,6 +16,7 @@
   "labels": [],
   "fields": {},
   "draft_notes": {
+    "kind": "build",
     "confirmations": {},
     "waivers": [],
     "investigated": false

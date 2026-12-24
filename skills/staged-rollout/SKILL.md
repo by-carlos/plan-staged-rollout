@@ -643,8 +643,8 @@ critical unit and never merges a stage whose diff touches a critical path.
 The class comes from the stage's `gate`: `auto` and `local` are standard,
 `live` and `human` critical, anything else unclear. The local driver freezes
 a critical list at the run's start — the plugin's risk paths, an
-agent-control class (`.claude/`, `.mcp.json`, hook folders, `CLAUDE.md` in
-any folder, the run's approved command list) and `Critical:` lines from the plan, the repository and the
+agent-control class (`.claude/`, `.mcp.json`, hook folders, `CLAUDE.md` and
+`AGENTS.md` in any folder, the run's approved command list) and `Critical:` lines from the plan, the repository and the
 owner; [`references/risk-paths.md`](references/risk-paths.md) is the format
 and the only list. It is anchored to the default branch's commit at the start
 and rebuilt from that anchor on every check and on `--resume`, so nothing a
@@ -655,7 +655,10 @@ Under `run: to-end` a stage session opens its stage PR and leaves it — **the
 driver merges, the session never does**: after the session ends, the driver
 checks the pushed branch with `git diff --no-renames --name-status
 <merge-base>..<head>` (a rename is a delete plus an add; mode and type
-changes are listed) against the frozen list. A match leaves the PR open and
+changes are listed) against the frozen list. One change to a listed file is
+no match: `SF` adding the decisions pointer line, as
+`scripts/critical_paths.py pointer` writes it and as that file's whole change,
+to a `CLAUDE.md` or an `AGENTS.md`. A match leaves the PR open and
 parks the stage with one result line naming the path; no match and every
 check on the PR green, required or not, and the driver squash-merges the stage PR into the plan
 branch, pinned to the head it checked. The `done` row then follows from the
@@ -1115,7 +1118,8 @@ decides what survives it:
   outcome line; and a cause in the plan's own shape goes to the closeout
   Lessons. Findings are not issues: 100 entries may become 2 issues or 200.
 - **Docs and pointer.** Update the README (or the changed module's own doc)
-  and add the repo's `CLAUDE.md` pointer line to the decisions file.
+  and add the pointer line to the decisions file in the repo's `CLAUDE.md` or
+  `AGENTS.md`, by script under `run: to-end`.
 - **Cold-reader check.** Read the updated docs as someone who never saw the
   plan, and fix what they could not follow.
 

@@ -499,8 +499,11 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
 - **A stopped or dead local stage's halt text carries the stage session's
   last words; the orchestrator relays them and still never opens a stage's
   log or transcript.** — the driver already keeps the final message, capped
-  at 500 characters, so the run can say what happened without its context
-  growing. Its merge question adds resuming the stage as a `start_session`
+  at 500 characters (cut after a whole word and marked), so the run can say
+  what happened without its context growing. The run review's card for such a
+  stage is read by a person, so it names the log, by its path inside the git
+  folder since the review lands in a pull request, and says what to do before
+  resuming. Its merge question adds resuming the stage as a `start_session`
   card, never in the orchestrator's session (the fresh-session rule). That
   question recommends the merge only on evidence that the stage finished
   and only its merge is missing: an open PR, every check passed, no
@@ -794,6 +797,21 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   a list read live from the default branch (a mid-run edit would move it).
   Revisit: if real runs park stages for paths that were never risky. Source:
   plan `run-to-end`, D-4; #466
+- **One change to an agent-control file merges without a person: the final
+  review of a `run: to-end` plan adding the decisions pointer line to a
+  `CLAUDE.md` or an `AGENTS.md`, when that line, written by
+  `critical_paths.py pointer` and naming the root `DECISIONS.md` or the
+  document on the plan's `Decisions document:` line as the run started, is the
+  file's whole change. Both files stay in the class, a `Critical:` line or a
+  protected folder that covers one still holds it, and anything wider needs a
+  new approval from the maintainer.** — without it every project lacking the
+  line stops one step before its closeout. The wording is a constant in the
+  script, not read from the format file, so nothing edited during a run moves
+  what is let through. Rejected: any document in the repository (the line could
+  then point agents at a file the run itself wrote); leaving the line for a person at the merge (a
+  manual step per project); taking `CLAUDE.md` out of the class (a stage could
+  then rewrite the instructions that steer the next one). Revisit: if a run is
+  held over another line it was told to write. Source: #527
 - **Under `run: to-end`, a stage session is launched on an allow list and
   posts nothing: `dontAsk`, an explicit `--allowedTools` list, no settings
   file (`--setting-sources ""`, the plugin by `--plugin-dir`) and a strict,
@@ -1090,6 +1108,19 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   open points inside Context (they read as background). Revisit: if points
   listed as to be confirmed often turn out to change a criterion. Source:
   maintainer, 2026-12-23
+- **Every ticket `create-issue` files is a build, a spike or a decide ticket,
+  and only a decide ticket needs the user while it is worked. A spike or
+  decide ticket says so in a title tag, and `check` refuses a build ticket that
+  still has an open choice, with no waiver.** — an open choice used to travel in
+  the AI prompt as "ask before you build on it", so a ticket filed as buildable
+  stopped halfway to ask. A choice with no answer in the preview stays open
+  and is not settled by a default, because a default nobody confirmed is the same
+  hidden choice. Rejected: only build and decide (a spike needs no person but
+  delivers no change to merge); a label or an issue type as the marker (both
+  have to exist in the target first); `needs:user` (it means one step only a
+  person can do). Revisit: if build tickets still stop to ask what was meant,
+  or if most asks are held up over choices the worker could have made.
+  Source: #519
 - **The gap review cuts no question. A ticket with more than
   `review.max_questions` (5) still open after the session has settled what it
   can is called not ready, and the ways on are to answer them, investigate,
@@ -1255,8 +1286,9 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   #343
 
 - **The default template offers only types the tracker ships with, and a
-  spike keeps the default type unless a template allows a `Spike` type: a
-  `[Spike]` title tag, a stated time box and a stated result.** — neither
+  spike keeps the default type unless a template allows a `Spike` type. Either
+  way it has a `[Spike]` title tag (#519), a stated time box and a stated
+  result.** — neither
   GitHub nor Jira ships a Spike type, and a title tag works where creating
   labels is forbidden. Jira's Epic and Subtask stay out because they group or
   split other tickets, so a split links a child to its parent with GitHub

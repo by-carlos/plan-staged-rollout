@@ -26,6 +26,18 @@ elsewhere. See 0.4.0 for the split.
   installs and logins are done right then. An item left open blocks only the
   stages it names. The [`live-last`](examples/live-last/.plan/PLAN.md) example
   shows one.
+- **Every new ticket is a build, a spike or a decide ticket.** `create-issue`
+  settles the kind from your words before it drafts, and shows it in the
+  preview. A build ticket ends in a change to merge and needs nobody while it
+  is worked. A spike tries something out inside a time box and ends in evidence
+  and a recommendation; its title opens with `[Spike]`. A decide ticket needs
+  you and ends in recorded choices and the build tickets they lead to; its
+  title opens with `[Decide]`. A choice only you can make can no longer hide
+  in a build ticket under "ask before you build on it": you answer it, or it
+  becomes a spike or decide ticket that blocks the build ticket. The rest of
+  *To be confirmed* is for facts the worker can look up. A spike now carries
+  its tag even when your template has a `Spike` type. Tickets that already
+  exist are not changed, and `work-issue` works as before.
 
 ### Changed
 
@@ -45,6 +57,25 @@ elsewhere. See 0.4.0 for the split.
   merge question and closes it afterwards. Follow-up offers come before the
   merge question too. After a merge it asks nothing and ends on a statement; a
   step that fails there is reported.
+- **A run to the end now protects `AGENTS.md` as it does `CLAUDE.md`.** A
+  stage that changes an `AGENTS.md`, in any folder, is left for a person to
+  merge. Until now only `CLAUDE.md` was held.
+
+### Fixed
+
+- **A plan that runs to the end no longer stops at its own final review over
+  one line.** That review adds a line to the project's `CLAUDE.md` or
+  `AGENTS.md` saying where decisions are kept, and the run held any change to
+  the file for a person. The driver now merges exactly that line, written by a
+  script, from the final review only. The line may name `DECISIONS.md`, or the
+  document on your plan's new `Decisions document:` line, and nothing else. Any other change to either file is still
+  held, and so is this one when a `Critical:` line of yours names the file.
+- **The run review says how to act on a stage that died or stopped short.**
+  Its card pointed at notes nobody had written and gave the resume command
+  without saying what to do first. It now names the session's log, by its path
+  inside the clone's git folder, and what to check before resuming. A
+  session's last message that is too long to keep whole ends on a whole word
+  and says `[shortened]`, in the review and in the driver's status line.
 
 ### Fixed
 

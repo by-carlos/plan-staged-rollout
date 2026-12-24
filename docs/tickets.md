@@ -44,6 +44,8 @@ flowchart LR
    If the session already looked into the problem, it writes what it found,
    with sources, to a `findings.md` and drafts from that instead of
    researching again.
+   It also settles which of [three kinds](#three-kinds-of-ticket) the ticket
+   is, and asks only when your words fit more than one.
 2. **Floor test.** If the work is tiny and in a repo this session can change,
    it offers to just do it instead. If the outcome, the reason or the place
    is missing, it asks for all of them in one message rather than inventing
@@ -51,28 +53,43 @@ flowchart LR
 3. **Draft.** The default body is *In plain terms / Context / Out of scope /
    Acceptance Criteria*, plus an optional *To be confirmed* and *AI prompt*.
    It asks for one to three acceptance criteria, and the review questions a
-   longer list. A criterion is always settled; open design or implementation
-   points go under *To be confirmed*.
+   longer list. A criterion is always settled. A fact the worker can still
+   look up goes under *To be confirmed*; a choice only you can make never does.
 4. **Gap review.** A cheaper Sonnet-tier reviewer checks the draft against
    your material, any findings and a fixed checklist. The session settles
    what it can first: a claim that nobody made and nothing backs up is taken
    out, and a detail that does not stop the work is left out or listed as to
    be confirmed. An unknown that decides whether an acceptance criterion is
-   met is always asked. What is left comes to you as questions under the drafted ticket, each quoting the line
+   met is always asked, and so is a choice left open in a build ticket. What is
+   left comes to you as questions under the drafted ticket, each quoting the line
    it is about and carrying a default. Each one is first tried on a small
    subagent that sees only the question; if it cannot say what is being
    decided, the question is rewritten before you see it, and one that stays
    unclear says so. No question is dropped: with more than
    5 left for one ticket (the template's `max_questions`), it says the ticket
    isn't ready, lists them all, and offers to take your answers, turn it into
-   a time-boxed investigation, split it, or not post it.
+   a spike or a decide ticket, split it, or not post it.
 5. **Estimate.** It proposes a size or story points and a priority, each with
    its reason. It may propose a time-boxed spike or a split instead.
-6. **Preview.** It shows the ticket as it will land, lists what was taken out
+6. **Preview.** It shows the ticket's kind and the ticket as it will land, lists what was taken out
    or settled without asking, and asks **Post it?** You
    can post, edit first, or not post.
 7. **Post and read back.** It posts through the tracker, reads the ticket
    back, compares every field and repairs a mismatch once.
+
+### Three kinds of ticket
+
+| Kind | Needs you while it is worked? | What comes out | Title |
+|---|---|---|---|
+| **Build** | No | A change to merge | No tag |
+| **Spike** (also a proof of concept) | No, and it has a time box | Evidence and a recommendation. Its code is never merged | `[Spike] …` |
+| **Decide** (also a design or an open question) | Yes | Recorded choices and the build tickets they lead to, a decision not to build, or the missing fact and the ticket that will get it | `[Decide] …` |
+
+A ticket with a choice still open cannot be posted as a build ticket. You
+answer the choice, or it becomes a spike or decide ticket that blocks the
+build ticket. So a build ticket can be worked without stopping to ask you
+what you meant. The tag sits in the title because your repository may not have
+a label or an issue type for it. Tickets that already exist are not changed.
 
 **Dry run:** say "dry run", "don't post" or "just draft" (it also runs as one
 when the tracker's adapter isn't available). It does steps 1–5, shows the

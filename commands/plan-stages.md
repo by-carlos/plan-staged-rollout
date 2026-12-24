@@ -285,7 +285,10 @@ also gets that list approved there, in a turn of its own.
    triage item for step 3 — **Decided** when there is exactly one clear
    target (or none, in which case the plan's lasting decisions will go to a
    new `DECISIONS.md` at close), **Needs you** when there are several
-   candidates or it is unclear whether a document is a decisions list. Never
+   candidates or it is unclear whether a document is a decisions list. An
+   adopted document other than a root `DECISIONS.md` also gets the template's
+   ``Decisions document: `<path>` `` line under *Frozen decisions*, which a run
+   to the end reads. Never
    plan a parallel list beside an existing one.
 
    **Play it back** to the user in plain language — a short paragraph per

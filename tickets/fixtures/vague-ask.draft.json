@@ -13,6 +13,7 @@
   "labels": [],
   "fields": {},
   "draft_notes": {
+    "kind": "build",
     "confirmations": {},
     "waivers": [
       "structure: Out of scope is an optional section; the author has nothing to exclude"

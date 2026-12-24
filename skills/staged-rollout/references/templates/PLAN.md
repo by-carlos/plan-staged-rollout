@@ -101,6 +101,10 @@ same commit; feedback on the brief is applied here, never to the brief.
   Teardown is part of finishing: a clean, fully-pushed worktree is removed
   with its merged branch, and anything else is left alone and reported
   (finish step 5).
+- Decisions document: `<path from the repository's root>`
+  <Only when an existing document was adopted; leave the entry out for
+  `DECISIONS.md`. Keep the opening words: a run to the end reads this line as
+  it starts, and lets the final review point agents at no other document.>
 - **Final review stage:** the last stage (`SF`) is a standing plan review and
   stays last. It catalogs loose ends — each becomes an issue, a later plan (the
   programme), or an explicit "accepted, won't fix" — and NEVER implements and

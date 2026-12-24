@@ -15,6 +15,7 @@
   "labels": ["bug"],
   "fields": {},
   "draft_notes": {
+    "kind": "build",
     "confirmations": {},
     "waivers": [],
     "investigated": true,

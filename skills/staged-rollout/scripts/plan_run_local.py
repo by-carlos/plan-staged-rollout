@@ -1577,9 +1577,26 @@ def where_text(rec: dict) -> str:
             + (f", PR {rec['pr']}" if rec.get("pr") else ""))
 
 
+FINAL_MESSAGE_CAP = 500       # characters of a session's final message the driver keeps
+SHORTENED = " … [shortened]"  # ends a final message that was longer
+
+
+def shortened(text: str, cap: int = FINAL_MESSAGE_CAP) -> str:
+    """`text` whole when it fits in `cap` characters, else cut after its last
+    whole word that leaves room for the mark. A single word longer than that
+    is cut where it is."""
+    if len(text) <= cap:
+        return text
+    room = cap - len(SHORTENED)
+    head = text[:room + 1]  # one more, so a word ending exactly at the limit is kept
+    if not head[-1].isspace():
+        head = (head.rsplit(None, 1)[0] if len(head.split()) > 1 else head[:room])
+    return head.rstrip() + SHORTENED
+
+
 def last_words(result: str | None) -> str:
     """`; its session's last words: "<text>"` for a halt message, from the
-    session's final message (already capped at 500 characters), or a note
+    session's final message (already `shortened()`), or a note
     that it left none. Flattened to one line, since the STATUS line is one
     line, and the run's session reads this instead of the stage's log."""
     text = " ".join((result or "").split())
@@ -2036,7 +2053,7 @@ def watch_stage(proc: subprocess.Popen, log: Path, stage: dict, conf: dict,
                     stop(proc)
                     break
             elif event.get("type") == "result":
-                result["result"] = (event.get("result") or "")[:500]
+                result["result"] = shortened(event.get("result") or "")
                 result["is_error"] = event.get("is_error")
                 result["usage"] = event.get("usage")
     try:
@@ -2944,7 +2961,7 @@ class Driver:
                 ran = watch_stage(proc, log, stage, conf, lambda: None, self.saw_window)
             except Exception as e:  # the stream could not be read or logged
                 stop(proc)
-                ran = {**empty_result(), "killed": "error", "result": f"watching the session failed: {e}"[:500],
+                ran = {**empty_result(), "killed": "error", "result": shortened(f"watching the session failed: {e}"),
                        "exit_code": proc.returncode}
             if proxy:
                 proxy.stop()
@@ -3557,7 +3574,7 @@ class Driver:
         self.step(f"checking {sid}'s diff against the frozen critical list")
         try:  # rebuilt from the anchor on every check, never from the default branch's tip
             frozen = cp.rebuild(clone, cp.load_anchor(at["anchor"]) or {})
-            checked = cp.check_diff(clone, f"{prefix}{self.branch}", head, frozen)
+            checked = cp.check_diff(clone, f"{prefix}{self.branch}", head, frozen, final_review=sid == REVIEW_ID)
         except (cp.CriticalError, OSError, subprocess.SubprocessError) as e:
             return f"the diff check could not run: {e}"
         record["diff_check"] = checked["line"]

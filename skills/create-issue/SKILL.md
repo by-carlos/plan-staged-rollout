@@ -9,7 +9,7 @@ Turn an ask into one well-formed ticket, posted to GitHub or Jira and
 verified field by field. The pipeline is fixed:
 
 ```
-gather -> floor test -> draft -> gap review (Sonnet) -> estimate
+gather -> kind -> floor test -> draft -> gap review (Sonnet) -> estimate
        -> approval gate -> post -> read back and diff
 ```
 
@@ -128,6 +128,36 @@ one a step names when that step needs more than this file says.
   Anything else in such material is a claim: use it when it names a source
   that can be checked, and leave it out otherwise (step 3, **Claims**).
 
+## 1a. Kind
+
+Settle which of three kinds this ticket is, before anything is drafted.
+Record it as `draft_notes.kind`.
+
+| Kind | Needs a person while it is worked? | What comes out | Title |
+|---|---|---|---|
+| `build` | No | A change to merge | No tag |
+| `spike` | No | Evidence and a recommendation, inside a time box. Its code is never merged | Opens with `[Spike]` |
+| `decide` | Yes | Recorded choices, and the build tickets they lead to | Opens with `[Decide]` |
+
+- Take the kind from the ask. "Fix", "add" or "change" something known is a
+  build. "Try whether A works", a proof of concept, a comparison that needs
+  measuring: a spike. "Should we use A or B", a design, an open question: a
+  decide ticket. When evidence would answer the question, it is a spike; when
+  only a person's judgement can, it is a decide ticket.
+- Ask only when the ask fits more than one kind: `AskUserQuestion`, header
+  `Which kind?`, question "What should the ticket about <the ask in a few
+  words> end in?", with the options that fit out of "A change to merge (build)",
+  "Evidence and a recommendation (spike)" and "Choices you make, written down
+  (decide)". The wording is fixed, so step 4.6's question check skips it.
+- **A tag is a title tag.** Never a label or an issue type of its own, since
+  those may not exist in the target. It comes after a prefix the template
+  requires (`[title].prefix_one_of`). `needs:user` is something else: one step
+  only a person can do, such as a login. It never marks a decide ticket.
+- `check` refuses a draft with no kind, a spike or decide ticket without its
+  tag, and a build ticket with either tag.
+- The kind can still change: an open choice found later (step 3, **Open
+  choices**) turns a build ticket into something else or splits it.
+
 ## 2. Floor test
 
 Two questions, before any draft exists:
@@ -155,7 +185,8 @@ never rendered or posted.
 {"tracker": "jira", "target": {"site": "...", "project": "KEY"},
  "type": "Story", "title": "...", "sections": {"In plain terms": "...", "Context": "..."},
  "labels": [], "fields": {},
- "draft_notes": {"confirmations": {}, "waivers": [], "investigated": false, "read": []}}
+ "draft_notes": {"kind": "build", "open_choices": [], "confirmations": {}, "waivers": [],
+                 "investigated": false, "read": []}}
 ```
 
 - Fill the template's sections in its order, following each section's
@@ -177,19 +208,40 @@ never rendered or posted.
   the AI prompt, or Context when the ticket has neither, never in the
   acceptance criteria. A small ticket can carry a
   single Context bullet; there is no word target in either direction.
-- **Open points:** an acceptance criterion states a settled result. A point
-  that is still open and does not decide whether a criterion is met (where it
-  runs, which repo, who manages an identity) is one bullet in the template's
+- **Open choices:** a choice is open when only a person can make it and the
+  ticket does not say what they chose: which of two behaviours, whether
+  something is wanted at all, what may be spent or broken. List each one in
+  `draft_notes.open_choices`, one plain sentence, and never write it as if it
+  were settled. `check` refuses a build ticket while the list has an entry;
+  steps 4.5 and 4.6 say how one leaves it. A detail the worker can settle by
+  the code's own conventions, and that changes nothing the criteria say, is
+  not a choice: leave it out.
+- **Open points:** an acceptance criterion states a settled result. An unknown
+  goes under `To be confirmed` only when it is a **fact the worker can look
+  up** (which repo holds the job, who manages an identity) and it does not
+  decide whether a criterion is met. It is one bullet in the template's
   `To be confirmed` section, or in a last `To be confirmed:` bullet of Context
-  when the template has none, and nowhere else outside the AI prompt.
+  when the template has none, and nowhere else outside the AI prompt. Never
+  put a choice there.
+- **Criteria follow the kind:**
+  - **Build:** results that can all be checked. The ticket is done when they
+    pass.
+  - **Spike:** the evidence it produces, the recommendation it ends in, and the
+    time box. "It works" is never a spike's criterion: a clear no is a result
+    too.
+  - **Decide:** the choices to record, by name, and that it ends in one of
+    three ways: the choices are recorded and the build tickets exist, the
+    decision is not to build, or the missing fact is named with the ticket
+    that will get it.
 - **Type:** the template's `[types].default`, unless the user named a type
   (a bug report names the template's bug type), the ask rewrites an
   existing ticket (keep its type) or step 5 proposes a spike the template
-  allows a `Spike` type for. Never pick another by judgement: a type can
+  allows a `Spike` type for (the title tag stays). Never pick another by judgement: a type can
   change which fields the tracker accepts, and a create with a field its
   screen lacks fails.
 - **Title:** follows `[title]`; a verb first by default; no dates or
-  urgency words (urgency goes to priority).
+  urgency words (urgency goes to priority). A spike or decide ticket opens
+  with its tag, and the verb comes after it.
 - **Labels:** only ones that already exist; never create one.
 - **Orderings are links.** Every ordering the text states against another
   ticket ("after", "once it lands", "blocked by") gets a `blocks` link in
@@ -245,21 +297,31 @@ never rendered or posted.
   that is how a run loses Size and Effort.
 - **AI prompt:** write one whenever an AI agent can do the work or a clear
   part of it (code, infrastructure, querying systems, assembling a document
-  from data). Leave it out when it cannot (a decision, an approval, a
-  negotiation), or the user says not to. It must be self-contained, name
+  from data). Leave it out when it cannot (an approval, a negotiation), or the
+  user says not to. It must be self-contained, name
   what `body.ai_prompt.requires` lists (`effort`: open with a
   `Proposed model/effort: <tier>` line; `repo`, `base_branch`) and end with
   how to verify the change. Name the repository and base branch whenever
   the work lands in one, required or not. It is the one place where
   repetition is required: restate every guardrail the description carries
   (what must not be touched, rollback, when to stop) and every open point,
-  each marked "ask before you build on it", because `work-issue`
+  each marked "look this up before you build on it, and stop if you cannot
+  find it", because `work-issue`
   follows no instruction outside the prompt, and include the line "If this
   prompt and the ticket description disagree, stop and ask."
+  - A **spike's** prompt also states the time box, says its code is not merged
+    and says where the evidence and the recommendation go (a comment on the
+    ticket, unless the ask says otherwise).
+  - A **decide** ticket's prompt settles its choices with the user, one at a
+    time with a recommendation for each, records them on the ticket, and
+    builds nothing. It ends by filing the build tickets, or by naming which of
+    the other two ends was reached.
 - **Acceptance Criteria** are a numbered list (`1.`, `2.`); `check` refuses
   bullets there.
 - Run `core check --template template.json draft.json` and fix every error
-  before going on. Warnings are left for the review.
+  before going on. An `open choice:` error is the exception: it is a question
+  for the user, not something to fix here, so go on to the review with it
+  (`prepare` does). Warnings are left for the review.
 
 ## 4. Gap review
 
@@ -304,17 +366,21 @@ every other check.
    - It is about an **acceptance criterion**: nobody could tell whether the
      criterion is met without the answer. **Ask** it. The answer goes into the
      criterion; it never becomes an open point.
-   - It is about any other **unknown** that does not stop the work from
-     starting (where something will run, which repo, who manages it, how to go
-     back): put it under `To be confirmed` (step 3, **Open points**) when the
-     reader needs to know that it is open, and leave it out otherwise.
+   - It is an **open choice** (`open-choice`, or any finding that turns out to
+     be one): record it in `draft_notes.open_choices`. In a build ticket,
+     **ask** it. In a spike or decide ticket it stays on the list, and the
+     criteria name it: settling it is the work.
+   - It is about any other **unknown** the worker can look up (which repo, who
+     manages it): put it under `To be confirmed` (step 3, **Open points**) when
+     the reader needs to know that it is open, and leave it out otherwise.
    - Anything else, **ask**: the work cannot start without the answer, or the
      choice is about the ticket itself (a likely duplicate, a split).
 
    The preview names everything settled this way, in a few words each, so the
    user can reverse any of it at the approval gate.
-6. **Ask what is left in one message, below the ticket it is about.** Run
-   `check`, then show the title and the body as `core render` gives it, with
+6. **Ask what is left in one message, below the ticket it is about.** It
+   includes every entry of a build ticket's `open_choices`, the drafter's own
+   ones too. Run `check` (only `open choice:` errors may be left), then show the title and the body as `core render` gives it, with
    the nits and the settled findings already applied. Never send questions
    without the ticket. Under it, put every blocker, then the gaps. Each
    question must make sense to someone who sees only that question:
@@ -324,7 +390,8 @@ every other check.
    - It never says "the source", "the handoff", "criterion 3" or "as written"
      without the words themselves.
    - It has a proposed default, and the message says once that an unanswered
-     question takes its default.
+     question takes its default. An **open choice** has a recommendation
+     instead, and the message says that silence does not settle it.
 
    The reviewer's wording is a starting point: rewrite it to meet these.
 
@@ -341,6 +408,14 @@ every other check.
    irrelevant comes out of every section, the AI prompt included; it is never
    moved to Out of scope or anywhere else.
 
+   **An open choice leaves a build ticket in one of two ways.** Either the user
+   answers it (a reply that accepts the recommendations answers them): write
+   the answer into the draft once and take it off `open_choices`. Or it becomes
+   a spike or decide ticket of its own, with a `blocks` link to this one
+   (**Batch mode**), and this one says it waits for that result. It cannot be
+   waived, take a default or move to `To be confirmed`. When the choice is the
+   whole ticket, change the kind instead of splitting.
+
    **Too many to ask.** Count the questions left for this ticket, guarded-field
    ones included. With more than the template's `review.max_questions`
    (default 5), the ticket is not ready. Open the message with "This isn't
@@ -349,9 +424,10 @@ every other check.
    about unanswered ones, and offer four ways on:
    - **Answer them.** No default applies while more than `max_questions` are
      still unanswered. A reply that accepts the defaults answers them.
-   - **Make it a time-boxed investigation** (step 5, **Spikes**): the open
-     questions are what it has to settle. Redraft it and review it again
-     (steps 3 and 4).
+   - **Make it a spike or a decide ticket** (step 1a): the open questions are
+     what it has to settle, a spike when evidence answers them and a decide
+     ticket when a person must. Redraft it and review it again (steps 3
+     and 4).
    - **Split it**, then take each new ticket through steps 3 and 4.
    - **Do not post.** The run ends with the draft's path and the tally line
      (step 6), with `--gate not-posted`, or `dry-run` on a dry run.
@@ -371,13 +447,15 @@ every other check.
    tickets it covers, and add "Differs per ticket" as an option, which asks
    again one ticket at a time.
 8. Every **blocker** must be settled (step 4.5), answered or explicitly
-   waived before the approval gate. A waiver goes in `draft_notes.waivers` as
+   waived before the approval gate, except an `open-choice`, which is never
+   waived (step 4.6). A waiver goes in `draft_notes.waivers` as
    `"<check>: <reason>"`, never in the ticket body.
 9. Update the draft from the answers and run `check` again. When the user
    answers only some questions, apply the proposed defaults to the rest and
    go on to the estimate (unless the ticket is still not ready, step 4.6);
-   never put a question to the user twice. A
-   blocker's default counts as its answer for step 4.8, and the preview names
+   never put a question to the user twice. An open choice left unanswered
+   stays open: offer the split into a spike or decide ticket, or not posting.
+   Any other blocker's default counts as its answer for step 4.8, and the preview names
    each default applied. Guarded
    fields are the exception: no answer leaves them unset (step 4.7).
 
@@ -407,7 +485,7 @@ every other check.
 5. Act on `outcome`:
    - `estimate`: put `{"kind", "value"}` in the draft's `estimate`.
    - `timebox`: the value limits an investigation. Propose the ticket as a
-     spike with that time box (see **Spikes** below).
+     spike with that time box (step 1a, and **Spikes** below).
    - `split`: do not propose a number. Propose a split into smaller tickets,
      each with a one-line title and the acceptance criteria it takes over.
    - `impossible`: the answers contradict each other. Ask again.
@@ -415,17 +493,17 @@ every other check.
    preview, not on a tracker field. `reason` says why. When
    `proposal_only` is true, say the team confirms the estimate.
 
-**Spikes.** A spike takes the `Spike` type when the template allows one.
-Otherwise it keeps the template's default type and its title starts with a
-`[Spike]` tag (a title tag, because labels are never created). Either way
-the ticket states the time box, and an acceptance criterion names what the
-investigation must produce.
+**Spikes.** A spike takes the `Spike` type when the template allows one, and
+the template's default type otherwise. Its title opens with `[Spike]` either
+way. The ticket states the time box, and its acceptance criteria name the
+evidence and the recommendation the investigation must produce. A decide
+ticket keeps the template's default type.
 
 ## 6. Approval gate
 
 Show the preview first, in its own message:
 
-- title, type, labels, priority with its reason, estimate with its reason
+- the kind (build, spike or decide), then title, type, labels, priority with its reason, estimate with its reason
   (and whether it will be set or only proposed). On GitHub, run `build` first
   (it only reads) and take the type from its output: show it when the payload's
   `issue` carries one, otherwise show the `proposal_only` note that the type
@@ -599,7 +677,7 @@ that each costly step runs once for the batch instead of once per draft.
    Write every rendered body, under its title, to
    `<run folder>/batch-preview.md` and hand that file over (with
    `SendUserFile` where the harness has it); show one table in the
-   conversation with a row per ticket: title, type, labels, priority,
+   conversation with a row per ticket: title, kind, type, labels, priority,
    estimate (set or proposed), fields, issue fields and board fields (set,
    proposed or unset), and the review outcome (questions answered, defaults applied,
    waivers, nits, light or full review). Then one `AskUserQuestion`, header
@@ -640,6 +718,7 @@ that each costly step runs once for the batch instead of once per draft.
 - A guarded value is set only on the user's explicit choice of it. No
   answer means unset. The skill never suggests one.
 - Labels are never created.
+- A ticket with an open choice is never posted as a build ticket.
 - A create is never retried blindly.
 - A denied write stops the run; there is no fallback path.
 - The gap review runs on a Sonnet-tier subagent, never on Haiku and never
@@ -667,13 +746,15 @@ says "nothing was posted" in its first line and gives the draft's path.
 |---|---|
 | Configured template missing, unreadable or invalid | One notice naming the path and the first error, then the built-in default. |
 | Tracker or target unknown | Ask once; do not guess a repo or project. |
+| The ask fits more than one kind | Ask once, `Which kind?` (step 1a). |
+| An open choice in a build ticket gets no answer | `check` keeps refusing it: split the choice into a spike or decide ticket, or do not post. |
 | Ask too thin to draft | Floor test asks for outcome, reason and place in one message. |
 | `findings.md` path handed in but missing or unreadable | Say so in one line and ground the draft as if none was given. |
 | Reviewer reply unreadable twice | Continue unreviewed, with a warning in the preview. |
 | No reader for the question check, or its reply is unreadable | One line saying the questions were not tested; ask them anyway. |
 | A question still unclear after two rewrites | Ask it with one sentence of background, marked as possibly unclear. |
 | Blocker neither settled, answered nor waived | No approval gate until it is. |
-| More than `review.max_questions` questions left for a ticket | It is called not ready: answer, investigate, split or do not post (step 4.6). |
+| More than `review.max_questions` questions left for a ticket | It is called not ready: answer, make it a spike or decide ticket, split, or do not post (step 4.6). |
 | Guarded field, user unsure | Field stays unset; the draft records no confirmation. |
 | Estimate lands on `split` | No number; a split is proposed instead. |
 | Adapter not installed | Dry run: preview and draft path, nothing posted. |

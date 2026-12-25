@@ -1,31 +1,44 @@
-# Tickets — `create-issue`, `work-issue` and `nightshift`
+# Tickets — `create-issue`, `work-issue` and `work-nightshift`
 
 [Home](../README.md) · [Install](install.md) · [How it works](staged-rollout.md) · [Brainstorming](superpowers-brainstorming.md) · [One or many sessions](single-vs-multi-session.md) · [Cloud runs](ON-THE-RUN.md) · **Tickets** · [Ticket template](ticket-templates.md) · [FAQ](faq.md) · [Reference](reference.md) · [Why](why.md)
 
-**In short:** two skills for work smaller than a plan, one GitHub issue or
-one Jira ticket at a time. `create-issue` writes a ticket and posts it only
+**In short:** four skills for work smaller than a plan, on GitHub issues or
+Jira tickets. `create-issue` writes a ticket and posts it only
 after you approve. `work-issue` works a ticket you name: if the ticket has an
 **AI prompt** section, Claude implements it; without one, Claude only guides
-you. Nothing is posted, pushed or merged without your yes. When the work runs
-past one session, [`handoff`](#pass-work-to-a-fresh-session--handoff) carries
-it into the next one. For a list of small issues,
-[`nightshift`](#work-a-list-while-you-are-away--nightshift) asks once, then
-works them unattended.
+you. For a list of small GitHub issues,
+[`work-nightshift`](#work-a-list-while-you-are-away--work-nightshift) asks once,
+then works them unattended. When the work runs past one session,
+[`handoff`](#pass-work-to-a-fresh-session--handoff) carries it into the next
+one. No ticket or comment is posted, and nothing is merged, without your yes.
+
+| You have | Use |
+|---|---|
+| An idea, a bug or a thread that should become a ticket | `create-issue` |
+| One ticket, and you are around to answer questions and confirm the merge | `work-issue` |
+| Several small GitHub issues with nothing left to decide, and you want to leave | `work-nightshift` |
+| Unfinished work and a session that is getting long | `handoff` |
 
 ```mermaid
 flowchart LR
     q{"How big<br/>is the work?"} -->|"1–3 sessions"| t["<b>Ticket</b><br/>create-issue, then work-issue"]
-    q -->|"4+ sessions, parts that<br/>depend on each other"| p["<b>Plan</b><br/>plan-stages, then stage-run"]
-    t -->|"grows past that<br/>while you work it"| p
+    q -->|"more, but under<br/>about 10"| l["<b>Linked tickets</b><br/>worked as a chain of sessions"]
+    q -->|"about 10 or more, and it needs<br/>something only a plan gives"| p["<b>Plan</b><br/>plan-stages, then stage-run"]
+    t -->|"grows past that<br/>while you work it"| l
 ```
 
 A ticket's acceptance criteria are its gate and its AI prompt is the
-instruction. A plan's stages are not tickets, and nothing links them to
-tickets yet. If a ticket grows past three sessions while you work it, stop
-and start a plan with the ticket as its origin rather than stretching one
-branch across days.
+instruction. A plan's stages are not tickets, though a stage can name the
+ticket it came from (the `Issue:` line in [Plan files](reference.md#plan-files)).
+If a ticket grows past three sessions while you work it, split it into linked
+tickets rather than stretching one branch across days. At about 10 sessions,
+start a plan with the ticket as its origin.
 
 ## Write a ticket — `create-issue`
+
+A thin ticket costs more later: whoever works it, a person or Claude, has to
+guess or come back and ask. `create-issue` finds the gaps while you still have
+the answers in your head.
 
 Say "create an issue for …", "draft a Jira story for this" or "write this up
 as a GitHub issue", or run `/plan-staged-rollout:create-issue`.
@@ -108,6 +121,10 @@ skips the design questions, and its body is kept short, with a link to
 the parent for the rest.
 
 ## Work a ticket — `work-issue`
+
+Asking Claude to "fix issue 124" can miss a decision made in the comments, land
+on the wrong branch or call itself done untested. `work-issue` follows the same
+steps every time, and you confirm the merge.
 
 Say "work issue 124" or "work WID-120", or run
 `/plan-staged-rollout:work-issue <ticket>`. It only starts when you name a
@@ -227,17 +244,19 @@ in a row (about half an hour) also stop the wait, with the error shown.
   minutes through Claude Code's `CronCreate` tool; without that tool it
   refuses.
 
-## Work a list while you are away — `nightshift`
+## Work a list while you are away — `work-nightshift`
 
 Small, well-described issues pile up because each one needs somebody to sit
 with it. Hand over a list instead:
 
 ```
-/plan-staged-rollout:nightshift 12 14 15
+/plan-staged-rollout:work-nightshift 12 14 15
 ```
 
 Claude sorts the list, runs your repository's own checks on the untouched code,
-shows you the plan and asks one question. After your yes it works the issues one
+shows you the plan and asks one question. It starts only when you type the
+command, and works only the issues you type after it, never ones mentioned in
+the conversation. After your yes it works the issues one
 after the other on one branch, `nightshift/<date>`, and leaves **one pull
 request**. It never merges and never writes to an issue.
 

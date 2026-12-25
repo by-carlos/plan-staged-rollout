@@ -1,20 +1,28 @@
 ---
-name: nightshift
+name: work-nightshift
 description: Works a list of small GitHub issues from one repository unattended, one commit each on a single branch, and leaves one pull request to review. It never merges. Typed command only.
 disable-model-invocation: true
 argument-hint: <issue numbers, for example 12 14 15>
 ---
 
-# nightshift
+# work-nightshift
 
 Work a list of small issues while nobody is watching. The user gives the
 issue numbers, answers one question and leaves. The run works the issues one
 after the other on one branch, throws away whatever needs a person, and leaves
 one pull request that says what was done, what was skipped and why.
 
-It runs only when the user types `/plan-staged-rollout:nightshift <issues>`.
-With no issue named, say how to call it and stop. For issues of several
-repositories, or work that needs a plan, point to `/plan-stages`.
+It runs only when the user types `/plan-staged-rollout:work-nightshift <issues>`.
+The issues are the ones typed after the command, never ones taken from the
+conversation. For issues of several repositories, or work that needs a plan,
+point to `/plan-stages`.
+
+**With no issue typed**, reply with this and stop:
+
+> Type the issues after the command, for example
+> `/plan-staged-rollout:work-nightshift 12 14 15`. They must be GitHub issues of
+> this repository, each with an AI prompt and nothing left to decide. I show you
+> the plan and ask once before anything runs.
 
 ## Rules that never bend
 

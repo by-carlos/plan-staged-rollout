@@ -1,4 +1,4 @@
-"""Scripted check for `scripts/nightshift.py`, the bookkeeping of `/nightshift`.
+"""Scripted check for `scripts/nightshift.py`, the bookkeeping of `/work-nightshift`.
 
 Issues are stubbed in the shape of `github_adapter.py fetch` output; commits
 are made in a throwaway git repository. Covers: which issues run alone and
@@ -53,6 +53,16 @@ def quiet(func, *args):
 
 
 class Triage(unittest.TestCase):
+    def test_a_wrong_start_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as folder:
+            code, said = quiet(ns.main, ["triage", "1", "--project-dir", folder])
+            self.assertEqual(code, 2)
+            self.assertIn("open the session in a clone", said)
+            subprocess.run(["git", "init", "-q", folder], check=True)
+            code, said = quiet(ns.main, ["triage", "ABC-12", "--project-dir", folder])
+            self.assertEqual(code, 2)
+            self.assertIn("work-issue", said)
+
     def test_an_issue_with_nothing_against_it_runs(self):
         run, by = sort(ticket(1, prompt="Proposed model/effort: sonnet-med\nFix `src/app.py`."))
         self.assertEqual(run, [1])

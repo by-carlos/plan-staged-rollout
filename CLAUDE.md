@@ -52,7 +52,8 @@ installable standalone with
 
 ## Secret scanning
 
-[gitleaks](https://github.com/gitleaks/gitleaks) runs in CI on every push/PR
+[gitleaks](https://github.com/gitleaks/gitleaks) runs in CI on every PR and on
+pushes to `main`
 ([`.github/workflows/gitleaks.yml`](.github/workflows/gitleaks.yml)); known
 historical findings would be baselined in
 [`.gitleaks-baseline.json`](.gitleaks-baseline.json) (currently empty — clean

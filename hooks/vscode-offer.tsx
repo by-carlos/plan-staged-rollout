@@ -1,6 +1,6 @@
 // The whole-run offer in the VS Code extension. The desktop app gets a card at
 // a stage's end; VS Code has none, so this draws a button above the prompt box
-// that runs /plan-run-local. `commands/stage-run.md` and
+// that runs /plan-run-local. `skills/staged-rollout/references/next-stage-cards.md` and
 // `commands/plan-stages.md` call the tool where they would make the card.
 import type { Register } from 'claude-code'
 

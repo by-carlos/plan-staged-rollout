@@ -355,8 +355,9 @@ only. Work through these steps **in order**:
    it myself" or "in here": a stage runs in a fresh session (the
    fresh-session rule at the top of `stage-run.md`), and this session has
    usually bootstrapped the plan. Propose it with `start_session` as
-   `stage-run.md`'s *Desktop-app chips* describe for a `start_session`
-   card (title `Resume S<N>: <stage name>`, prompt
+   *Desktop-app chips* in
+   `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/next-stage-cards.md`
+   describe for a `start_session` card (title `Resume S<N>: <stage name>`, prompt
    `/plan-staged-rollout:stage-run <N>`, no `--unattended`), and say in one
    line that clicking the card starts the stage in its own session, where
    the user watches it and answers its questions: its preflight picks up
@@ -372,7 +373,7 @@ only. Work through these steps **in order**:
    plus **at most one** `live` stage, the first in index order: two `live`
    stages never run together, and the next one gets its card when this one
    is done. A row with an unknown gate gets no card. Propose each with
-   `start_session` as `stage-run.md`'s *Desktop-app chips* describe for a
+   `start_session` as the same *Desktop-app chips* describe for a
    `start_session` card, with title `Run stage <N> of plan-<slug>`, prompt
    `/plan-staged-rollout:stage-run <N>` (no `--unattended`), and the stage's
    model and effort from its stage index row. Say in one line which card is

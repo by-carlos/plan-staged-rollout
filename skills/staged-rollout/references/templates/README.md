@@ -96,6 +96,11 @@ one) once filled. -->
   entries to `PARKED.md` under `## Entries` (`python3 .plan/parked.py append
   --file <entry.md>`), and moves back any that landed under the proposed
   issue set (`repair`). Entries are never typed in by hand.
+- `protocol-block.md`, `protocol-add-stage.md` and
+  `protocol-other-repository.md` — the parts of `PLAN.md`'s operating protocol
+  most stages never need: recording a block, adding a stage, and a stage in
+  another repository. `PLAN.md` says when to read each one; a stage opens it
+  only then. Keep all three, even if the plan looks like it needs none.
 - `BLOCKED.md` — only present once a stage has been blocked outside the
   ledger: by an unattended driver that ran out of attempts, or by a stage
   session that blocked after its stage branch existed (`PLAN.md`, *Recording
@@ -140,7 +145,7 @@ When two stages run at once, nothing above changes — there are simply two
 stage branches open in two worktrees, both cut from the same plan-branch tip.
 The plan branch is the serialization point: their PRs merge one at a time, and whoever merges
 second first merges the plan branch into their stage branch and re-runs the
-stage's acceptance check. `PLAN.md`'s *Concurrent stages* has the full rules,
+stage's acceptance check. `PLAN.md`'s finish steps 4 and 5 have the full rules,
 including the one race worth knowing about — the `done` ledger write is a
 direct commit on the plan branch, so it is made after the fast-forward and
 replayed (never force-pushed) if a sibling wins.

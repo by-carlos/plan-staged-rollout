@@ -20,6 +20,16 @@ elsewhere. See 0.4.0 for the split.
   opens on the verdict, and a yes keeps one commit per issue. A run that stopped
   early can be reviewed too.
 
+### Changed
+
+- **A stage loads about 17% less instruction text.** Every stage read the whole
+  protocol and re-read it on every turn, including rules most stages never use.
+  In new plans, the rules for recording a block, adding a stage and working in
+  another repository sit in their own `.plan/protocol-*.md` files, opened only
+  when they apply. `/stage-run` also reads its rules for starting the next stage
+  at the end instead of the start. Plans you already have keep working as they
+  are and need no change.
+
 ## [0.35.0] - 2026-12-25
 
 ### Changed

@@ -13,7 +13,8 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE_FILES = ["PLAN.md", "LEDGER.md", "stage-N.md", "stage-f-review.md", "stage-decision-carry.md", "README.md", "BRIEF.md", "RUNNER.md", "PARKED.md", "parked-analysis.md"]
+TEMPLATE_FILES = ["PLAN.md", "LEDGER.md", "stage-N.md", "stage-f-review.md", "stage-decision-carry.md", "README.md", "BRIEF.md", "RUNNER.md", "PARKED.md", "parked-analysis.md",
+                  "protocol-block.md", "protocol-add-stage.md", "protocol-other-repository.md"]
 MANIFEST_FIELDS = ["name", "version", "description"]
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

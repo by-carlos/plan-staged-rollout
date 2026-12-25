@@ -1083,7 +1083,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/nightshift/SKILL.md`, `skills/staged-rollout/scripts/nightshift.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/work-nightshift/SKILL.md`, `skills/staged-rollout/scripts/nightshift.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1233,7 +1233,7 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   ticket text (a small share of a session). Revisit: if a digest gets too big
   for one tool output. Source: by-carlos/claude-lab#444
 
-- **An unattended run over a list of issues (`/nightshift`) asks once, works on
+- **An unattended run over a list of issues (`/work-nightshift`) asks once, works on
   one branch with one commit per issue, and leaves one pull request: it never
   merges and never writes to an issue. An issue that needs a decision, is
   refused a command, touches a critical path or fails after two fixes is

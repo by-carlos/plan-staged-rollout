@@ -314,9 +314,9 @@ completed. Keep the session open. It is one session per ticket, so a chain of
 three tickets is three sessions.
 
 For a list of small GitHub issues that need nothing from you, type
-`/plan-staged-rollout:nightshift 12 14 15`: one yes, one branch, one pull
+`/plan-staged-rollout:work-nightshift 12 14 15`: one yes, one branch, one pull
 request to review. See
-[Work a list while you are away](tickets.md#work-a-list-while-you-are-away--nightshift).
+[Work a list while you are away](tickets.md#work-a-list-while-you-are-away--work-nightshift).
 
 ### Should this be a ticket or a plan?
 

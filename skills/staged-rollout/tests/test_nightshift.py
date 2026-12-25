@@ -1,4 +1,4 @@
-"""Scripted check for `scripts/nightshift.py`, the bookkeeping of `/nightshift`.
+"""Scripted check for `scripts/nightshift.py`, the bookkeeping of `/work-nightshift`.
 
 Issues are stubbed in the shape of `github_adapter.py fetch` output; commits
 are made in a throwaway git repository. Covers: which issues run alone and

@@ -1,4 +1,4 @@
-# Tickets — `create-issue`, `work-issue` and `nightshift`
+# Tickets — `create-issue`, `work-issue` and `work-nightshift`
 
 [Home](../README.md) · [Install](install.md) · [How it works](staged-rollout.md) · [Brainstorming](superpowers-brainstorming.md) · [One or many sessions](single-vs-multi-session.md) · [Cloud runs](ON-THE-RUN.md) · **Tickets** · [Ticket template](ticket-templates.md) · [FAQ](faq.md) · [Reference](reference.md) · [Why](why.md)
 
@@ -9,7 +9,7 @@ after you approve. `work-issue` works a ticket you name: if the ticket has an
 you. Nothing is posted, pushed or merged without your yes. When the work runs
 past one session, [`handoff`](#pass-work-to-a-fresh-session--handoff) carries
 it into the next one. For a list of small issues,
-[`nightshift`](#work-a-list-while-you-are-away--nightshift) asks once, then
+[`work-nightshift`](#work-a-list-while-you-are-away--work-nightshift) asks once, then
 works them unattended.
 
 ```mermaid
@@ -227,13 +227,13 @@ in a row (about half an hour) also stop the wait, with the error shown.
   minutes through Claude Code's `CronCreate` tool; without that tool it
   refuses.
 
-## Work a list while you are away — `nightshift`
+## Work a list while you are away — `work-nightshift`
 
 Small, well-described issues pile up because each one needs somebody to sit
 with it. Hand over a list instead:
 
 ```
-/plan-staged-rollout:nightshift 12 14 15
+/plan-staged-rollout:work-nightshift 12 14 15
 ```
 
 Claude sorts the list, runs your repository's own checks on the untouched code,

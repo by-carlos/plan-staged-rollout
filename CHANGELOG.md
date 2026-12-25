@@ -26,9 +26,9 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
-- **`/nightshift` works a list of small GitHub issues while you are away.** Type
-  `/plan-staged-rollout:nightshift 12 14 15`, answer one question and leave.
-  Claude works the issues one after the other on a single branch, one commit
+- **`/work-nightshift` works a list of small GitHub issues while you are
+  away.** Type `/plan-staged-rollout:work-nightshift 12 14 15`, answer one
+  question and leave. It starts only from that typed command. Claude works the issues one after the other on a single branch, one commit
   each, and leaves one pull request that says what was done, what was skipped
   and why. An issue that needs a decision, is refused a command, touches a
   critical path or keeps failing its checks is thrown away, with everything

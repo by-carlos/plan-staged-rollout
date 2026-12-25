@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bookkeeping of a `/nightshift` run (`skills/nightshift/SKILL.md`).
+"""The bookkeeping of a `/work-nightshift` run (`skills/work-nightshift/SKILL.md`).
 
 The session does the work; this script settles what must not drift over a long
 unattended run: which issues run and in what order, whether usage allows the

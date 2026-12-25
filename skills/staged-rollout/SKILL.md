@@ -13,7 +13,7 @@ place; progress is a glanceable ledger, not a transcript.
 
 The file formats are in `references/templates/` (`PLAN.md`, `LEDGER.md`,
 `stage-N.md`, `stage-f-review.md`, `stage-decision-carry.md`, `README.md`, `RUNNER.md`,
-`BRIEF.md`, `PARKED.md`, `parked-analysis.md`, and the three `protocol-*.md`
+`BRIEF.md`, `PARKED.md`, `parked-analysis.md`, and the four `protocol-*.md`
 files `PLAN.md` sends a stage to only when it needs them) — copy those
 verbatim for structure, then fill every `<placeholder>` when scaffolding.
 `RUNNER.md` is the stage-runner contract scaffolded into each plan so any
@@ -82,8 +82,8 @@ context a long session would carry).
    and runs in its own fresh session. Cost per stage is flat
    (`O(PLAN.md + stage file + ledger slice)`), no matter how many stages came
    before. `PLAN.md` holds only what every stage needs; the rules for recording
-   a block, adding a stage and working in another repository sit in
-   `.plan/protocol-*.md` files, read only by the stage that meets the
+   a block, adding a stage, working in another repository and running the
+   preflight and finish by hand sit in `.plan/protocol-*.md` files, read only by the stage that meets the
    condition. No compaction spiral.
 3. **The ledger is the resume point *and* the memory.** `LEDGER.md` holds
    per-stage status plus as-built notes, so "where were we?" is a 10-line table,

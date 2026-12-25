@@ -740,6 +740,22 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   enforces it); rewriting plans in flight (conflicts with their open stage
   branches). Revisit: if a stage misses a rule because it did not open the
   file. Source: #431
+- **The by-hand version of the steps `preflight.py` and `finish.py` run lives
+  in `.plan/protocol-by-hand.md`, read in two cases only: no script copy will
+  run, or the stage's `repo` cell names another repository, whose finish
+  `finish.py` refuses.** — every stage re-read about 7 KB of steps the scripts
+  already carry out. `PLAN.md` keeps the script calls, the verdicts, the full
+  action for every class a script reports, and every rule that also governs a
+  write no script makes: a direct commit on the plan branch (finish step 5) and
+  regenerating the brief (step 0's `stale brief` class). The step numbers are
+  the same in both files, because the scripts and the other protocol files
+  cite them. A class added to either script gets its action in `PLAN.md` in
+  the same change; a test compares the two. Rejected: deleting the by-hand
+  text (those two cases would have no instructions); moving steps 0 and 7
+  whole (a session could not act on a verdict line); a one-line table of
+  classes (it loses the detail the action needs). Revisit: if a session
+  misreads a verdict line, or falls back to the by-hand steps often. Source:
+  #562
 - **A stage runs its preflight as one script call, `preflight.py`, copied
   into each plan as `.plan/preflight.py` beside the `ledger_slice.py` it
   imports. It prints one verdict (`OK`, `REPORT: <lines>` or

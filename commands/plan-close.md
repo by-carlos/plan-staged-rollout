@@ -65,7 +65,9 @@ Work through these steps **in order**:
    there is no way to guess which plan was meant, so name them all and end.
 
 2. **Preflight, then completion gate.** First run `PLAN.md`'s **Preflight &
-   sync** block (Operating protocol, step 0) — the ledger may only be read
+   sync** block (Operating protocol, step 0), giving its script call the
+   final review stage (`--stage SF`), since closeout has no stage of its own
+   — the ledger may only be read
    after the plan branch is synced, and the preflight's reconcile step is
    part of this gate: a `done` row whose stage PR is still open or unmerged
    is a gate failure (the work isn't on the plan branch), not a pass. Then

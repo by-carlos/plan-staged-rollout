@@ -29,6 +29,11 @@ elsewhere. See 0.4.0 for the split.
   when they apply. `/stage-run` also reads its rules for starting the next stage
   at the end instead of the start. Plans you already have keep working as they
   are and need no change.
+- **A stage no longer loads the manual version of checks its scripts run.** Two
+  scripts already do a stage's opening checks and closing bookkeeping, yet every
+  stage still read those steps written out in full. In new plans they sit in
+  `.plan/protocol-by-hand.md`, opened only when the scripts cannot run or the
+  stage works in another repository. Plans you already have need no change.
 
 ## [0.35.0] - 2026-12-25
 

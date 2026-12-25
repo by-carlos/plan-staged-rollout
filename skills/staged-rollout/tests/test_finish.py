@@ -252,6 +252,7 @@ class PreMerge(FinishCase):
         cp = self.pre(stage="S3")
         self.assertEqual(cp.returncode, 1)
         self.assertIn("lives in repository api", self.first(cp))
+        self.assertIn(".plan/protocol-by-hand.md", cp.stdout)
 
 
 class AfterMerge(FinishCase):

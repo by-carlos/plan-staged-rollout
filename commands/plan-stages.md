@@ -743,7 +743,7 @@ also gets that list approved there, in a turn of its own.
    copies there as its templates — **except `BRIEF.md` and, in `PLAN.md`,
    Plan review and What this plan needs from you, which it leaves untouched**
    (steps 7 and 8 own them), and
-   `parked-analysis.md`, the final review's analysis brief, and the three
+   `parked-analysis.md`, the final review's analysis brief, and the four
    `protocol-*.md` files, the parts of the protocol a stage opens only when
    `PLAN.md` says to, all kept exactly as copied, their `<slug>` and `<N>`
    included, and never removed, whatever the plan needs today;

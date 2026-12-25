@@ -337,171 +337,90 @@ as written.
    **Run it as one call, and act on its verdict.** From the tree the session
    starts in (the clone, or a resumed stage's worktree), run `python3
    .plan/preflight.py --slug <slug> --stage <id>` (`python` where that is
-   the interpreter's name). It runs checks 0.0 to 0.6 below, in order, and
-   prints one verdict first:
+   the interpreter's name). It runs checks 0.0 to 0.6 in order — the plan is
+   tracked and its branch has an upstream (0.0), fetch (0.1), sync the plan
+   branch (0.2), clean trees (0.3), position (0.4), ledger against reality
+   (0.5), the brief (0.6) — and prints one verdict first:
    - **`OK`** — every check passed. The ledger slice (step 1) follows.
    - **`REPORT: <n> item(s) …`** — nothing stops the stage. Each line under
-     it opens with its class — `self-healing`, `live sibling`, `orphan
-     worktree`, `block`, `resume`, `stale brief`, `other repository` — and
-     goes in the preflight report; act on it as its check below says. The
-     ledger slice follows.
+     it opens with its class and goes in the preflight report; act on it as
+     its class below says. The ledger slice follows.
    - **`STOP: <reason>`** — a hard gate failed or the ledger has drifted.
      The lines under it say what was found and what would fix it, then any
-     report lines. Report it as it stands and stop (check 0.7).
+     report lines. Report it as it stands and stop (0.7).
 
    It exits `0` on `OK` and `REPORT`, `1` on `STOP`, and `2` when the stage
-   is not in the stage index. The script writes only what the checks' own
-   commands write, the fetch and the fast-forward: every action a verdict
-   line names (recording a self-healed `done`, entering a worktree,
-   regenerating the brief, pushing the plan branch) is this session's, and
-   the rules below decide it. If `.plan/preflight.py` is missing (a plan
-   scaffolded before it existed), run the `staged-rollout` skill's
-   `scripts/preflight.py` with `--plan-dir .plan` added. Where no copy will
-   run, run the checks below by hand, in order: they are what the script
-   checks.
+   is not in the stage index. The script writes only the fetch and the
+   fast-forward: every action a verdict line names is this session's, and
+   the rules below decide it. If `.plan/preflight.py` is missing, run the
+   `staged-rollout` skill's `scripts/preflight.py` with `--plan-dir .plan`
+   added. **Where no copy will run, read `.plan/protocol-by-hand.md` and run
+   its preflight checks in order**, acting on what they find as below.
 
-   0. **Verify the plan is real git, not a loose directory.** Two checks,
-      both hard gates — the whole protocol rests on them:
-      - **`.plan/` is tracked:** `git ls-files --error-unmatch .plan/PLAN.md`.
-        If it fails, `.plan/` is untracked or ignored — stop. An untracked
-        plan produces no committable content, so stages that only amend
-        `PLAN.md`/`LEDGER.md` can never open a PR, which makes every
-        downstream dependency gate unsatisfiable; and the entire decision
-        record dies with the working directory. Fix by removing the ignore
-        rule (`git check-ignore -v .plan/PLAN.md` names it) and committing
-        `.plan/` on the plan branch before running any stage.
-      - **The plan branch has an upstream:**
-        `git rev-parse --abbrev-ref plan-<slug>@{upstream}`. If it fails, the
-        branch is local-only — the fetch and fast-forward below would succeed
-        while doing nothing, forever. Push it (`git push -u origin
-        plan-<slug>`) and run the preflight again; pushing a feature branch
-        needs no approval.
-   1. **Fetch:** `git fetch origin`.
-   2. **Sync the plan branch:** fast-forward local `plan-<slug>` to
-      `origin/plan-<slug>` — `git merge --ff-only origin/plan-<slug>` in the
-      tree that has it checked out (normally the clone), `git fetch origin
-      plan-<slug>:plan-<slug>` when no tree has.
-      This holds under both remote squash-merge and merge-commit: either way
-      the remote plan branch only moves forward. If it won't fast-forward, the
-      branch has diverged — stop and report. Then **check the branch is not
-      ahead**, whichever command ran: `git rev-list --count
-      origin/plan-<slug>..plan-<slug>`. The check is needed because
-      `git merge --ff-only` (unlike the fetch form, which refuses)
-      prints `Already up to date.` and exits 0 when the local branch holds
-      commits the remote lacks. If the count is non-zero,
-      stop and report that many unpushed commits on `plan-<slug>`, with the two
-      ways out: push the plan branch, or discard the commits. Never push or
-      reset on its own — unpushed commits flow into every stage worktree cut
-      from this branch and into the remote squash merge, and publishing or
-      destroying them is the user's call.
-   3. **Verify the trees:** a clean working tree is required in *this* tree
-      **and** in the main clone. The clone matters even when the stage runs
-      elsewhere: the `done` write (finish step 5) is a commit there, so a
-      dirty clone blocks the stage from ever closing. If either is dirty,
-      stop and list exactly what is uncommitted — never auto-stash.
-   4. **Verify position (the two-tree rule):** the clone is parked on
-      `plan-<slug>`; stage branches live only in sibling worktrees. Establish
-      which tree this session is in — inside a worktree `git rev-parse
-      --git-dir` and `--git-common-dir` differ; in the clone they match —
-      then check:
-      - **The clone's HEAD must be `plan-<slug>`.** A stage branch checked
-        out there is drift: stop and report. The fix is to check the plan
-        branch back out in the clone and give that stage its own worktree —
-        never run the stage in the clone.
-      - **A fresh stage starts in the clone**, which is where step 4 creates
-        its worktree.
-      - **A resumed stage must run inside that stage's worktree.** If the
-        worktree exists but this session is in the clone, print its path and
-        enter it (step 4's provisioning rule) — do not check the branch out.
-      - Detached HEAD anywhere, or a worktree whose HEAD is not its own stage
-        branch → stop and report.
-   5. **Reconcile ledger vs reality:** cross-check the `LEDGER.md` status
-      table against actual branch and PR state (`gh pr list --base
-      plan-<slug> --state all`, `git branch -a --no-merged plan-<slug>`).
-      Classify each mismatch by *whose* stage it belongs to — the stage this
-      session is about to run, or another one:
-      - **Self-healing:** a `doing` row whose stage PR is already merged
-        means the merge happened remotely — complete the finish protocol's
-        post-merge bookkeeping (finish step 5) by recording that row `done`
-        on the plan branch. If that row is the stage *this* session was
-        launched to run, the stage is finished: skip to finish step 6 (the
-        announcement) — it is neither a resume nor a redo, in any mode.
-      - **Drift — report and stop:** a `done` row with an open or unmerged
-        stage PR; an open stage PR based on `main` instead of
-        `plan-<slug>`; and **this session's own stage** showing a `todo` row
-        while its stage branch already exists with commits (a crashed
-        earlier attempt at the very stage you are starting — resume it or
-        discard it, don't run over it). A session already inside that
-        stage's own worktree is the resume (step 0.4), not drift: the script
-        reports it as `resume`.
-      - **Report and continue:** *another* stage's `todo` row with an
-        existing stage branch that has commits. Under concurrent execution
-        that is the ordinary signature of a **live sibling** — a session
-        working that stage right now, whose `doing` flip and evidence are
-        still on its own unmerged branch and therefore invisible from here.
-        Halting would stop every parallel session, so list each one in the
-        preflight report (stage id, branch, whether it has an open PR) and
-        carry on. Detection is re-aimed, not weakened: the same signature
-        with no session behind it is a crashed stage, it reappears in every
-        later preflight report, the final review stage sees it, and closeout
-        still refuses to run while any stage PR is open or unmerged.
+   **What each `REPORT` class asks of this session** (its check in brackets):
+   - **`self-healing`** (0.5) — a `doing` row whose stage PR is already
+     merged: the merge happened remotely. Complete the post-merge
+     bookkeeping (finish step 5) by recording that row `done` on the plan
+     branch. If that row is the stage *this* session was launched to run,
+     the stage is finished: skip to finish step 6 (the announcement) — it is
+     neither a resume nor a redo, in any mode.
+   - **`live sibling`** (0.5) — *another* stage's branch or worktree, not
+     yet merged: ordinarily a session working that stage right now, whose
+     `doing` flip and evidence are on its own unmerged branch and so
+     invisible from here. List each one in the preflight report (stage id,
+     branch, whether it has an open PR) and carry on. With no session behind
+     it, it is a crashed stage: it reappears in every later preflight
+     report, and closeout refuses to run while a stage PR is open.
+   - **`orphan worktree`** (0.5) — its stage branch is already merged or
+     gone, from an interrupted teardown. Report its path and offer removal;
+     never remove it unasked, and never assume it is empty. A worktree on
+     any branch outside `plan-<slug>-s*` is none of this plan's business:
+     never classify it or offer to remove it.
+   - **`block`** (0.5) — a block on any stage, from either place one is
+     recorded: a `blocked` row, or a `### S<N>` section of
+     `.plan/BLOCKED.md`, whose row may still read `todo` or `doing`. List
+     each in the preflight report, and read the slice's block section first:
+     it names every block on this stage or a stage it `depends` on, and its
+     plan-wide part lists the other stages' sections. (No slice — see step 1
+     — means reading `.plan/BLOCKED.md` itself, if it exists.) Where the
+     block belongs to **this session's own stage**, state what it was
+     waiting on before starting, so the stage is not walked straight back
+     into the same gate. Relaunching by hand is itself the operator's
+     answer, so this does not stop the session; deleting the section is
+     theirs to do, not yours (*Recording a block*, below).
+   - **`resume`** (0.4) — this session's own stage was started before. It
+     runs inside that stage's worktree: enter the one the line names, or
+     make one from the branch it names (step 4's provisioning rule), then
+     pick up from the stage file's unticked steps. Never check the branch
+     out in the clone, whose HEAD is always `plan-<slug>`.
+   - **`stale brief`** (0.6) — `.plan/BRIEF.md` was generated from another
+     version of this file. **Regenerate it before anything reads it:**
+     rebuild each section from the `PLAN.md` section its italic *From
+     `PLAN.md` › …* line names, keeping the headings and their order; write
+     the new line-1 stamp (`Generated from PLAN.md @ <hash> — do not edit`,
+     the hash being the first 12 hex characters of `git hash-object
+     .plan/PLAN.md`); and carry nothing over that `PLAN.md` no longer holds.
+     Commit it directly on the plan branch (`chore(plan): regenerate brief`)
+     and push, under finish step 5's rule for a direct commit there. The
+     file is the brief: a published artifact render of it is not republished
+     here.
+   - **`other repository`** (0.5) — a stage whose `repo` cell names a row of
+     `## Repositories`, which the script does not reconcile. Reconcile each
+     one named as *A stage in another repository* (below) says.
+   - **`not in the stage index`** (0.5) — a stage branch or worktree with no
+     row above. Name it in the preflight report and carry on; never delete
+     it.
 
-      Then reconcile **worktrees** by the same rule, from `git worktree list
-      --porcelain` — but only worktrees whose branch matches
-      `plan-<slug>-s*`. An operator's unrelated worktree (any other branch)
-      is none of this plan's business: it is ignored entirely, never
-      classified into any bucket below and never offered for removal. A
-      worktree belonging to *this* session's stage that this session did not
-      create is the crashed-attempt case — stop, resume or discard it, don't
-      run over it. A worktree for *another* `todo`/`doing` stage is the
-      ordinary live sibling — list it and carry on. A worktree whose stage
-      branch is already merged or gone is an **orphan** from an interrupted
-      teardown — report its path and offer removal; never remove it unasked,
-      and never assume it is empty.
-
-      The rows reconciled are the plan branch's, as the sync left them. A
-      stage whose `repo` cell names a row of `## Repositories` is
-      reconciled as *A stage in another repository* (below) says; the
-      script's `other repository` line names each one.
-
-      Finally, print the **ledger slice** (step 1) — after this sync, so it
-      shows the plan branch as it now stands; the script prints it after its
-      verdict — and read its block section
-      first. That section names every block on this stage or a stage it
-      `depends` on, from either place a block is recorded: a `blocked` row,
-      or a `### S<N>` section of `.plan/BLOCKED.md`; the slice's plan-wide
-      part lists the other stages' sections. (No slice — see step 1 — means
-      reading `.plan/BLOCKED.md` itself, if it exists.) A section there
-      records a stage a previous session or an unattended runner marked
-      `blocked` while its `LEDGER.md` row still reads `todo` or `doing` — so
-      the row alone will not tell you. List each one in the preflight report,
-      and where the section belongs to **this session's own stage**, state what
-      it was waiting on before starting, so the stage is not walked straight
-      back into the same gate. Relaunching by hand is itself the operator's
-      answer, so this does not stop the session; deleting the section is theirs
-      to do, not yours (*Recording a block*, below).
-   6. **Check the brief is current:** if `.plan/BRIEF.md` exists, compare
-      its line-1 stamp (`Generated from PLAN.md @ <hash> — do not edit`)
-      with the first 12 hex characters of `git hash-object .plan/PLAN.md`,
-      both read in the clone on the freshly synced plan branch. A match needs
-      nothing. A mismatch means the brief is stale — two sibling stages that
-      each amended `PLAN.md` and regenerated leave a merged file matching
-      neither — so regenerate it before anything reads it: rebuild each
-      section from the `PLAN.md` section its italic *From `PLAN.md` › …* line
-      names, keeping the headings and their order, write the new stamp, and
-      carry nothing over that `PLAN.md` no longer holds. Commit it directly
-      on the plan branch (`chore(plan): regenerate brief`) and push, with the
-      `done` write's race handling (finish step 5): edit after the
-      fast-forward, replay on a rejected push, never force-push. The file is
-      the brief; an artifact render of it, if one was published, is not
-      republished here. No `.plan/BRIEF.md` — a plan scaffolded before briefs
-      existed — means this step does nothing.
-   7. **Report, don't repair:** on anything preflight can't fast-forward or
-      reconcile, stop with an accurate report of the state and what would fix
-      it — no auto-stash, no reset, no branch deletion, no `git worktree
-      remove --force`, and no automatic `git worktree prune`. A lookup that
-      fails (the fetch, or `gh` not signed in) is a stop too: state that
-      cannot be read is never taken as clean.
+   **Report, don't repair (0.7).** On a `STOP`, or anything preflight can't
+   fast-forward or reconcile, stop with an accurate report of the state and
+   what would fix it — no auto-stash, no reset, no branch deletion, no `git
+   worktree remove --force`, and no automatic `git worktree prune`. Unpushed
+   commits on the plan branch are never pushed or discarded on your own:
+   which of the two is the user's call. A lookup that fails (the fetch, or
+   `gh` not signed in) is a stop too: state that cannot be read is never
+   taken as clean. One fix is this session's to make: when the plan branch
+   has no upstream, push it (`git push -u origin plan-<slug>`; a feature
+   branch needs no approval) and run the preflight again.
 1. **Read only:** this file + the target stage file + the **ledger slice**
    (below), in place of `LEDGER.md` + any docs the stage file names + the
    **decisions in force** covering this stage's files (below). Do NOT scan the
@@ -513,7 +432,7 @@ as written.
    notes.)
 
    **Protocol files.** A section of this file that names a
-   `.plan/protocol-*.md` file holds only the condition for reading it. Read
+   `.plan/protocol-*.md` file gives the condition for reading it. Read
    that file, whole, when its condition is met and before acting on it;
    otherwise leave it unread, because most stages never need one. If it is
    missing, read the copy in the `staged-rollout` skill's
@@ -686,41 +605,49 @@ as written.
 7. **Finish protocol (required):**
 
    **Run the bookkeeping as two calls, one on each side of the merge
-   question, and act on each verdict.** The sub-steps below are the rules;
-   `.plan/finish.py` runs their mechanical part. First, this session runs
-   the stage's Acceptance checks and pastes the output into the notes block
-   (sub-step 1), makes any frozen-decision amendment (sub-step 3), commits
-   the stage's own work, and writes the PR body to a file outside the
-   repository. Then, from the stage worktree, run `python3 .plan/finish.py
-   pre-merge --slug <slug> --stage <id> --verified <yes|no> --result "<the
-   row's one-line result>" --title "<PR title>" --body-file <file>
-   --plugin-root <plugin>` (`python` where that is the interpreter's name).
-   It writes the `Actuals:` and `Artifacts check:` lines and the row's date,
-   verified mark and result (sub-steps 1–2), commits the plan folder, pushes
-   the stage branch, opens the PR — the adapter's dry run, then `pr-create`,
-   reusing a PR already open — and runs the sibling re-sync check (sub-step
-   4); its `PR:` line is the PR's URL. The merge question stays this
-   session's: the offer, or the merge itself under `merge: auto` (sub-step
-   4). Once the PR has merged, run `python3 .plan/finish.py after-merge
-   --slug <slug> --stage <id> [--parked-file <file>] --plugin-root <plugin>`
-   from the clone or the stage worktree. It fast-forwards the clone, runs
-   the estimates check, appends the parked entries this session wrote to
-   `--parked-file` through `parked.py append`, flips the row to `done`, and
-   commits and pushes, replaying its commit (up to twice) past a sibling that pushed
-   first (sub-step 5). Its `Teardown:` lines say which stage worktree looks
-   safe to remove; the removal is this session's. A later session recording
-   `done` for a merged stage it did not work (a preflight `self-healing`
-   line) runs `after-merge` the same way.
+   question, and act on each verdict.** `.plan/finish.py` runs the
+   mechanical part; the sub-steps below are what stays with this session.
+   First, run the stage's Acceptance checks and paste the output into the
+   notes block (sub-step 1), make any frozen-decision amendment (sub-step
+   3), commit the stage's own work, and write the PR body to a file outside
+   the repository. Then, from the stage worktree, run `python3
+   .plan/finish.py pre-merge --slug <slug> --stage <id> --verified <yes|no>
+   --result "<the row's one-line result>" --title "<PR title>" --body-file
+   <file> --plugin-root <plugin>` (`python` where that is the interpreter's
+   name). It writes the `Actuals:` and `Artifacts check:` lines and the
+   row's date, verified mark and result (sub-steps 1–2), commits the plan
+   folder, pushes the stage branch, opens the PR or reuses the open one, and
+   runs the sibling re-sync check (sub-step 4); its `PR:` line is the PR's
+   URL. The merge question stays this session's: the offer, or the merge
+   itself under `merge: auto` (sub-step 4). Once the PR has merged, run
+   `python3 .plan/finish.py after-merge --slug <slug> --stage <id>
+   [--parked-file <file>] --plugin-root <plugin>` from the clone or the
+   stage worktree. It fast-forwards the clone, runs the estimates check,
+   appends the parked entries this session wrote to `--parked-file`, flips
+   the row to `done`, and commits and pushes, replaying its commit (up to
+   twice) past a sibling that pushed first (sub-step 5). Its `Teardown:`
+   lines say which stage worktree looks safe to remove; the removal is this
+   session's. A later session recording `done` for a merged stage it did not
+   work (a preflight `self-healing` line) runs `after-merge` the same way.
 
    Each call prints one verdict first:
    - **`OK`** — every step ran; the `Done:` line says what was written.
    - **`REPORT: <n> item(s) …`** — the steps ran. Each line under it goes in
-     the stage's report and is acted on by its class: `re-sync` (merge the
-     plan branch in, re-run Acceptance, replace the evidence, and run
-     `pre-merge` again before the merge question), `actuals waived`,
-     `artifacts check not run`, `PR not opened` (open it as sub-step 4 says;
-     a cloud session uses the GitHub MCP server), `parked file ignored`,
-     `no PARKED.md`.
+     the stage's report and is acted on by its class:
+     - `re-sync` — a sibling merged while this stage was in flight: merge
+       the plan branch in and re-run Acceptance as sub-step 4 says, replace
+       the evidence, and run `pre-merge` again before the merge question.
+     - `actuals waived` — replace the `Actuals waived:` line it wrote with
+       an `Actuals:` line if usage can be measured another way; else leave
+       it.
+     - `artifacts check not run` — no line was written; it gates nothing.
+     - `PR not opened` — open it as sub-step 4 says; a cloud session uses
+       the GitHub MCP server.
+     - `PR #<n> opened, but …` — the PR differs from what was sent: correct
+       what the line names before the merge question.
+     - `parked file ignored` (`SF` writes its entries on its own branch) and
+       `no PARKED.md` (the parked list stays in the notes block) — nothing
+       more to do.
    - **`STOP: <reason>`** — a step failed or a gate held. The lines under it
      say what was found and the fix, and `Done before the stop:` what had
      been written. Fix it and run the same call again: a re-run replaces its
@@ -732,71 +659,58 @@ as written.
    `artifacts_check.py`, `estimates.py` and the GitHub adapter live; where
    none is found, a step whose script is missing is reported and the rest
    still run. The script never merges, removes a worktree, force-pushes, or
-   rebases a stage branch. If `.plan/finish.py` is missing (a plan scaffolded
-   before it existed), run the `staged-rollout` skill's `scripts/finish.py`
-   with `--plan-dir .plan` added. Where no copy will run, follow the
-   sub-steps by hand. A stage in another repository finishes by hand, as *A
-   stage in another repository* below says: the script refuses it.
+   rebases a stage branch. If `.plan/finish.py` is missing, run the
+   `staged-rollout` skill's `scripts/finish.py` with `--plan-dir .plan`
+   added. **Read `.plan/protocol-by-hand.md` and finish by hand in two cases
+   only: no copy will run, or this stage's `repo` cell names another
+   repository** — the script refuses that stage, whose finish also changes
+   as *A stage in another repository* below says. By hand or not, the
+   sub-steps below bind.
 
    1. Run the stage's **Acceptance** checks; paste the real output into the
       stage's notes block in `LEDGER.md`. When S0's notes block holds a
       *Starting state*, compare every failing check against it: one that
       failed the same way there is noted `pre-existing (starting state)` and
-      does not count against this stage, and any other failure does. Then
-      add this session's
-      **`Actuals:` line** to the same block: run the skill's
-      `scripts/effortlog.py usage` and paste its `line` as is (`pre-merge`
-      writes it, and the Artifacts line below; by hand, run each script and
-      paste its line). Every session
-      that worked on the stage adds one, including one that stops `doing` or
-      `blocked` (with its handoff note or runbook). Then add the
-      **`Artifacts check:` line**, from the stage worktree: run the skill's
-      `scripts/artifacts_check.py --stage-file .plan/<this stage's file>
-      --base origin/plan-<slug>` and paste its line as is — `match`,
-      `undeclared` (no paths in `## Artifacts`) or `outside: <paths>`. Test
-      files, and files another stage's `## Artifacts` lists, are never
-      `outside`. It is a record, never a gate: nothing stops on it, and the
-      final review judges each `outside` line.
-   2. Update the stage's table row: absolute date, verified yes/no, one-line
-      result (`pre-merge` writes them, the result from its `--result`) —
-      but the status stays `doing` here. `done` is recorded only
-      after the PR merges (step 5 below), so a `done` row is always visible
-      from a synced plan branch. Detail goes in the notes block, never the
-      table. A stage stopping `blocked` instead of finishing never reaches
-      step 5 at all — *Recording a block* below says where its row and runbook
-      are committed, and it still opens its PR at step 4.
+      does not count against this stage, and any other failure does. Every
+      session that worked on the stage adds its own **`Actuals:` line** to
+      the same block: `pre-merge` writes it, and a session that stops
+      `doing` or `blocked` without that call runs the skill's
+      `scripts/effortlog.py usage` and pastes its `line` as is, with its
+      handoff note or runbook. The **`Artifacts check:` line** is a record,
+      never a gate: nothing stops on it, and the final review judges each
+      `outside` line.
+   2. The stage's table row keeps the status `doing` here. `done` is
+      recorded only after the PR merges (sub-step 5), so a `done` row is
+      always visible from a synced plan branch. The row takes one line;
+      detail goes in the notes block, never the table. A stage stopping
+      `blocked` instead of finishing never reaches sub-step 5 at all —
+      *Recording a block* below says where its row and runbook are
+      committed, and it still opens its PR at sub-step 4.
    3. If a decision changed or was added, amend **Frozen decisions in this
       file** — nowhere else — and, when `.plan/BRIEF.md` exists, regenerate
-      it in the same commit (as preflight step 0.6 does). If that replaced a
-      value, also search the stage files of every stage not yet `done` for the
-      old one (`git grep -nF '<old value>' -- '.plan/stage-*.md'`) and, in the
-      same commit, swap each copy outside `## Artifacts` for a pointer to the
-      entry; a path under `## Artifacts` takes the new value.
+      it in the same commit (as step 0's `stale brief` class says, but on
+      this branch). If that replaced a value, also search the stage files of
+      every stage not yet `done` for the old one (`git grep -nF '<old
+      value>' -- '.plan/stage-*.md'`) and, in the same commit, swap each copy
+      outside `## Artifacts` for a pointer to the entry; a path under
+      `## Artifacts` takes the new value.
    4. Commit on the stage branch throughout the stage at logical units
       (conventional messages) — not one commit at the end. Everything in this
       step — commits, push, the PR, any sibling re-sync merge — happens
       **inside the stage worktree**, never in the clone. There is no such
-      thing as a stage with nothing to commit: steps 1–3 above always change
-      tracked files under `.plan/`, so a stage whose Artifacts are "no host or
-      secret changes" still lands its ledger evidence and any frozen-decision
-      amendment as a commit. Push the branch
-      and **open the PR** into `plan-<slug>` (compulsory, not offered),
-      pinning the base explicitly — `--base plan-<slug>` — never relying on
-      the default, which falls back to the repo's default branch (`main`).
-      Open it with the plugin's GitHub adapter, not `gh pr create`:
-      `python3 <plugin>/tickets/scripts/github_adapter.py pr-create --repo
+      thing as a stage with nothing to commit: the finish always changes
+      tracked files under `.plan/`, so a stage whose Artifacts are "no host
+      or secret changes" still lands its ledger evidence and any
+      frozen-decision amendment as a commit.
+      **The PR into `plan-<slug>` is compulsory, not offered**, and its base
+      is always pinned, never left to the default, which falls back to the
+      repo's default branch (`main`). When `pre-merge` did not open it, use
+      the plugin's GitHub adapter, not `gh pr create`: `python3
+      <plugin>/tickets/scripts/github_adapter.py pr-create --repo
       <owner/name> --base plan-<slug> --head <stage-branch> --title "<title>"
-      --body-file <file> --confirm` (`<plugin>` is the plugin's root; use
-      `python` where that is the interpreter's name, Windows; the
-      `gh-body-guard` denial message prints the adapter's full path). It reads
-      the body file as UTF-8, posts it as ASCII-escaped JSON — `gh pr create
-      --body-file` corrupts non-ASCII text on native Windows and the guard
-      denies it — and reads the title, base, head and body back: `VERIFIED`
-      means the PR is open as written, `FAILED` names what differs. Run it
-      without `--confirm` first to see the payload; nothing is posted.
-      (`pre-merge` commits the plan folder, pushes, and runs both adapter
-      calls.) Then
-      **offer** to merge it once reviewed — never merge on
+      --body-file <file> --confirm`. `VERIFIED` means the PR is open as
+      written; `FAILED` names what differs.
+      Then **offer** to merge it once reviewed — never merge on
       your own. Stage PRs are **squash-merged** (one commit per stage on the
       plan branch), and the merged stage branch is deleted. The stage cannot
       be marked `done` until this PR is merged.
@@ -821,73 +735,57 @@ as written.
       **Merge order with a sibling in flight:** parallel stage PRs merge one
       at a time, first come first served — the plan branch is the
       serialization point, so there is no queue to coordinate. Before
-      offering the merge, `git fetch origin` and check whether
-      `origin/plan-<slug>` has moved past this stage branch's merge base
-      (`pre-merge` runs this check: its `re-sync` line is the answer). If
-      it has, a sibling merged while this stage was in flight: merge the plan
-      branch *into* the stage branch (`git merge origin/plan-<slug>`),
-      resolve any conflict there, push, and **re-run the Acceptance checks**,
-      replacing the evidence in the ledger notes with the output from the
-      merged result. GitHub reporting the PR as mergeable is not enough — it
-      means no textual conflict, not that this stage still passes after the
-      sibling's change. Never rebase or force-push a stage branch: resolving
-      with a merge commit on the stage branch costs the plan branch nothing,
-      because the squash merge discards it. If yet another sibling lands in
-      the window between the re-sync and the merge, repeat the check — it is
-      cheap, and a stale re-verify is worth less than none.
-   5. **After the merge** (`after-merge` runs this sub-step up to the
-      teardown, which it only reports): return to the main clone — it is
-      already on `plan-<slug>`, so there is no checkout to do — and
-      fast-forward it
-      (`git fetch origin` + `git merge --ff-only origin/plan-<slug>`). Then
-      run the skill's `scripts/estimates.py check --plan-dir .plan --stage
-      <ID>`. If it exits non-zero, **stop: do not record the row `done`** — the
-      stage's notes block has no `Actuals:` line, and without it the usage
-      report at closeout understates the plan. Add the line (run
-      `scripts/effortlog.py usage` and paste its `line`) when this session is
-      the one that worked the stage; when `usage` cannot run (it exits 2), or a
-      later session is recording a stage it did not work, add
-      `Actuals waived: <reason>` to the block instead. Commit the line with
-      the `done` row and run the check again. With the check passing, flip the
-      stage's row to `done` as a direct commit on the plan branch and push. The `done` edit lives on the plan branch, after the merge —
-      never on the stage branch.
+      offering the merge, check whether `origin/plan-<slug>` has moved past
+      this stage branch's merge base: `pre-merge`'s `re-sync` line is the
+      answer. If it has, a sibling merged while this stage was in flight:
+      merge the plan branch *into* the stage branch (`git merge
+      origin/plan-<slug>`), resolve any conflict there, push, and **re-run
+      the Acceptance checks**, replacing the evidence in the ledger notes
+      with the output from the merged result. GitHub reporting the PR as
+      mergeable is not enough — it means no textual conflict, not that this
+      stage still passes after the sibling's change. Never rebase or
+      force-push a stage branch: resolving with a merge commit on the stage
+      branch costs the plan branch nothing, because the squash merge discards
+      it. If yet another sibling lands in the window between the re-sync and
+      the merge, repeat the check — it is cheap, and a stale re-verify is
+      worth less than none.
+   5. **After the merge**, `after-merge` records the row `done` on the plan
+      branch, from the main clone — never on the stage branch. It stops
+      while the stage's notes block has no `Actuals:` or `Actuals waived:`
+      line: without one, the usage report at closeout understates the plan.
+      If the merge doesn't happen this session, leave the row `doing` and
+      end anyway; the next session's preflight (step 0.5) completes this
+      bookkeeping when it finds the merged PR.
       **Parked work goes in the same commit.** For each line under the
       stage's `#### Parked` heading (step 6), write one entry, in the shape
       `.plan/PARKED.md`'s comment gives: self-contained, so a reader who
       never opens the ledger can act on it, and carrying a wait's date,
       check, pass condition and action on failure when it is one. Put the
-      entries in a scratch file outside the repository and add them with
-      `python3 .plan/parked.py append --file <that file>` (`python` where
-      that is the name; `--file -` reads stdin), which places them at the end
-      of `## Entries`. **Never type them into `PARKED.md` yourself**: text
+      entries in a scratch file outside the repository and pass it as
+      `--parked-file`. **Never type them into `PARKED.md` yourself**: text
       added at the end of the file lands under `## Proposed issue set`, which
-      the final review rewrites from scratch. Exit 2 means nothing was
-      written: fix what it names and run it again. Only when no Python can
-      run it, edit by hand, just above the `## Proposed issue set` heading.
+      the final review rewrites from scratch.
       Never edit another stage's entry: a suspected duplicate is a new entry
       with its own title and a `- **Duplicates:** <title>` line. A plan with
-      no `PARKED.md` (scaffolded before it existed) keeps the list in the
-      notes block, as before. A later session finishing this bookkeeping for
-      a stage it did not work writes the entries from that list. `SF` is the
-      exception: it writes its entries on its own branch, before its
-      analysis (`stage-f-review.md`), so its finish appends none. If the merge doesn't happen this session,
-      leave the row `doing` and end anyway; the next session's preflight
-      (step 0.5) completes this bookkeeping when it finds the merged PR.
-      **If a sibling stage is running, this write races.** Both sessions
-      commit directly on the plan branch, so: make the edit *after* the
-      fast-forward (never before), touch only your own row and append only
-      your own `PARKED.md` entries, and push immediately. If the clone is dirty on arrival and the change isn't
+      no `PARKED.md` keeps the list in the notes block. A later session
+      finishing this bookkeeping for a stage it did not work writes the
+      entries from that list. `SF` is the exception: it writes its entries
+      on its own branch, before its analysis (`stage-f-review.md`), so its
+      finish appends none.
+      **Any direct commit on the plan branch races a running sibling's** —
+      the `done` write, a regenerated brief, a block. Make the edit *after*
+      fast-forwarding to `origin/plan-<slug>` (never before), touch only your
+      own row and append only your own `PARKED.md` entries, and push
+      immediately. If the clone is dirty on arrival and the change isn't
       yours — a sibling's session is mid-edit in this same clone — wait and
       retry rather than committing on top of it or folding it into your own
-      commit; that is the one case the push-race handling below doesn't cover,
-      because it happens before either side has pushed. If the push is
-      rejected as non-fast-forward, the sibling won the race by seconds —
-      fetch and replay your single ledger commit on top (`git pull --rebase
-      origin plan-<slug>`), then push again. **Never
-      force-push the plan branch**: last-writer-wins would erase the
-      sibling's `done` row. If the replay conflicts, both rows are wanted —
-      the two edits touch adjacent lines of the same table, or append to the
-      end of the same `PARKED.md` list, so resolve by keeping **both**.
+      commit. If the push is rejected as non-fast-forward, the sibling won
+      the race: replay your single commit on top (`git pull --rebase origin
+      plan-<slug>`), then push again. **Never force-push the plan branch**:
+      last-writer-wins would erase the sibling's `done` row. If the replay
+      conflicts, both sides are wanted — two rows of the same table, or two
+      entries at the end of the same `PARKED.md` list — so resolve by keeping
+      **both**.
 
       **Then tear the worktree down, from the clone.** If the stage worktree
       is clean and fully pushed, remove it and delete the merged stage branch:

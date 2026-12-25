@@ -138,8 +138,10 @@ Work through these steps **in order**:
    touching any branch; the ledger may only be trusted after it passes.
 
    **Protocol files.** In a plan scaffolded with them, a section of `PLAN.md`
-   may hold only a condition and the name of a `.plan/protocol-*.md` file:
-   recording a block, adding a stage, a stage in another repository. Read
+   may give a condition and the name of a `.plan/protocol-*.md` file:
+   recording a block, adding a stage, a stage in another repository, and the
+   preflight and finish by hand (no script copy will run, or the stage is in
+   another repository). Read
    that file when its condition is met, before acting, and otherwise leave it
    unread. An older `PLAN.md` holds the full text under the same heading:
    follow it there. A named file that is missing is read from

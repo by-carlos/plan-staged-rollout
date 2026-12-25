@@ -56,7 +56,8 @@ import github_adapter as ga
 import ticket_template
 import work_core as wc
 
-EXIT_OK, EXIT_INVALID, EXIT_NO = 0, 2, 3
+EXIT_OK, EXIT_INVALID, EXIT_NO, EXIT_WAIT = 0, 2, 3, 4
+WAIT_PIECE_SECONDS = 540  # under the 10 minutes one command may take
 CAUSES = {"decision": "needs a decision", "refused": "a command was refused",
           "critical": "touches a critical path", "checks": "the checks still fail"}
 REPEATS = ("refused", "checks")  # failures of the run, not of one issue: two alike in a row stop it
@@ -351,6 +352,18 @@ def usage_verdict(readings: dict, limits: dict[str, float], now: float) -> tuple
     return not holding, f"usage: {'; '.join(parts)}: {verdict}"
 
 
+def usage_wait(readings: dict, limits: dict[str, float], now: float, env: dict) -> float | None:
+    """The 5-hour reset worth waiting for: that limit alone holds the next
+    issue, and it resets within the longest wait. Otherwise None."""
+    def holds(window: str) -> bool:
+        return window in readings and not usage_verdict({window: readings[window]}, limits, now)[0]
+
+    if not holds("five_hour") or holds("weekly"):
+        return None
+    resets_at = readings["five_hour"]["resets_at"]
+    return resets_at if ul.can_wait(resets_at, now, ul.max_wait_seconds(env)) else None
+
+
 def op_usage(args) -> int:
     readings = {}
     for window, percent, resets in (("five_hour", args.usage_5h, args.resets_5h),
@@ -365,12 +378,19 @@ def op_usage(args) -> int:
             raise NightError(f"{resets!r} is not a time") from None
     if "five_hour" not in readings:
         raise NightError("usage: no 5-hour reading, so do not start")
-    ok, line = usage_verdict(readings, ceilings(dict(os.environ)), time.time())
+    limits, now = ceilings(dict(os.environ)), time.time()
+    ok, line = usage_verdict(readings, limits, now)
     print(line)
     warning = ul.weekly_warning(readings.get("weekly"))
     if warning:
         print(f"usage: warning: {warning}")
-    return EXIT_OK if ok else EXIT_NO
+    if ok:
+        return EXIT_OK
+    resets_at = usage_wait(readings, limits, now, dict(os.environ))
+    if resets_at is None:
+        return EXIT_NO
+    print(f'wait: python3 "{Path(ul.__file__).resolve()}" wait --until {resets_at:.0f} --for {WAIT_PIECE_SECONDS}')
+    return EXIT_WAIT
 
 
 # --- the run --------------------------------------------------------------------

@@ -110,7 +110,8 @@ Then:
    weekly for all models:
    `night usage --usage-5h <percentUsed> --resets-5h <resetsAt> --usage-weekly <percentUsed> --resets-weekly <resetsAt>`.
    With no such tool (a terminal), no reading, or an answer that says not to
-   start, do not start. Never estimate it from tokens.
+   start, do not start, `wait:` line or not: somebody is still there to choose
+   when. Never estimate it from tokens.
 
 **When the run does not start**, for any reason above or a no below, remove
 what it made, `git worktree remove "<worktree>"` and
@@ -137,8 +138,12 @@ what it made, `git worktree remove "<worktree>"` and
 Repeat until `next:` says something other than an issue. Every `night` answer
 ends on that line.
 
-1. **Usage first.** Read it again as in step 6 above. If the script says not
-   to start, or the reading fails twice, stop the run (section 4).
+1. **Usage first.** Read it again as in step 6 above. With a `wait:` line
+   (exit code 4), only the 5-hour limit is in the way: run the command after
+   `wait:` in the foreground, and again for as long as it exits 3. When it
+   exits 0, read the usage again. If the script says not to start and prints no
+   `wait:` line, the wait command exits 2, or the reading fails twice, stop the
+   run (section 4).
 2. **Send one fresh subagent** (the `general-purpose` type), in the foreground,
    on the model and effort `next:` names; where the tool takes no effort, send
    the model alone. Where subagents always run in the background, its report
@@ -265,7 +270,8 @@ Optional environment variables; without them the run uses neutral defaults.
 |---|---|---|
 | `CLAUDE_NIGHTSHIFT_BRANCH_PREFIX` | `nightshift/` | What goes before the date in the branch name |
 | `CLAUDE_NIGHTSHIFT_TIER` | `opus-med` | The model and effort of the main session, written as an issue's tier is |
-| `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit |
+| `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit; the run waits for the reset |
 | `CLAUDE_NIGHTSHIFT_MAX_WEEKLY` | unset | The same for the weekly limit |
 
 The two limits only make the rules in `usage_limits.py` stricter.
+`CLAUDE_STAGE_MAX_WAIT_HOURS` (6) is the longest wait for a reset.

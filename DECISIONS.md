@@ -1251,9 +1251,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   issue (many merges, and conflicts between them); building it into
   `work-issue` (that skill has a person present, and its questions are the
   point); a tier read from the prompt alone (`assess` also reads the issue's
-  fields); waiting out a usage reset (a start check that says no ends the run).
-  Revisit: if runs often stop at the usage line, or a run is discarded over a
-  file it was only told to read. Source: #522
+  fields). Between two issues, when only the
+  5-hour limit is in the way and it resets within
+  `CLAUDE_STAGE_MAX_WAIT_HOURS`, the run waits in nine-minute foreground pieces
+  and goes on; a run is never started that way, and the weekly limit still ends
+  it. Ending the run there left the rest of the list for another night.
+  Revisit: if the waiting itself uses too much of the next window, or a run is
+  discarded over a file it was only told to read. Source: #522
 
 - **`/work-nightshift` sets its main session's model and effort itself (Opus at
   medium effort, `CLAUDE_NIGHTSHIFT_TIER` changes it), before it sorts the

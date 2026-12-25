@@ -219,7 +219,7 @@ class InStageCheck(unittest.TestCase):
 class WaitCommand(unittest.TestCase):
     """`usage_limits.py wait --until T` sleeps past the reset, in short steps."""
 
-    def run_wait(self, until, start=1_000_000.0, env=None):
+    def run_wait(self, until, start=1_000_000.0, env=None, extra=()):
         clock = {"now": start}
         slept = []
 
@@ -230,8 +230,16 @@ class WaitCommand(unittest.TestCase):
         out = io.StringIO()
         with mock.patch.dict(os.environ, env or {}, clear=True), contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(io.StringIO()):
-            code = ul.main(["wait", "--until", until], clock=lambda: clock["now"], sleep=sleep)
+            code = ul.main(["wait", "--until", until, *extra], clock=lambda: clock["now"], sleep=sleep)
         return code, clock["now"], slept, out.getvalue()
+
+    def test_for_sleeps_one_piece_and_says_to_go_on(self):
+        code, _, slept, _ = self.run_wait("1000900", extra=("--for", "540"))
+        self.assertEqual((code, sum(slept)), (3, 540))
+
+    def test_for_ends_when_the_reset_is_reached(self):
+        code, _, slept, _ = self.run_wait("1000100", extra=("--for", "540"))
+        self.assertEqual((code, sum(slept)), (0, 100 + ul.RESET_MARGIN_SECONDS))
 
     def test_it_sleeps_until_the_reset_plus_the_margin(self):
         code, ended, slept, out = self.run_wait(str(1_000_000 + 3600))

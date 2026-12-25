@@ -278,9 +278,14 @@ with the critical paths, and only then pushes. An issue that turns out to need
 a decision, is refused a command, touches a critical path or still fails after
 two fixes is discarded completely, and so is anything that depends on it.
 
-**The run stops early** after two failures in a row for the same cause, or near
-the usage limit. The pull request then stays a draft, and its first line says
-why. A finished run writes the changelog and marks it ready for review.
+**Near the 5-hour limit the run waits** for the reset and then goes on with the
+next issue. It does not start a run in that state, and it does not interrupt an
+issue already being worked.
+
+**The run stops early** after two failures in a row for the same cause, near the
+weekly limit, or when the 5-hour reset is unknown or more than
+`CLAUDE_STAGE_MAX_WAIT_HOURS` away. The pull request then stays a draft, and its
+first line says why. A finished run writes the changelog and marks it ready for review.
 
 **What it needs, and what can stall it:**
 
@@ -305,8 +310,9 @@ Settings are environment variables, all optional:
 |---|---|---|
 | `CLAUDE_NIGHTSHIFT_BRANCH_PREFIX` | `nightshift/` | What goes before the date in the branch name |
 | `CLAUDE_NIGHTSHIFT_TIER` | `opus-med` | The model and effort of the main session, for example `sonnet-high` |
-| `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit |
+| `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit; the run waits for the reset |
 | `CLAUDE_NIGHTSHIFT_MAX_WEEKLY` | unset | The same for the weekly limit |
+| `CLAUDE_STAGE_MAX_WAIT_HOURS` | `6` | The longest wait for a 5-hour reset |
 
 Without the two limits, no issue starts at 80% of the 5-hour limit or 90% of the
 weekly one. They can only make that stricter.

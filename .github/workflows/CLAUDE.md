@@ -25,8 +25,11 @@ by moving `release` without bumping the version.
 - **`release-publish.yml` runs on a push to `main` that changes
   `.claude-plugin/plugin.json`, and does nothing unless the version changed**,
   so ordinary merges are unaffected.
-- **Both workflows need the `RELEASE_TOKEN` repository secret** — a personal
-  access token with repository write access. The default `GITHUB_TOKEN` cannot
+- **Both workflows need the `RELEASE_TOKEN` secret of the `publishing`
+  environment** — a fine-grained personal access token for this repository only.
+  Only a run on `main` can read it, and both jobs run only when `by-carlos`
+  starts them. Never store it as a repository secret: a workflow on any branch
+  could read it there. The default `GITHUB_TOKEN` cannot
   be used: pushes it makes do not trigger other workflows, so the release pull
   request would never reach `release-publish.yml`.
 

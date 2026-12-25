@@ -324,7 +324,8 @@ three tickets is three sessions.
 
 For a list of small GitHub issues that need nothing from you, type
 `/plan-staged-rollout:work-nightshift 12 14 15`: one yes, one branch, one pull
-request to review. See
+request. The next morning, `work-nightshift review <pull request>` in a fresh
+session checks that work and asks once to merge it. See
 [Work a list while you are away](tickets.md#work-a-list-while-you-are-away--work-nightshift).
 
 ### Should this be a ticket or a plan?

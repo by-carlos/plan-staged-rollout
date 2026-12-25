@@ -1083,7 +1083,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/work-nightshift/SKILL.md`, `skills/staged-rollout/scripts/nightshift.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/work-nightshift/SKILL.md`, `skills/work-nightshift/references/review.md`, `skills/staged-rollout/scripts/nightshift.py`, `skills/staged-rollout/scripts/nightshift_review.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1270,6 +1270,22 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   whose text would become instructions, so the list stays typed. Rejected: a
   run with no list that takes every open issue. Revisit: if runs show medium
   misses bad diffs, or a cheaper level judges them as well.
+
+- **`/work-nightshift review` is a fresh session that treats the run's work as
+  claims. It keeps, fixes or takes out each issue; one it cannot confirm goes
+  out, with those that depend on it. It only adds commits, and asks one merge
+  question whose first line is the verdict.** — the session that did the work is
+  a poor judge of it, and after the merge one issue no longer comes out with one
+  command. What is on the branch is read from git, never from the pull request's
+  text, so a `Closes` line cannot outlive its work; `nightshift_review.py`
+  compares both with the verdicts before a push and before the question. The
+  merge is a merge commit whatever `[work].merge_command` says, because its
+  default squashes; a repository that allows none gets its own method, named in
+  the question. The confirmation follows `work-issue`'s rule. A fix that touches
+  a critical path is refused, as in the run. Rejected: a separate skill (it would
+  only serve these pull requests, with the same rules on commits and `Closes`),
+  and a review that merges by itself. Revisit: if reviews take out work a person
+  then restores, or merged issues still need fixes. Source: #517
 
 - **`work-issue` creates a GitHub issue's branch with `gh issue develop`, before
   any commit; if that fails it branches in the clone and carries on.** — the

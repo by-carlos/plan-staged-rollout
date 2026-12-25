@@ -27,7 +27,7 @@ fresh session on it. See
 | A build that needs **about 10 or more sessions**, a solution design, and something only a plan gives (parallel waves, risky writes, a review worth its cost) | a **staged rollout** |
 | Work you want to stop for days and pick up exactly where you left it | a **staged rollout** |
 | One task that fits in **one to three sessions** | a **ticket**: `create-issue`, then `work-issue` |
-| Several small GitHub issues that need no decision from you | **`work-nightshift`**: one yes, then one pull request to review |
+| Several small GitHub issues that need no decision from you | **`work-nightshift`**: one yes, then one pull request, which a fresh session reviews with you |
 | Several pieces under that line that depend on each other | **linked tickets** (a parent with children, or "blocked by" links), worked as a chain of sessions, each ending with `handoff` |
 | **A question you must answer before you can design** — a PoC, a spike, or an ask with no edge ("review everything, etc.") | a **discovery plan**: it delivers the decision, not the prototype; the build is the next plan |
 | **No settleable design at all** — every session would legitimately rewrite the decisions | neither, for now |
@@ -215,6 +215,7 @@ others also start from plain language once the plugin is installed.
 | Write one ticket | `create-issue` | "create an issue for …" |
 | Have Claude work one ticket | `work-issue <ticket>` | "work issue 124" |
 | Have Claude work a list of small GitHub issues unattended | `work-nightshift <issues>` | Type the command only |
+| Have a fresh session check that work, then ask you once to merge it | `work-nightshift review <pull request>` | Type the command only |
 | Hand the next step to a fresh session | `handoff [step]` | Type the command only |
 
 ## Documentation

@@ -10,6 +10,7 @@ Look things up here. For how the pieces fit together, read
 [Defaults](#defaults) · [The local runner](#the-local-runner) · [Naming](#naming) ·
 [Brief, review and decisions formats](#brief-review-and-decisions-formats) ·
 [Handoff records](#handoff-records) ·
+[The usage report](#the-usage-report) ·
 [The ledger, kept slim](#the-ledger-kept-slim) ·
 [Why model and effort are hints](#why-model-and-effort-are-hints-not-automation)
 
@@ -338,6 +339,33 @@ a handoff before auto-compaction; the plugin adds no such dialog itself.
 Daikenja is optional: without it every record is a file. The record's fields
 and the rule for what gets in are in
 [`SKILL.md`](../skills/handoff/SKILL.md).
+
+## The usage report
+
+`/plan-staged-rollout:plan-usage-report [--since YYYY-MM-DD]` answers "is this
+plugin worth what it costs me?" with figures instead of an impression. It is
+also useful when you report that something is slow or expensive.
+
+A script reads this machine's Claude Code session logs and configuration, and
+writes two files to a temporary folder: `usage-report.md` to read, and
+`usage-report.json` with the same figures, for comparing machines. Claude then
+gives you the headline figures in a few lines.
+
+| The report shows | For example |
+|---|---|
+| Sessions by kind | Tokens for planning, stage and ticket sessions, and the share read from cache |
+| Versions | The same kind of session under different versions of the plugin |
+| Friction | Questions asked and where they came from, denied permissions, hook denials |
+| Overhead | The plugin's own bookkeeping, and what fills a session's first turn |
+
+- **It holds counts and names only**: no code, prompts, paths or project names
+  (projects are P1, P2…). If the script finds a path or a project name in the
+  result, it writes nothing. Names of plugins, skills, hooks, MCP servers and
+  models do appear, so read it before you share it.
+- **Nothing is sent anywhere**, and no setting changes.
+- **It sees only the logs you still have.** Claude Code deletes them after 30
+  days unless you change `cleanupPeriodDays`. What an older log does not record
+  is listed as unmeasured, never guessed.
 
 ## The ledger, kept slim
 

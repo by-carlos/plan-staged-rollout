@@ -252,10 +252,15 @@ def free_name(clone: Path, folder: Path, prefix: str, day: str) -> str:
 
 
 def op_triage(args) -> int:
-    clone = Path(git(args.project_dir, "rev-parse", "--show-toplevel"))
-    refs = [wc.ticket_ref(r, str(clone), None) for r in args.issues]
+    try:
+        clone = Path(git(args.project_dir, "rev-parse", "--show-toplevel"))
+    except NightError:
+        raise NightError(f"{args.project_dir} is not in a git repository: open the session in a clone of the "
+                         "issues' repository") from None
+    # The site is a placeholder: it lets a bare Jira key through to the refusal below.
+    refs = [wc.ticket_ref(r, str(clone), "jira") for r in args.issues]
     if any(r["tracker"] != "github" for r in refs):
-        raise NightError("only GitHub issues can be worked in a nightshift")
+        raise NightError("only GitHub issues can run unattended: work a Jira ticket with work-issue")
     repos = {r["repo"].lower(): r["repo"] for r in refs}
     if len(repos) > 1:
         raise NightError(f"one run works one repository, and these are from {', '.join(repos.values())}")

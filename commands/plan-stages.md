@@ -14,6 +14,10 @@ formats. Do not restate the protocol here or in the scaffold — reference it.
 
 Project idea: **$ARGUMENTS**
 
+If that is empty and the conversation holds no idea the user has already
+described, ask "What do you want to build? A sentence or two, or the issue
+numbers to plan from, is enough." and wait for the answer.
+
 **Bootstrap has no `--unattended` mode, and that is deliberate.** Every other
 command in this plugin honours one (see the `staged-rollout` skill, *Unattended
 mode*); this one does not, because requirements, decomposition and frozen

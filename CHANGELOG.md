@@ -12,6 +12,10 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **The documentation gives one answer to "ticket or plan?".** The tickets page
+  and the FAQ still said four sessions make a plan, while the README and
+  `/plan-stages` say about ten. All now say: up to three sessions is a ticket,
+  up to about ten is a chain of linked tickets, more is a plan.
 - **A batch of issues leaves out decide and spike tickets.** An issue whose
   title opens with `[Decide]` or `[Spike]` was made into a stage like any
   other, so it ran with nobody to answer and its pull request was merged into
@@ -64,6 +68,10 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
+- **Every skill now says why it exists and what to type.** The tickets page
+  opens with a table of which skill to use when, and the usage report has its
+  own section in the reference. `work-issue` and `plan-stages` typed with
+  nothing after them ask for what is missing, with an example.
 - **The step that changes a live system comes last.** In a new plan, a
   `gate: live` stage goes just before the review stage, instead of at either
   end, and every stage before it names the fake or test copy it works against,

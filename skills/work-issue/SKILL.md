@@ -25,7 +25,9 @@ interpretation and a step plan, no branch and no writes. There is no other
 switch.
 
 **Invocation.** The skill can be triggered in plain language ("work issue 12"),
-but only by an explicit request naming a ticket. The description above is what
+but only by an explicit request naming a ticket. With no ticket named, reply "Which
+ticket? Give me its number, key or URL, for example `work-issue 124`" and stop;
+never pick one from the conversation. The description above is what
 limits triggering; it never starts on its own initiative.
 
 The design lives in `${CLAUDE_PLUGIN_ROOT}/tickets/references/`:

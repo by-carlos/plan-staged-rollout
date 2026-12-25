@@ -1238,7 +1238,8 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   merges and never writes to an issue. An issue that needs a decision, is
   refused a command, touches a critical path or fails after two fixes is
   discarded whole, with its dependents. The session runs the checks itself, and
-  `nightshift.py done` passes a commit before it is pushed.** — a list of small
+  `nightshift.py done` passes a commit before it is pushed. Only the typed
+  command starts it, on the issues typed after it.** — a list of small
   issues is too little for a plan, and nobody is there to answer. Bad work has
   to come out before the merge: replaying a ten-issue batch, 9 of 10 later
   reverts conflicted. `Closes` stands only in the pull request's body, because

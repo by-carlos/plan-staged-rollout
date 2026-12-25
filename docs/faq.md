@@ -28,7 +28,9 @@ Short answers, each with a link to the full story.
 **After and around the plan:**
 [What happens to `.plan/` at the end?](#what-happens-to-plan-at-the-end) ·
 [Plugin updates mid-plan](#does-updating-the-plugin-disturb-a-plan-in-progress) ·
-[A record of how runs went](#can-i-keep-a-record-of-how-runs-went)
+[Automatically delete head branches](#is-githubs-automatically-delete-head-branches-setting-safe) ·
+[A record of how runs went](#can-i-keep-a-record-of-how-runs-went) ·
+[Where the tokens go](#where-do-the-plugins-time-and-tokens-go)
 
 **Tickets:**
 [Change the ticket template](#how-do-i-change-the-ticket-template) ·
@@ -37,6 +39,7 @@ Short answers, each with a link to the full story.
 [Does `work-issue` merge on its own?](#will-work-issue-merge-on-its-own) ·
 [Queue tickets](#can-i-queue-tickets) ·
 [Ticket or plan?](#should-this-be-a-ticket-or-a-plan) ·
+[Carry work to a new session](#my-work-needs-a-few-sessions-but-not-a-plan-how-do-i-carry-it-over) ·
 [Too big for one plan](#my-project-is-too-big-for-one-plan)
 
 **Install:**
@@ -280,6 +283,12 @@ then appends one JSON line: the estimated model tier, the outcome and a
 one-line note. With the variable unset, nothing is written. The log lives
 outside the repo on purpose, because `plan-close` deletes `.plan/`.
 
+### Where do the plugin's time and tokens go?
+
+Type `/plan-staged-rollout:plan-usage-report`. It builds one report from the
+session logs already on your machine and sends it nowhere. See
+[The usage report](reference.md#the-usage-report).
+
 ## Tickets
 
 ### How do I change the ticket template?
@@ -320,8 +329,10 @@ request to review. See
 
 ### Should this be a ticket or a plan?
 
-One to three sessions of work: a ticket. Four or more, with parts that depend
-on each other: a plan. See [Tickets](tickets.md).
+One to three sessions of work: a ticket. More than that but under about 10:
+linked tickets, worked as a chain. About 10 or more, with a design to settle and
+something only a plan gives (parallel stages, risky writes, a review worth its
+cost): a plan. See [Tickets](tickets.md).
 
 ### My work needs a few sessions but not a plan. How do I carry it over?
 

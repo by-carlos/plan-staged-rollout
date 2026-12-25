@@ -14,8 +14,15 @@ one pull request that says what was done, what was skipped and why.
 
 It runs only when the user types `/plan-staged-rollout:work-nightshift <issues>`.
 The issues are the ones typed after the command, never ones taken from the
-conversation. With no issue typed, say how to call it and stop. For issues of
-several repositories, or work that needs a plan, point to `/plan-stages`.
+conversation. For issues of several repositories, or work that needs a plan,
+point to `/plan-stages`.
+
+**With no issue typed**, reply with this and stop:
+
+> Type the issues after the command, for example
+> `/plan-staged-rollout:work-nightshift 12 14 15`. They must be GitHub issues of
+> this repository, each with an AI prompt and nothing left to decide. I show you
+> the plan and ask once before anything runs.
 
 ## Rules that never bend
 

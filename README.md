@@ -9,10 +9,10 @@ A Claude Code plugin. It splits a build too big for one session into small
 done only when its acceptance check has run, the output is recorded in
 `LEDGER.md` (the plan's progress file in your repo), and its PR is merged.
 
-It also includes two skills for single tickets: `create-issue` writes a
-GitHub issue or Jira ticket, and `work-issue` has Claude work one. A third,
-`work-nightshift`, works a list of small GitHub issues while you are away and
-leaves one pull request to review. See [Tickets](docs/tickets.md).
+It also includes skills for tickets: `create-issue` writes a GitHub issue or
+Jira ticket, and `work-issue` has Claude work one. A third, `work-nightshift`,
+works a list of small GitHub issues while you are away and leaves one pull
+request to review. See [Tickets](docs/tickets.md).
 
 And for work that needs a few sessions but no plan, there is `handoff`: type
 it when a session is getting long or you are stopping for the day. It writes
@@ -199,7 +199,8 @@ merge question per repository.
 
 All commands start with `/plan-staged-rollout:`. Six of them (`plan-stages`,
 `plan-run-local`, `plan-run-cloud`, `plan-close`, `plan-usage-report` and
-`work-nightshift`) start only when you type the command, so they do not add to the skill list every session loads.
+`work-nightshift`) start only when you type the command, so they do not add to
+the skill list every session loads.
 `handoff` starts only when you type it or accept a dialog that offers it; the
 others also start from plain language once the plugin is installed.
 
@@ -223,10 +224,10 @@ others also start from plain language once the plugin is installed.
 | [Install and update](docs/install.md) | you install, update, or can't find the plugin |
 | [How a staged rollout works](docs/staged-rollout.md) | before your first plan: the steps, branches, review and close |
 | [Running a plan in the cloud](docs/ON-THE-RUN.md) | you want stages to run without opening each session yourself |
-| [Tickets](docs/tickets.md) | you want to use `create-issue` or `work-issue` |
+| [Tickets](docs/tickets.md) | you want to use `create-issue`, `work-issue`, `work-nightshift` or `handoff` |
 | [Customizing the ticket template](docs/ticket-templates.md) | your team's tickets follow their own format |
 | [FAQ](docs/faq.md) | is my plan saved? How do I resume, skip, undo or abandon? |
-| [Reference](docs/reference.md) | you want every flag, status and `.plan/` file |
+| [Reference](docs/reference.md) | you want every flag, status and `.plan/` file, or what the usage report holds |
 | [Why staged rollouts](docs/why.md) | you want the problem it solves, when not to use it, and how it compares |
 | [Pairing with superpowers brainstorming](docs/superpowers-brainstorming.md) | you brainstorm designs with the superpowers plugin and want to know what to do with its spec |
 | [Single session or many](docs/single-vs-multi-session.md) | you are deciding between one long session and a staged rollout |

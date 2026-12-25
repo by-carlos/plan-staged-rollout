@@ -43,6 +43,8 @@ status or touching any branch:
 If `origin/<plan-branch>` does not exist, stop — there is no plan to run.
 Confirm `.plan/PLAN.md` and `.plan/LEDGER.md` are present, then read
 `.plan/PLAN.md` whole; read the ledger through its slice (§3), not whole.
+Where a section of `PLAN.md` names a `.plan/protocol-*.md` file, read that file
+when the section's condition is met, before acting on it, and not otherwise.
 
 ## 3. Follow `.plan/PLAN.md`'s operating protocol for your stage
 
@@ -92,7 +94,8 @@ scaffolded before them does not — once each, where the protocol places them:
 
 **A stage in another repository** — its `repo` cell in the stage index
 names a row of `.plan/PLAN.md`'s `## Repositories` — follows that file's
-*A stage in another repository*. Its start, location and PR-link writes go
+*A stage in another repository*, or the file that section names. Its start,
+location and PR-link writes go
 through the plugin's `skills/staged-rollout/scripts/multi_repo.py`, and no
 hand-made worktree stands in for it. So in a cloud session
 (`CLAUDE_CODE_REMOTE` is `true`), or wherever that script is not on this

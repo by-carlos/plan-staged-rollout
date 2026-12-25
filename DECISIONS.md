@@ -345,7 +345,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
 
 ## Running stages
 
-Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `hooks/vscode-offer.tsx`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
+Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-cards.md`, `skills/staged-rollout/references/templates/`, `commands/plan-run-cloud.md`, `commands/plan-run-local.md`, `skills/staged-rollout/scripts/plan_run_local.py`, `hooks/session-start`, `hooks/vscode-offer.tsx`, `skills/staged-rollout/references/remote-driver.md`, `skills/staged-rollout/references/templates/RUNNER.md`, `skills/staged-rollout/references/estimates.md`, `skills/staged-rollout/scripts/estimates.py`, `skills/staged-rollout/scripts/effortlog.py`, `skills/staged-rollout/scripts/ledger_slice.py`, `skills/staged-rollout/scripts/preflight.py`, `skills/staged-rollout/scripts/finish.py`, `skills/staged-rollout/scripts/run_review.py`, `skills/staged-rollout/scripts/critical_paths.py`
 
 - **To the user, a stage is named in words first and its code after it**
   ("the login form stage (S3)"); ledger rows, branches and files keep the bare
@@ -710,7 +710,7 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   construction. Revisit: if a stage starts doing its own review pass.
   Source: #301
 - **A stage reads the ledger through `ledger_slice.py`, copied into each
-  plan as `.plan/ledger_slice.py`; `PLAN.md` stays read whole.** — on a real
+  plan as `.plan/ledger_slice.py`; `PLAN.md` itself is read whole.** — on a real
   plan most of the ledger is other stages' notes blocks. The slice keeps
   everything a stage or its preflight acts on: blocks first and verbatim
   (both a `blocked` row and a `BLOCKED.md` section), the whole status table,
@@ -721,6 +721,25 @@ Paths: `commands/stage-run.md`, `commands/plan-run-cloud.md`, `commands/plan-run
   Splitting the Frozen decisions out of `PLAN.md` was rejected: every stage
   needs them. Revisit: if a stage needs a ledger entry the slice leaves out.
   Source: #341
+- **`PLAN.md` holds only what every stage needs. Recording a block, adding a
+  stage and a stage in another repository live in `.plan/protocol-*.md`
+  files, copied into every plan and never removed; `PLAN.md` keeps each
+  heading with the condition for reading its file.** — a stage re-reads
+  `PLAN.md` on every turn, and most stages never meet those cases. The
+  headings stay so that every pointer by name, and the session-start hook,
+  resolve in old and new plans alike; the files sit in the plan because a
+  cloud run has no plugin. **Existing plans do not migrate**: their `PLAN.md`
+  holds the full text under the same headings and is followed as it is. A new
+  rule goes in `PLAN.md` only when every stage needs it. The `## Repositories`
+  table stays (scripts parse it), and so does the Plan review record (the
+  brief is generated from it). For the same reason `/stage-run` reads its
+  end-of-stage card rules from `references/next-stage-cards.md` at step 7.
+  Rejected: a script that picks which parts to read (one more script, and
+  printed text hits the tool output cap); one file for all the cases (a stage
+  needing one loads the rest); telling the model to skip headings (nothing
+  enforces it); rewriting plans in flight (conflicts with their open stage
+  branches). Revisit: if a stage misses a rule because it did not open the
+  file. Source: #431
 - **A stage runs its preflight as one script call, `preflight.py`, copied
   into each plan as `.plan/preflight.py` beside the `ledger_slice.py` it
   imports. It prints one verdict (`OK`, `REPORT: <lines>` or

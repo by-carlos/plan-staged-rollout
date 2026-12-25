@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "skills" / "staged-rollout" / "scripts"
 PLAN_STAGES = ROOT / "commands" / "plan-stages.md"
 STAGE_RUN = ROOT / "commands" / "stage-run.md"
+CARDS = ROOT / "skills" / "staged-rollout" / "references" / "next-stage-cards.md"
 SKILL = ROOT / "skills" / "staged-rollout" / "SKILL.md"
 
 WHOLE_RUN = "`/plan-staged-rollout:plan-run-local`"
@@ -101,9 +102,16 @@ class BootstrapTest(unittest.TestCase):
 class StageEndTest(unittest.TestCase):
     def setUp(self):
         self.end = step(STAGE_RUN.read_text(encoding="utf-8"), 7, "End announcement")
+        self.cards = CARDS.read_text(encoding="utf-8")
+
+    def test_stage_end_reads_the_cards_file(self):
+        pointer = flat(self.end)
+        self.assertIn("references/next-stage-cards.md", pointer)
+        self.assertIn("*The whole run*", pointer)
+        self.assertIn("- **Desktop-app chips", self.cards)
 
     def test_to_end_announcement_offers_the_whole_run(self):
-        whole = bullet(self.end, "- **The whole run, in a `run: to-end` plan.**")
+        whole = bullet(self.cards, "- **The whole run, in a `run: to-end` plan.**")
         self.assertIn(WHOLE_RUN, whole)
         self.assertIn("next to the next-stage chips", whole)
         self.assertIn("A plan with no `run` entry, or `run: watch`, gets no whole-run offer", whole)
@@ -111,9 +119,9 @@ class StageEndTest(unittest.TestCase):
     def test_without_the_flag_nothing_else_names_the_whole_run(self):
         # Outside the `run: to-end` bullet, the stage announcement never
         # offered plan-run-local, so a plan with no `run` entry still does not.
-        whole = bullet(self.end, "- **The whole run, in a `run: to-end` plan.**")
-        rest = flat(self.end).replace(whole, "")
-        self.assertNotIn("plan-run-local`", rest)
+        whole = bullet(self.cards, "- **The whole run, in a `run: to-end` plan.**")
+        rest = flat(self.end) + flat(self.cards).replace(whole, "")
+        self.assertNotIn("plan-run-local`", rest.replace("`/plan-run-local` follow", ""))
 
 
 class SkillTest(unittest.TestCase):

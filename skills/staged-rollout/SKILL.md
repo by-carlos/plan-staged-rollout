@@ -13,7 +13,8 @@ place; progress is a glanceable ledger, not a transcript.
 
 The file formats are in `references/templates/` (`PLAN.md`, `LEDGER.md`,
 `stage-N.md`, `stage-f-review.md`, `stage-decision-carry.md`, `README.md`, `RUNNER.md`,
-`BRIEF.md`, `PARKED.md`, `parked-analysis.md`) — copy those
+`BRIEF.md`, `PARKED.md`, `parked-analysis.md`, and the three `protocol-*.md`
+files `PLAN.md` sends a stage to only when it needs them) — copy those
 verbatim for structure, then fill every `<placeholder>` when scaffolding.
 `RUNNER.md` is the stage-runner contract scaffolded into each plan so any
 session — cloud included, where this plugin does not load — can run a stage
@@ -79,8 +80,11 @@ context a long session would carry).
 2. **Session-per-stage = free context control.** The primary token-control
    mechanism isn't subagents or clever prompting — it's that each stage is small
    and runs in its own fresh session. Cost per stage is flat
-   (`O(PLAN.md + stage file + ledger table)`), no matter how many stages came
-   before. No compaction spiral.
+   (`O(PLAN.md + stage file + ledger slice)`), no matter how many stages came
+   before. `PLAN.md` holds only what every stage needs; the rules for recording
+   a block, adding a stage and working in another repository sit in
+   `.plan/protocol-*.md` files, read only by the stage that meets the
+   condition. No compaction spiral.
 3. **The ledger is the resume point *and* the memory.** `LEDGER.md` holds
    per-stage status plus as-built notes, so "where were we?" is a 10-line table,
    and a later stage can catch a regression an earlier one introduced because the
@@ -507,8 +511,8 @@ out as method, not just vocabulary:
   an approval) is best written as a **runbook**: produce exact step-by-step
   instructions plus the verification check, mark the stage `blocked`/`doing`, and
   let the human complete it. Never fake progress past a gate. **Where that
-  record is committed** is settled once, in the template `PLAN.md`'s operating
-  protocol under *Recording a block* — on the plan branch directly when the
+  record is committed** is settled once, in the template
+  `protocol-block.md`, which `PLAN.md`'s *Recording a block* points to — on the plan branch directly when the
   block predates the stage branch, and on the stage branch plus a
   `.plan/BLOCKED.md` section on the plan branch once it exists. That is the
   single source of truth for the rule. Neither this skill nor `/stage-run`
@@ -518,8 +522,8 @@ out as method, not just vocabulary:
   that it needs a resource only the local machine has. Same `blocked` state,
   same commit rule, but the one-line reason is the literal token
   `needs-local` rather than free text, so an orchestrator's report can
-  say "re-run this stage locally" instead of a generic failure (`PLAN.md`,
-  *Recording a block*, "The discovered case").
+  say "re-run this stage locally" instead of a generic failure
+  (`protocol-block.md`, "The discovered case").
 - **Unattended, a stage question that has no declared default becomes
   `blocked`.** A `gate: human`, `gate: local` or `gate: live` stage found
   running unattended is the plainest case: it is not started. Mark the stage `blocked` with a runbook stating the question
@@ -900,7 +904,7 @@ that repository's `origin/plan-<slug>`, its worktree at
 ledger writes are committed directly on the home `plan-<slug>`, and the home
 ledger's `## Stage locations` records where it lives. The shared
 `scripts/multi_repo.py` does the start and keeps that record. The template
-`PLAN.md`'s *A stage in another repository* has the full rule, and
+`protocol-other-repository.md` has the full rule, and
 `/plan-close` opens one plan→default PR per repository it touched, home last.
 
 ### Worktree-per-stage
@@ -994,7 +998,7 @@ as parked work). Before that choice the session shows the stage's `Impact:`
 (Required, Worthwhile now or Can be deferred) and `Cost:` (the top of its
 estimate range; undoing it later is extra). Both are for the user and never
 reach the referee. The user always decides; a session running unattended
-never adds a stage at all. The template `PLAN.md`'s *Adding a stage* defines
+never adds a stage at all. The template `protocol-add-stage.md` defines
 the inputs, the record line in the ledger and each verdict's handling, and
 the session-start hook points every session of a plan that carries that
 section at it.

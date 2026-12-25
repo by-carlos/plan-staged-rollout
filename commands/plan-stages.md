@@ -640,7 +640,8 @@ also gets that list approved there, in a turn of its own.
    **Other repositories — the `repos` table (multi-repository plans only).**
    When decomposition sends a stage to a repository other than this (home)
    one, `PLAN.md` gets a `## Repositories` table (`repo | url | final-merge`,
-   format in the template) listing the OTHER repositories in closing order —
+   format in the template's `protocol-other-repository.md`) listing the OTHER
+   repositories in closing order —
    home is never a row and always closes last — and each such stage's
    trailing `repo` index cell names its row. A plan touching only home has no
    table and an empty `repo` column, and every step below is skipped. For
@@ -742,8 +743,11 @@ also gets that list approved there, in a turn of its own.
    copies there as its templates — **except `BRIEF.md` and, in `PLAN.md`,
    Plan review and What this plan needs from you, which it leaves untouched**
    (steps 7 and 8 own them), and
-   `parked-analysis.md`, the final review's analysis brief, kept exactly as
-   copied; in `PARKED.md` it fills only the slug in the title:
+   `parked-analysis.md`, the final review's analysis brief, and the three
+   `protocol-*.md` files, the parts of the protocol a stage opens only when
+   `PLAN.md` says to, all kept exactly as copied, their `<slug>` and `<N>`
+   included, and never removed, whatever the plan needs today;
+   in `PARKED.md` it fills only the slug in the title:
    `stage-N.md` **once per stage**, each
    written as `stage-<N>-<slug>.md`, then the `.plan/stage-N.md` copy
    removed; and `stage-f-review.md` **once**, filled in place under the same
@@ -978,7 +982,8 @@ also gets that list approved there, in a turn of its own.
     the fresh-session prompt **"run stage \<N> of the plan"** or the explicit
     command **`/plan-staged-rollout:stage-run <N>`**, with its recommended
     `model`, `effort` and `gate` from the stage index; and, in the desktop
-    app, one card per stage by following `commands/stage-run.md` step 7,
+    app, one card per stage by following
+    `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/next-stage-cards.md`,
     *Desktop-app chips*, as written — `spawn_task` or `start_session`,
     whichever this session has, under the same conditions and with the same
     fields. Read that bullet's "what the finished stage left behind" as "what
@@ -1001,8 +1006,8 @@ also gets that list approved there, in a turn of its own.
       after it, because the run stops in front of that stage. The cloud
       runner is not offered: it does not run a plan to the end. In the VS
       Code extension, which has no cards, also offer the **Run to the end**
-      button, by following `commands/stage-run.md` step 7, *In the VS Code
-      extension*, as written.
+      button, by following `next-stage-cards.md`, *In the VS Code extension*,
+      as written.
     - **No `run` entry, or `run: watch` — today's wording, unchanged.** Offer
       the whole plan in one line: to run
       every remaining stage without starting each one,

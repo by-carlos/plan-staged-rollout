@@ -160,15 +160,7 @@ names one OTHER repository a stage changes. Home is never listed here — its
 |---|---|---|
 | <name> | <remote URL, no `user:token@`> | <merge \| squash \| squash-rule \| unchecked> |
 
-`repo` = the folder name of that repository's clone beside the home clone
-(`../<name>`): one safe path segment — letters, digits, `.`, `_` and `-`,
-not starting with `-` or `.`, never `/`, `\`, `:` or `..`. `url` identifies
-the repository (compared with the clone's `origin`); it is never a push target
-on its own, and a URL carrying userinfo is rejected. `final-merge` is that
-repository's own lookup, with the same values as the plan flag. Row order is
-the closing order; home always closes last. An empty or absent table is a
-single-repository plan. The shared parser and validator is the `staged-rollout`
-skill's `scripts/multi_repo.py`.
+What each column holds: `.plan/protocol-other-repository.md`.
 
 ## Stage index & dependencies
 
@@ -307,101 +299,35 @@ their own column. A stored copy is what drifts; the graph is the truth.
 
 ### Concurrent stages (when the set fans out)
 
-Running two stages at once changes nothing about the git model: still one
-branch per stage, one PR per branch, one stage per session. It adds one
-structural fact and four rules about timing.
+Running two stages at once changes nothing about the git model: one worktree,
+one branch and one PR per stage, one stage per session. The steps carry the
+timing rules: a sibling's stage branch is expected state, not drift (preflight
+step 0.5); stage PRs merge one at a time, and whoever merges second re-syncs
+and re-verifies first (finish step 4); the `done` write can race (finish
+step 5).
 
-- **Separate working trees are what make concurrency physical.** Each stage
-  runs in its own worktree, so two sessions never contend for `HEAD` and
-  neither can see the other's uncommitted work. The rules below are about
-  what happens when their *branches* meet at the plan branch.
-- **A sibling's stage branch is expected state, not drift.** Two stage
-  branches cut from the same plan-branch tip is exactly what a fan-out looks
-  like. Preflight step 0.5 classifies by whose stage the mismatch belongs to:
-  drift on the stage *this* session is about to run still stops it, while
-  another stage's in-flight branch is reported and stepped over.
-- **The plan branch is the serialization point.** Parallel stage PRs merge
-  **one at a time, first come first served** — there is no queue to manage.
-  Whoever merges second re-syncs first (finish step 4): merge the plan branch
-  *into* the stage branch, resolve there, and re-run the acceptance checks. A
-  PR GitHub calls "mergeable" only means no textual conflict — not that this
-  stage still passes after the sibling's change landed.
-- **Shared write territory is a `depends` edge.** Two stages with no logical
-  relationship can still write the same files, and `Depends` is the only place
-  that can express it — so express it there and let the wave structure narrow
-  accordingly. There is deliberately **no** separate "territory" field: a
-  second place to record the same constraint is a second thing to drift. If
-  the overlap is small and genuinely order-independent, leaving both stages in
-  one wave is a legitimate choice, and the re-sync-and-re-verify rule above is
-  the net that catches it.
-- **The `done` ledger write can race.** It is a direct commit on the plan
-  branch (finish step 5), so two sessions finishing minutes apart collide
-  there. Finish step 5 says how: edit after the fast-forward, replay on
-  rejection, never force-push the plan branch.
+**Shared write territory is a `depends` edge.** Two stages with no logical
+relationship can still write the same files; express that in `Depends`, the
+only place for it, and let the wave structure narrow. When the overlap is
+small and genuinely order-independent, one wave is a legitimate choice, and
+the re-sync-and-re-verify rule catches what it breaks.
 
 ### Adding a stage — the scope referee
 
-A plan may grow; it should not quietly become a different plan. Every stage
-added after the scaffold commit — by a stage session, by the final review's
-`Fix:` stages, or by hand mid-plan — passes the **scope referee** first.
-Nothing else triggers it: amending a decision, rewording a stage or skipping
-one never does, so most sessions never meet it.
-
-1. **Ask the referee before writing the new row.** Dispatch a fresh subagent
-   (Sonnet-class) with exactly these inputs and nothing from this session's
-   conversation — its value is that it has no stake in the work so far:
-   - `## Requirements` › **Outcome** and **Out of scope**, verbatim;
-   - the stage being added: its name, and one line on why it is needed;
-   - every `Added by` line already in `LEDGER.md`'s notes blocks.
-
-   With no subagent tool, judge it in this session against the same inputs
-   only, and say so. The referee returns one verdict and one line of reason:
-   - **grows** — the stage serves the Outcome. Add it.
-   - **losing shape** — it serves the Outcome, but together with the earlier
-     additions it reads as unplanned growth: several additions chasing one
-     problem, or additions with no common thread. Add it, and tell the user
-     in one line, naming the pattern and suggesting a re-plan of the
-     remaining stages. Nothing waits for an answer.
-   - **different plan** — it no longer serves the Outcome, or crosses Out of
-     scope: a review that starts implementing, a proof of concept turning
-     into the production build, a change in what is being built. **Stop
-     before writing anything** and show the Outcome, the stage, the reason
-     and these two lines, which you write yourself after the verdict is in:
-     - `Impact:` the first of these that applies, with its reason —
-       **Required** (a later stage or a Done check cannot be completed
-       without it; name which), **Worthwhile now** (nothing depends on it,
-       but doing it later would cost clearly more; say why) or **Can be
-       deferred** (neither).
-     - `Cost:` the top of the stage's estimate range, judged the same way as
-       any stage estimate, and that undoing it later is extra.
-
-     Both lines are for the user only: never give them to the referee, and
-     never write the impact label into `LEDGER.md`, which the referee reads
-     from. Then offer four choices. The user decides.
-     - **carry on** — add it as asked: its row in the stage index, its row in
-       `LEDGER.md`, its stage file and its record line (step 2).
-     - **re-plan** — amend `## Requirements` to the new direction with the
-       user, then add it as above and renumber.
-     - **close this plan** as a milestone — add no stage here: mark the
-       remaining stages `skipped` in `LEDGER.md` with the reason, run `SF`
-       and closeout, and bootstrap a new plan for the new direction.
-     - **leave it out** — add no stage: record the work as parked work
-       (*Scope discipline*, step 6) for the stage that asked for it, or for
-       `SF` when a person was adding it by hand; it reaches `.plan/PARKED.md`
-       at that stage's finish.
-2. **Record each added stage** as the first line of its notes block in
-   `LEDGER.md`: `Added by <S<N> | hand> — <why> — referee: <verdict>`, plus
-   ` → <choice>` after a **different plan** answer. A recorded line settles
-   that stage: it is never refereed again, including on a redo.
-3. **Unattended, no stage is added.** The work is recorded as parked work
-   (*Scope discipline*, step 6), which reaches `.plan/PARKED.md` where the
-   final review finds it; the referee runs when a person later adds it.
+A plan may grow; it should not quietly become a different plan. **Before
+adding a stage after the scaffold commit** — from a stage session, as one of
+the final review's `Fix:` stages, or by hand — **read
+`.plan/protocol-add-stage.md` and pass its scope referee first.** Nothing else
+triggers it: amending a decision, rewording a stage or skipping one never
+does. Unattended, no stage is added: the work is parked (*Scope discipline*,
+step 6).
 
 ## Operating protocol (every stage session)
 
 A stage whose `repo` cell names a row of `## Repositories` runs these steps
-with the changes in *A stage in another repository*, below. Every other stage
-— and every stage of a plan without that section — follows them as written.
+with the changes *A stage in another repository*, below, points to. Every
+other stage — and every stage of a plan without that section — follows them
+as written.
 
 0. **Preflight & sync (required):** run this before reading any status or
    touching any branch. The ledger is canonical but may only be trusted
@@ -585,6 +511,13 @@ with the changes in *A stage in another repository*, below. Every other stage
    The decision-carry stage, when the plan has one, also reads the whole
    `LEDGER.md`, because amendments to frozen decisions can sit in any stage's
    notes.)
+
+   **Protocol files.** A section of this file that names a
+   `.plan/protocol-*.md` file holds only the condition for reading it. Read
+   that file, whole, when its condition is met and before acting on it;
+   otherwise leave it unread, because most stages never need one. If it is
+   missing, read the copy in the `staged-rollout` skill's
+   `references/templates/`; with neither, stop and say which file is missing.
 
    **Ledger slice.** From the repository root, run `python3
    .plan/ledger_slice.py --stage <id>` (`python` where that is the
@@ -996,161 +929,16 @@ with the changes in *A stage in another repository*, below. Every other stage
 
 ### A stage in another repository
 
-Only for a stage whose `repo` cell names a row of `## Repositories` —
-repository X below, its clone `../<name>` beside this (home) clone. The steps
-above apply except where this section changes them. `multi_repo.py` is the
-`staged-rollout` skill's `scripts/multi_repo.py`; every call runs from the
-home clone with `--home . --slug <slug> --stage <id>`, prints JSON, and on a
-problem exits 1 with a `multi-repo: STOP · <reason>` line. A STOP is a stop:
-report the line as it stands. Unattended, record it as a block (below).
-
-- **What lives where.** The plan, the ledger and every `.plan/` write stay in
-  the home clone on `plan-<slug>`. The stage's code lives in X: its branch
-  `plan-<slug>-s<N>` (`-redo-<K>` for a redo) is cut from X's
-  `origin/plan-<slug>`, its worktree is `../<name>-<slug>-s<N>` made from
-  `../<name>`, and its PR targets X's `plan-<slug>`. Only bootstrap creates
-  X's `plan-<slug>` or adds a `## Repositories` row; a stage never does
-  either. The `## Stage locations` section of `LEDGER.md` records, for each
-  such stage, its repository, branch and PR (`—` while in flight); only
-  `multi_repo.py` writes it.
-- **The session stays in the home clone.** It works in X's worktree by
-  absolute path (`git -C <worktree> …`) and makes its ledger writes in the
-  home clone. Preflight step 0.4's rule that a resumed stage runs inside its
-  worktree does not apply to this stage.
-- **Every ledger write is a direct commit on the home `plan-<slug>`**,
-  pushed at once with the `done` write's race handling (finish step 5): the
-  start record, the PR link, the Acceptance evidence, `Actuals:` and
-  `Artifacts check:` lines, the row update, any frozen-decision amendment,
-  `done`, and blocks. The stage branch in X carries only X's code; nothing in
-  X's history touches `.plan/`.
-- **Preflight step 0.5 (reconcile).** For each stage in another repository,
-  `multi_repo.py pr-state` gives its location and, when a PR is recorded, the
-  PR's `state` and `merged` after checking it is X's PR from the stage branch
-  into X's `plan-<slug>`. Read the buckets from that: a `doing` row whose PR
-  is `merged` heals to `done`; a `done` row whose PR is not merged is drift;
-  this session's own `todo` stage with a branch already (a record, or
-  `pr-state` naming a branch) is the crashed-attempt case; another stage's
-  branch with no merged PR is a live sibling. A STOP — no clone, a mismatched
-  `origin`, a PR on another base, or a PR lookup that failed — is drift: it
-  is never read as merged or not merged. Reconcile X's worktrees from
-  `git -C ../<name> worktree list --porcelain`, only branches matching
-  `plan-<slug>-s*`, by the same rule.
-- **Step 1 (read scope).** The stage file's `## Artifacts` paths are paths in
-  X. *Decisions in force* reads X's `DECISIONS.md` (at X's root, and in an
-  artifact's parent folders in X) when it exists. Home's decisions document
-  covers only home paths.
-- **Step 3 (dependency gate).** A `depends` stage in another repository is
-  merged when `multi_repo.py pr-state --stage <its id>` reports
-  `merged: true`; no recorded PR, or a STOP, fails the gate. A home
-  dependency is checked as written. Because the stage branch is cut from X's
-  freshly fetched `origin/plan-<slug>`, a dependency merged there is in it.
-- **Step 4 (branch and worktree).** Run `multi_repo.py start` (`--redo <K>`
-  for a redo) — never `git worktree add` by hand or the harness's own
-  mechanism, so the record and the worktree cannot disagree. It checks the
-  clone is there, is a git repository and has an `origin` matching the row's
-  `url`; fetches X; stops when X's local `plan-<slug>` has diverged from
-  `origin/plan-<slug>`; cuts the branch (or resumes the one the stage
-  already has, local or on origin, with its worktree); and writes the stage's
-  `## Stage locations` row. Its JSON names `worktree`, `branch` and `base`.
-  Commit `.plan/LEDGER.md` on the home `plan-<slug>`
-  (`chore(plan): S<N> starts in <name>`) and push.
-- **Finish steps 1–3.** Run the Acceptance checks in X's worktree. When S0's
-  *Starting state* has a block for X, compare against that block. Run the
-  Artifacts check from X's worktree with the home stage file:
-  `python3 <skill>/scripts/artifacts_check.py --stage-file <home
-  clone>/.plan/<stage file> --base origin/plan-<slug>`, where `<skill>` is
-  the `staged-rollout` skill's folder; the base is X's. Write the evidence,
-  the row update and any frozen-decision amendment in the home clone, and
-  commit them there; step 3's search for an old value runs there too.
-- **Finish step 4.** Commit and push X's code from X's worktree. Open the PR
-  into X's `plan-<slug>` with the adapter's `--repo <owner/name>` taken from
-  the row's `url`. Then run `multi_repo.py record-pr --pr <url>`, and commit
-  and push the ledger at home. The merge offer, `merge: auto` and the sibling
-  re-sync check all run in X, against X's `origin/plan-<slug>`; when
-  `PSR_DRIVER_MERGES` is set, the driver merges X's PR too, and only the one
-  the ledger records. A stage with
-  nothing to commit in X has no PR to open. It stops: attended, ask whether
-  its `repo` cell is right; unattended, record a block.
-- **Finish step 5.** The fast-forward, the estimates check and the `done`
-  write happen in the home clone, as written. Teardown runs on X:
-  `git -C ../<name> worktree remove ../<name>-<slug>-s<N>`, then
-  `git -C ../<name> branch -D plan-<slug>-s<N>`, under the same
-  leave-anything-unsure rule. The `## Stage locations` row stays.
-- **Recording a block.** Use the before-the-stage-branch-exists case even
-  when X's stage branch exists. The row and runbook go directly on the home
-  `plan-<slug>`, because no stage branch ever edits the home ledger.
-  `.plan/BLOCKED.md` is not needed for such a stage. A stage PR already open
-  in X stays open and unmerged.
-- **Starting state.** In a plan that changes existing code, S0's *Starting
-  state* holds one block per repository a stage changes, home first. Each
-  block has its own `Commit:` line, from that repository's
-  `origin/plan-<slug>`, and is run in that repository's clone.
+**Before step 0 of a stage whose `repo` cell names a row of
+`## Repositories`, read `.plan/protocol-other-repository.md`.** It changes
+the preflight, the dependency gate, the branch and worktree, every ledger
+write and the whole finish. No other stage needs it.
 
 ### Recording a block (wherever it happens)
 
-A `blocked` record is only worth writing if the next reader — a person, or an
-unattended runner — can find it **without waiting for a merge**. Where the
-session commits it depends on one thing and nothing else: whether this stage's
-branch exists yet.
-
-- **Before the stage branch exists** — preflight, the weight check (step 2),
-  the `gate: human` backstop, the dependency gate (step 3). This session is in
-  the clone, on the plan branch, and no stage branch can be holding unmerged
-  edits to this stage's row. Set the row `blocked` in `LEDGER.md`, write the
-  runbook in its notes block, and commit that **directly on the plan branch,
-  then push** — the same write as the `done` edit of finish step 5, with the
-  same race handling: edit after the fast-forward, touch only your own row,
-  replay on a rejected push, never force-push.
-- **After the stage branch exists** — any block from step 4 onwards, including
-  a mid-stage question the frozen decisions don't settle. The row and its notes
-  may already carry this stage's own committed evidence on the stage branch, so
-  the plan branch must not be edited into conflict with it. Two writes, in this
-  order:
-  1. **In the worktree, on the stage branch:** set the row `blocked`, write the
-     full runbook in the stage's notes block, commit, push, and **open the
-     stage PR** into `plan-<slug>` (compulsory at finish step 4 in every case)
-     so the runbook is reviewable there. Never merge it — a blocked stage is
-     not a finished one, and `merge: auto` does not reach it.
-  2. **In the clone, on the plan branch:** append a `### S<N>` section to
-     `.plan/BLOCKED.md` — **never** the ledger row — carrying one line on what
-     is being waited for, the stage branch name, and the stage PR's URL. Commit
-     and push it. Point at the PR for the detail rather than restating the
-     runbook: a copy is what drifts.
-
-  Leave the plan branch's ledger row reading `doing`. It becomes `blocked`
-  there only once the stage PR is merged, and that is a person's call.
-
-**The discovered case — `needs-local`.** `gate: local` (Stage index &
-dependencies, above) covers a local-resource need known at authoring time. A
-stage can also discover this *mid-run*, with nothing declared up front — a
-credential that turns out to live only on this machine, a host only reachable
-from a LAN this session isn't on, a locally-installed toolchain the session
-doesn't have. Record it exactly like any other block above — same two cases
-by whether the stage branch exists yet, same commit points — but write the
-one-line reason as the literal token `needs-local`: in the row's `Result`
-cell for the before-the-branch case, or as the first line of the
-`.plan/BLOCKED.md` section's body for the after-the-branch case. That literal
-token is what lets an unattended runner's report say "re-run this stage
-locally" instead of a bare failure the next reader has to diagnose from
-scratch. The full runbook — what exactly is missing and how to get it — still
-goes in the notes block or the stage PR, same as any other block; `needs-local`
-is a machine-readable tag, not a substitute for it.
-
-**Not every unattended stop is a block.** A stage that did its work and stopped
-only because `merge: manual` withheld the merge — or because a required check
-was red — is not `blocked`: it leaves the row `doing` with its PR open, exactly
-as finish step 4 says, and writes nothing here. This record is for a question
-or a gate the stage cannot get past at all.
-
-**Why the sibling file and not the row.** `.plan/BLOCKED.md` is the one file no
-stage branch ever edits, so a write to it on the plan branch cannot contend
-with the stage branch's own ledger edits. Writing the block into `LEDGER.md` on
-the plan branch instead would diverge from the stage branch's unmerged commit
-and leave that stage's own PR unmergeable — the runbook would be naming a merge
-its own write had just made impossible.
-
-**Both readers see it.** Preflight step 0.5 reads `.plan/BLOCKED.md` alongside
-the ledger, and an unattended runner treats any stage id with a `### S<N>`
-section there as `blocked` and never retries it, whatever the `LEDGER.md` row
-still reads. Nothing clears a section automatically: delete that stage's
-section by hand once the stage is resolved — its PR merged, or its row `done`.
+**Before writing any `blocked` record, read `.plan/protocol-block.md`**: it
+says which branch and which file take the record, and that depends on whether
+this stage's branch exists yet. Never guess it: a block recorded in the wrong
+place is one nobody sees, or one that makes the stage's own PR unmergeable. A
+stage that did its work and stopped only because the merge was withheld or a
+check was red is not `blocked`: its row stays `doing` with the PR open.

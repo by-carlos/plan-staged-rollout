@@ -8,6 +8,15 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`/work-nightshift` waits for the 5-hour limit to reset.** It used to end the
+  run there. Between two issues it now sleeps until the reset and goes on. The
+  weekly limit, an unknown reset or one more than `CLAUDE_STAGE_MAX_WAIT_HOURS`
+  away still stops it.
+
 ## [0.34.0] - 2026-12-25
 
 ### Changed

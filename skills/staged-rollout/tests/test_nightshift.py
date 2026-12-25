@@ -16,6 +16,7 @@ import io
 import json
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -139,6 +140,29 @@ class Usage(unittest.TestCase):
     def test_a_setting_only_makes_them_stricter(self):
         self.assertFalse(self.verdict(50, limits={"five_hour": 50}))
         self.assertFalse(self.verdict(85, limits={"five_hour": 99}))
+
+    def test_only_the_5_hour_limit_is_waited_for(self):
+        def reset(five, weekly, resets=2000.0, limits=None):
+            readings = {"five_hour": {"percent": five, "resets_at": resets},
+                        "weekly": {"percent": weekly, "resets_at": 9000.0}}
+            return ns.usage_wait(readings, limits or {}, 1000.0, {})
+
+        self.assertEqual(reset(85, 10), 2000.0)
+        self.assertEqual(reset(50, 10, limits={"five_hour": 50}), 2000.0)
+        self.assertIsNone(reset(10, 10))                     # nothing holds
+        self.assertIsNone(reset(85, 90))                     # the weekly limit holds too
+        self.assertIsNone(reset(10, 90))
+        self.assertIsNone(reset(85, 10, resets=None))        # no reset time
+        self.assertIsNone(reset(85, 10, resets=10**6))       # longer than the longest wait
+
+    def test_a_wait_says_how(self):
+        later = str(time.time() + 600)
+        with mock.patch.dict("os.environ", clear=True):
+            code, out = quiet(ns.main, ["usage", "--usage-5h", "85", "--resets-5h", later])
+        self.assertEqual(code, 4)
+        self.assertIn("usage_limits.py", out)
+        self.assertIn(" wait --until ", out)
+        self.assertIn(" --for 540", out)
 
     def test_exit_codes(self):
         with mock.patch.dict("os.environ"):

@@ -23,11 +23,12 @@ use outside the run still counts in it, so it errs high.
 Run as a command, it waits for a reset, so a desktop stage can sleep in a
 background command and resume when it returns:
 
-  python3 usage_limits.py wait --until T
+  python3 usage_limits.py wait --until T [--for SECONDS]
 
-T is ISO 8601 or epoch seconds. Exit codes: 0 the reset (plus
-RESET_MARGIN_SECONDS) has passed; 2 T cannot be read or is further away than
-CLAUDE_STAGE_MAX_WAIT_HOURS.
+T is ISO 8601 or epoch seconds. `--for` sleeps at most that long, for a caller
+that must wait in pieces. Exit codes: 0 the reset (plus RESET_MARGIN_SECONDS)
+has passed; 2 T cannot be read or is further away than
+CLAUDE_STAGE_MAX_WAIT_HOURS; 3 the `--for` piece ended before the reset.
 """
 
 from __future__ import annotations
@@ -233,6 +234,8 @@ def main(argv: list[str] | None = None, clock=time.time, sleep=time.sleep) -> in
     wait = sub.add_parser("wait", help="sleep until a usage window has reset")
     wait.add_argument("--until", required=True, metavar="TIME",
                       help="the reset: ISO 8601 or epoch seconds")
+    wait.add_argument("--for", dest="piece", type=float, metavar="SECONDS",
+                      help="sleep at most this long")
     args = parser.parse_args(argv)
     try:
         resets_at = parse_time(args.until)
@@ -245,8 +248,12 @@ def main(argv: list[str] | None = None, clock=time.time, sleep=time.sleep) -> in
               f"{longest / 3600:g} hours away (CLAUDE_STAGE_MAX_WAIT_HOURS)", file=sys.stderr)
         return 2
     until = resets_at + RESET_MARGIN_SECONDS
-    while (left := until - clock()) > 0:
+    stop = until if args.piece is None else min(until, clock() + args.piece)
+    while (left := stop - clock()) > 0:
         sleep(min(WAIT_STEP_SECONDS, left))
+    if clock() < until:
+        print(f"still waiting: {(until - clock()) / 60:.0f} minutes left")
+        return 3
     print("usage reset reached")
     return 0
 

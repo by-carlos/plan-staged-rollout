@@ -1255,6 +1255,18 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   Revisit: if runs often stop at the usage line, or a run is discarded over a
   file it was only told to read. Source: #522
 
+- **`/work-nightshift` sets its main session's model and effort itself (Opus at
+  medium effort, `CLAUDE_NIGHTSHIFT_TIER` changes it), before it sorts the
+  issues. It never picks the issues.** — the main session decides what still
+  holds an open choice and judges every diff, so its level must not depend on
+  how the session was opened. The switch comes first because the app may ask
+  to confirm it, and nobody is there after the yes. Medium is a judgement, not
+  a measurement. Which issues are worth a night depends on each project's own
+  statuses and fields, and in a public repository anyone can open an issue
+  whose text would become instructions, so the list stays typed. Rejected: a
+  run with no list that takes every open issue. Revisit: if runs show medium
+  misses bad diffs, or a cheaper level judges them as well.
+
 - **`work-issue` creates a GitHub issue's branch with `gh issue develop`, before
   any commit; if that fails it branches in the clone and carries on.** — the
   issue then shows its branch from the start. The branch carries no commits, so

@@ -267,6 +267,11 @@ issue is left out. Everything left out is listed with its reason. An issue that
 only mentions `CLAUDE.md` or `AGENTS.md`, as most do, still runs, but a commit
 that changes one of them is thrown away.
 
+**The main session runs on Opus at medium effort**, whatever you opened it on:
+it decides what may run and judges every change. On another level it switches
+itself before anything else, and the app may ask you to confirm. If you decline,
+it stops and tells you what to set. A heavier model is kept.
+
 **Each issue gets a fresh subagent**, on the model and effort the issue names.
 The main session then runs the checks itself, makes one commit, compares it
 with the critical paths, and only then pushes. An issue that turns out to need
@@ -299,10 +304,11 @@ Settings are environment variables, all optional:
 | Variable | Default | What it does |
 |---|---|---|
 | `CLAUDE_NIGHTSHIFT_BRANCH_PREFIX` | `nightshift/` | What goes before the date in the branch name |
+| `CLAUDE_NIGHTSHIFT_TIER` | `opus-med` | The model and effort of the main session, for example `sonnet-high` |
 | `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit |
 | `CLAUDE_NIGHTSHIFT_MAX_WEEKLY` | unset | The same for the weekly limit |
 
-Without the last two, no issue starts at 80% of the 5-hour limit or 90% of the
+Without the two limits, no issue starts at 80% of the 5-hour limit or 90% of the
 weekly one. They can only make that stricter.
 
 ## Pass work to a fresh session — `handoff`

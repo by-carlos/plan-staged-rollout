@@ -3,7 +3,7 @@
 The one procedure every weight check in this plugin uses when the session it
 runs in is on the wrong model or effort: `/stage-run`'s weight check,
 `/plan-stages`' weight gate, `/plan-run-local`'s opening notice and
-`work-issue`'s model check. Each caller decides **whether** there is a
+`work-issue`'s and `work-nightshift`'s model checks. Each caller decides **whether** there is a
 mismatch and **what** the session should be on; this file says how the
 session offers to fix it in place. The `RUNNER.md` template carries a compact
 copy of the same steps, because a plan must run with no plugin installed.
@@ -33,8 +33,8 @@ A caller whose check only advises (the `/plan-run-local` notice) may add one
 more option between the two, such as "Run on \<current model> / \<effort>",
 and says so where it calls this file.
 
-**A caller that skips the ask** (`work-issue`'s model check and
-`/stage-run`'s weight check, with the `PLAN.md` template's copy) has no
+**A caller that skips the ask** (`work-issue`'s and `work-nightshift`'s
+model checks and `/stage-run`'s weight check, with the `PLAN.md` template's copy) has no
 alternative to offer but its stop, so the app's own confirmations are the
 question: asking first would cost the person one more click for the same
 decision. It writes one plain line instead, naming what will switch and

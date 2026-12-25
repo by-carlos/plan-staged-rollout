@@ -60,6 +60,29 @@ After it, fix the call once; if it fails again, stop the run (section 4).
 
 ## 1. Before the run
 
+**First, this session's model and effort.** The main session decides which
+issues still hold an open choice, judges every diff and commits it, so the run
+sets its own level, Opus at medium effort, instead of taking whatever the
+session was opened on. Each issue's subagent still runs on the level its issue
+names.
+
+`python3 "${CLAUDE_PLUGIN_ROOT}/tickets/scripts/work_core.py" weight-check --tier "${CLAUDE_NIGHTSHIFT_TIER:-opus-med}" --model-id "<this session's model ID, from the system prompt>" --effort "$CLAUDE_EFFORT"`
+
+Where its `line` says "ticket", read "run". Act on its `status`:
+
+- `match`: go on. A heavier model is a match and is kept.
+- `mismatch`: say in one plain line what will switch and why, then switch in
+  place as
+  `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/self-switch.md` says
+  for a caller that skips the ask, and run the check again. The app may ask to
+  confirm: this is before the yes, while somebody is there. Still a mismatch:
+  stop on the manual line of that file's fallback. A **go** (or **.**) then
+  starts this section again with the same issues; it never overrides the check.
+- `ask`: the setting or this session's model is not a known one. Say which and
+  stop.
+
+Then:
+
 1. **Sort the issues:** `night triage <issues> --project-dir .`. It lists what
    runs alone, in blocker order, and what is left out with the reason. Ask
    nothing about an issue that is left out.
@@ -241,6 +264,7 @@ Optional environment variables; without them the run uses neutral defaults.
 | Variable | Default | What it does |
 |---|---|---|
 | `CLAUDE_NIGHTSHIFT_BRANCH_PREFIX` | `nightshift/` | What goes before the date in the branch name |
+| `CLAUDE_NIGHTSHIFT_TIER` | `opus-med` | The model and effort of the main session, written as an issue's tier is |
 | `CLAUDE_NIGHTSHIFT_MAX_5H` | unset | Start no issue at or above this percentage of the 5-hour limit |
 | `CLAUDE_NIGHTSHIFT_MAX_WEEKLY` | unset | The same for the weekly limit |
 

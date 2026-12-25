@@ -8,6 +8,17 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **`/work-nightshift` chooses the model and effort of its own session.** It ran
+  on whatever the session was opened with, although that session decides which
+  issues may run and judges every change. It now switches itself to Opus at
+  medium effort before anything else, and stops if you decline. A heavier model
+  is kept, and each issue still runs on the level it names. Set
+  `CLAUDE_NIGHTSHIFT_TIER` for another level.
+
 ## [0.33.0] - 2026-12-25
 
 ### Fixed

@@ -258,7 +258,8 @@ shows you the plan and asks one question. It starts only when you type the
 command, and works only the issues you type after it, never ones mentioned in
 the conversation. After your yes it works the issues one
 after the other on one branch, `nightshift/<date>`, and leaves **one pull
-request**. It never merges and never writes to an issue.
+request**. The run never merges and never writes to an issue;
+[a review the next morning](#the-morning-after) asks you about the merge.
 
 **An issue runs alone when** it is open, has an **AI prompt** with no choice
 left open, is not labelled `needs:user`, waits on nothing outside the list, and
@@ -300,9 +301,38 @@ first line says why. A finished run writes the changelog and marks it ready for 
 - **Trust in the issues.** Their text becomes instructions to an unattended
   session. The list marks an issue somebody else wrote: read it before the yes.
 
-**Before you merge,** look at the work as you would at a stranger's. To drop an
-issue, take its commit out *and* delete its `Closes #N` line, or merging closes
-it anyway. A merge commit keeps one commit per issue; a squash folds them.
+### The morning after
+
+In a **fresh session**, because the one that did the work judges it poorly, type:
+
+```
+/plan-staged-rollout:work-nightshift review 57
+```
+
+with the pull request's number. Claude treats everything the run wrote as a claim
+to check. It reads each commit against its issue and runs your repository's
+checks again, then decides for each issue:
+
+| Verdict | What happens |
+|---|---|
+| **Kept** | It does what was asked and nothing else |
+| **Fixed** | A small problem is repaired in a new commit that names the issue |
+| **Taken out** | It is wrong or cannot be confirmed: its commits are reverted, with those of any issue that depends on it, and its `Closes #N` line goes, so the merge leaves the issue open |
+
+It corrects the changelog and the pull request to match, waits for the checks on
+GitHub, and ends on **one merge question that opens on the verdict**, for example
+"Safe to merge: 5 issues, 1 fixed, 1 taken out". Your yes makes a merge commit,
+so each issue stays a separate commit you can revert later. If your repository
+does not allow merge commits, the question says so before you answer.
+
+**A run that stopped early** can be reviewed too: the finished issues are checked
+and can be merged, and the rest are listed as not started. If the pull request
+says the run is still in progress, Claude asks before touching anything.
+
+**If you merge by hand instead,** taking an issue out means reverting its commit
+*and* deleting its `Closes #N` line, or merging closes it anyway.
+
+### Settings
 
 Settings are environment variables, all optional:
 

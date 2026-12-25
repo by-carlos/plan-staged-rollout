@@ -1,8 +1,8 @@
 ---
 name: work-nightshift
-description: Works a list of small GitHub issues from one repository unattended, one commit each on a single branch, and leaves one pull request to review. It never merges. Typed command only.
+description: Works a list of small GitHub issues from one repository unattended, one commit each on a single branch, and leaves one pull request; the run never merges. "review <pull request>" then checks that work in a fresh session and asks once to merge it. Typed command only.
 disable-model-invocation: true
-argument-hint: <issue numbers, for example 12 14 15>
+argument-hint: <issue numbers, for example 12 14 15> | review <pull request>
 ---
 
 # work-nightshift
@@ -16,6 +16,18 @@ It runs only when the user types `/plan-staged-rollout:work-nightshift <issues>`
 The issues are the ones typed after the command, never ones taken from the
 conversation. For issues of several repositories, or work that needs a plan,
 point to `/plan-stages`.
+
+## Reviewing
+
+When the first word after the command is `review`, this is the morning after, not
+a run: read
+`${CLAUDE_PLUGIN_ROOT}/skills/work-nightshift/references/review.md` and follow it.
+Nothing below applies except what it names. In it, `review` means
+`python3 "${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/scripts/nightshift_review.py"`,
+and `work-issue`'s `SKILL.md` is
+`${CLAUDE_PLUGIN_ROOT}/skills/work-issue/SKILL.md`.
+
+## A run
 
 **With no issue typed**, reply with this and stop:
 
@@ -245,8 +257,9 @@ Then, however it ended:
 - **Last message:** whether the run finished or stopped and why; the pull
   request's link; what was done, skipped with reasons, and not started; what
   was not verified; the state of the pull request's checks on GitHub as they
-  are now, without waiting. It ends on what is left for the user: review the
-  pull request, and merge it if it is right.
+  are now, without waiting. It ends on what is left for the user: in a fresh
+  session, `/plan-staged-rollout:work-nightshift review <PR>`, which checks the
+  work and asks once whether to merge it.
 
 ## 5. The pull request
 

@@ -140,7 +140,9 @@ Layout:
     plan-usage-report.md         # plan-usage-report   — usage report from local session logs
   skills/create-issue/SKILL.md   # draft, review, post and verify one ticket
   skills/work-issue/SKILL.md     # work one named ticket to a confirmed merge
-  skills/work-nightshift/SKILL.md # work a list of issues unattended, one pull request
+  skills/work-nightshift/
+    SKILL.md                     # work a list of issues unattended, one pull request
+    references/review.md         # review that pull request, one merge question
   skills/handoff/
     SKILL.md                     # record the next step for a fresh session
     docs/rationale.md            # why the handoff rules are what they are

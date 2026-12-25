@@ -8,6 +8,18 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **`/work-nightshift review <pull request>` checks an unattended run's work
+  before you merge it.** Reading all of it closely was the work the run was meant
+  to save. A fresh session now reads each commit against its issue, runs the
+  checks again, repairs small problems and takes out what is wrong or cannot be
+  confirmed, together with its `Closes` line. It ends on one merge question that
+  opens on the verdict, and a yes keeps one commit per issue. A run that stopped
+  early can be reviewed too.
+
 ## [0.35.0] - 2026-12-25
 
 ### Changed

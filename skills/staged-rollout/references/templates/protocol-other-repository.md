@@ -64,6 +64,10 @@ report the line as it stands. Unattended, record it as a block (*Recording a blo
   `## Stage locations` row. Its JSON names `worktree`, `branch` and `base`.
   Commit `.plan/LEDGER.md` on the home `plan-<slug>`
   (`chore(plan): S<N> starts in <name>`) and push.
+- **The finish runs by hand.** `finish.py` refuses this stage, so before
+  the finish read `.plan/protocol-by-hand.md` and follow its *Finish by hand*
+  with `PLAN.md`'s step 7, changed as below. The preflight still runs as the
+  script.
 - **Finish steps 1–3.** Run the Acceptance checks in X's worktree. When S0's
   *Starting state* has a block for X, compare against that block. Run the
   Artifacts check from X's worktree with the home stage file:

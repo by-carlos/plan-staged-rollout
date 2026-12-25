@@ -54,6 +54,61 @@ class TemplateTest(unittest.TestCase):
         self.assertIn("| repo | url | final-merge |", section(read(TEMPLATES / "PLAN.md"), "## Repositories"))
 
 
+def step(text, number):
+    """One numbered step of the operating protocol, up to the next one."""
+    body = section(text, "## Operating protocol")
+    start = re.search(rf"^{number}\. ", body, re.MULTILINE)
+    nxt = re.search(r"^\d+\. ", body[start.end():], re.MULTILINE)
+    return body[start.start():start.end() + nxt.start() if nxt else len(body)]
+
+
+def reported_classes(script):
+    """The class each REPORT line of a script opens with."""
+    text = read(SKILL / "scripts" / script)
+    return set(re.findall(r"(?:report\.append\(|line = \()\s*f?\"([A-Za-z][A-Za-z #-]*?)(?=:| ?\{)", text))
+
+
+class ByHandTest(unittest.TestCase):
+    """The steps the two scripts run (issue #562): `PLAN.md` keeps the calls,
+    the action for every class, and the rules for writes no script makes."""
+
+    def setUp(self):
+        self.plan = read(TEMPLATES / "PLAN.md")
+        self.hand = flat(read(TEMPLATES / "protocol-by-hand.md"))
+
+    def test_both_steps_name_the_file_and_its_conditions(self):
+        zero, seven = flat(step(self.plan, 0)), flat(step(self.plan, 7))
+        self.assertIn("Where no copy will run, read `.plan/protocol-by-hand.md`", zero)
+        self.assertIn("Read `.plan/protocol-by-hand.md` and finish by hand in two cases only: no copy will run, "
+                      "or this stage's `repo` cell names another repository", seven)
+        self.assertIn("`.plan/protocol-by-hand.md`", read(TEMPLATES / "protocol-other-repository.md"))
+
+    def test_moved_mechanics_are_only_in_the_file(self):
+        for sentence in ("git ls-files --error-unmatch .plan/PLAN.md", "git rev-parse --git-dir",
+                         "scripts/estimates.py check", "scripts/artifacts_check.py --stage-file",
+                         "parked.py append --file"):
+            with self.subTest(sentence):
+                self.assertIn(sentence, self.hand)
+                self.assertNotIn(sentence, flat(step(self.plan, 0) + step(self.plan, 7)))
+
+    def test_every_class_a_script_reports_has_its_action(self):
+        for script, number, least in (("preflight.py", 0, 8), ("finish.py", 7, 7)):
+            classes = reported_classes(script)
+            self.assertGreaterEqual(len(classes), least, classes)
+            for name in classes:
+                with self.subTest(f"{script}: {name}"):
+                    self.assertIn(f"`{name}", step(self.plan, number))
+
+    def test_shared_write_rules_stay(self):
+        seven, zero = flat(step(self.plan, 7)), flat(step(self.plan, 0))
+        for rule in ("Any direct commit on the plan branch races", "touch only your own row", "wait and retry",
+                     "git pull --rebase origin plan-<slug>", "Never force-push the plan branch", "keeping **both**"):
+            with self.subTest(rule):
+                self.assertIn(rule, seven)
+        self.assertIn("Regenerate it before anything reads it", zero)
+        self.assertIn("git hash-object .plan/PLAN.md", zero)
+
+
 class PointerTest(unittest.TestCase):
     def test_every_named_file_exists(self):
         sources = [*TEMPLATES.glob("*.md"), *(ROOT / "commands").glob("*.md"), SKILL / "SKILL.md"]

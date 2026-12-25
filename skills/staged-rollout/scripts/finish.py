@@ -264,7 +264,9 @@ class Finish:
         if repo:
             raise Stop(
                 f"{self.stage} lives in repository {repo}: its finish runs in two clones",
-                "fix: follow PLAN.md's *A stage in another repository* (multi_repo.py record-pr) by hand",
+                "fix: finish by hand: read .plan/protocol-by-hand.md (a plan without it has the steps in "
+                "PLAN.md step 7), with the changes PLAN.md's *A stage in another repository* names "
+                "(multi_repo.py record-pr)",
             )
 
     def fetch(self, cwd: Path) -> None:

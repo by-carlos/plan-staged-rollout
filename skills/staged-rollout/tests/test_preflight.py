@@ -345,6 +345,22 @@ class PlanCopy(PreflightCase):
         cp = self.run_pf(script=self.clone / ".plan" / "preflight.py")
         self.assertEqual(self.first(cp), "OK", cp.stdout + cp.stderr)
 
+    def test_closeout_runs_it_as_the_final_review_stage(self):
+        """`/plan-close` has no stage of its own and passes SF."""
+        self.write_plan(S0="done", S1="done", S2="done")
+        ledger = self.clone / ".plan" / "LEDGER.md"
+        ledger.write_text(ledger.read_text(encoding="utf-8").replace(
+            "| SF Plan review | todo |", "| SF Plan review | done |"), encoding="utf-8")
+        git(self.clone, "commit", "-am", "all done")
+        git(self.clone, "push")
+        cp = self.run_pf(stage="SF")
+        self.assertEqual(self.first(cp), "OK", cp.stdout + cp.stderr)
+        self.set_prs([self.pr(7, f"{PLAN_BRANCH}-s1", "OPEN")])
+        cp = self.run_pf(stage="SF")
+        self.assertIn("STOP: drift: S1's row reads `done`", self.first(cp))
+        text = (SKILL.parents[1] / "commands" / "plan-close.md").read_text(encoding="utf-8")
+        self.assertIn("`--stage SF`", text)
+
     def test_template_step_0_runs_the_script(self):
         text = (TEMPLATES / "PLAN.md").read_text(encoding="utf-8")
         self.assertIn(".plan/preflight.py --slug <slug> --stage <id>", text)

@@ -96,11 +96,13 @@ one) once filled. -->
   entries to `PARKED.md` under `## Entries` (`python3 .plan/parked.py append
   --file <entry.md>`), and moves back any that landed under the proposed
   issue set (`repair`). Entries are never typed in by hand.
-- `protocol-block.md`, `protocol-add-stage.md` and
-  `protocol-other-repository.md` — the parts of `PLAN.md`'s operating protocol
-  most stages never need: recording a block, adding a stage, and a stage in
+- `protocol-block.md`, `protocol-add-stage.md`,
+  `protocol-other-repository.md` and `protocol-by-hand.md` — the parts of
+  `PLAN.md`'s operating protocol most stages never need: recording a block,
+  adding a stage, a stage in another repository, and the preflight and finish
+  steps by hand, for when no copy of their scripts will run or the stage is in
   another repository. `PLAN.md` says when to read each one; a stage opens it
-  only then. Keep all three, even if the plan looks like it needs none.
+  only then. Keep all four, even if the plan looks like it needs none.
 - `BLOCKED.md` — only present once a stage has been blocked outside the
   ledger: by an unattended driver that ran out of attempts, or by a stage
   session that blocked after its stage branch existed (`PLAN.md`, *Recording

@@ -1,4 +1,4 @@
-"""Scripted check for PLAN.md protocol step 0.2 ("Sync the plan branch").
+"""Scripted check for protocol step 0.2 ("Sync the plan branch"), by hand.
 
 Builds a throwaway origin + clone, then runs the commands the template
 documents against the equal, behind and ahead cases. Asserts the ahead check
@@ -17,7 +17,7 @@ from pathlib import Path
 SLUG = "demo"
 BRANCH = f"plan-{SLUG}"
 TEMPLATE = (
-    Path(__file__).resolve().parents[1] / "references" / "templates" / "PLAN.md"
+    Path(__file__).resolve().parents[1] / "references" / "templates" / "protocol-by-hand.md"
 )
 
 
@@ -84,7 +84,7 @@ class PreflightAheadCheck(unittest.TestCase):
 
     def test_template_documents_the_check(self):
         text = TEMPLATE.read_text(encoding="utf-8")
-        self.assertIn("git rev-list --count\n      origin/plan-<slug>..plan-<slug>", text)
+        self.assertIn("git rev-list --count\n   origin/plan-<slug>..plan-<slug>", text)
         self.assertNotIn("both refuse non-fast-forward", text)
 
 

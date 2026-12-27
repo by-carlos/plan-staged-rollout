@@ -929,6 +929,7 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   another repository still starts in the home clone. Not covered: a cut-off
   stage with uncommitted changes, which preflight stops at in the worktree too.
   Revisit: if a stage's `doing` row is ever written on the plan branch.
+  Source: #567
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status

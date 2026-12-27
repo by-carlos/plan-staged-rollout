@@ -14,6 +14,7 @@ Run from the repo root:
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -145,6 +146,8 @@ class ResumeInFlight(LoopBase):
         self.assertIn("S4", dict(self.outcomes(state)))  # what waited on it runs
 
     def test_a_stage_named_by_resume_runs_as_asked(self):
+        # its session starts in a worktree of the branch, made beside the clone
+        self.addCleanup(shutil.rmtree, f"{self.repo}-s2", ignore_errors=True)
         line, state = self.drive(resume=["S2"])
         self.assertTrue(line.startswith("STATUS: plan-complete"), line)
         self.assertEqual(dict(self.outcomes(state))["S2"], "done")

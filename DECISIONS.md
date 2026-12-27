@@ -915,6 +915,21 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   a resume); a location argument for the finishing scripts (`git` and file
   commands there stay refused). Revisit: if a session must work in a stage
   folder of another name. Source: #524
+- **The local driver starts a home stage's session in the clone, except when it
+  resumes that stage's own work: then in the stage's worktree, made again from
+  the branch if it is gone, with the clone passed through `--add-dir` under
+  `run: to-end`. It resumes only while the plan branch reads `todo`, and only a
+  stage named by `--resume` or one that had no branch or worktree when this run
+  first started it.** — a stage's `doing` row is on its own branch, so
+  preflight in the clone cannot tell a stage cut off by a usage limit from a
+  crashed attempt and stops at both; the driver can tell, and preflight in the
+  worktree resumes. Rejected: loosening that stop in preflight (a crashed
+  attempt would be run over); starting every stage that has a worktree there (a
+  crashed attempt would be resumed with nobody having asked). A stage in
+  another repository still starts in the home clone. Not covered: a cut-off
+  stage with uncommitted changes, which preflight stops at in the worktree too.
+  Revisit: if a stage's `doing` row is ever written on the plan branch.
+  Source: #567
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status

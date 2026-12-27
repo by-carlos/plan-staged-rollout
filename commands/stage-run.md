@@ -37,7 +37,8 @@ protocol needs is itself refused.
 home repository, `/plan-run-local`'s driver opens `../<repo>-s<N>` to this
 session before it starts, so the folder may already be there, empty. That is
 expected, not an orphan: leave it, and `git worktree add` the stage branch at
-exactly that path (`PLAN.md` step 4).
+exactly that path (`PLAN.md` step 4). A stage the driver resumes starts inside
+its worktree instead, with the clone opened to it: work there, and make no other.
 A command aimed at a folder that was not opened is refused, so never make the
 worktree elsewhere. To work there, `cd` into it as a command of its own, or use
 `git -C`: a chain such as `cd <worktree> && git commit …` can be refused.

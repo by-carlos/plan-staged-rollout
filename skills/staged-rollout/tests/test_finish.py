@@ -205,6 +205,7 @@ class PreMerge(FinishCase):
                          "chore(plan): record S1 finish evidence")
 
     def test_rerun_replaces_instead_of_duplicating(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         root = self.fake_plugin()
         self.pre(root=root)
         cp = self.pre(root=root)
@@ -214,6 +215,7 @@ class PreMerge(FinishCase):
         self.assertEqual(led.count("Artifacts check:"), 1, led)
 
     def test_unmeasurable_usage_is_waived_and_reported(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         cp = self.pre()
         self.assertIn("actuals waived:", cp.stdout)
         led = (self.wt / ".plan" / "LEDGER.md").read_text(encoding="utf-8")
@@ -232,6 +234,7 @@ class PreMerge(FinishCase):
         self.assertIn("src/more.py", cp.stdout)
 
     def test_a_sibling_merge_asks_for_a_resync(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         other = self.root / "other"
         git(self.root, "clone", "-b", PLAN_BRANCH, str(self.origin), str(other))
         (other / "w.txt").write_text("w\n", encoding="utf-8")
@@ -255,8 +258,59 @@ class PreMerge(FinishCase):
         self.assertIn(".plan/protocol-by-hand.md", cp.stdout)
 
 
+class Evidence(FinishCase):
+    def assert_stops(self, text=None):
+        if text is not None:
+            self.notes("S1", text)
+        ledger = self.wt / ".plan" / "LEDGER.md"
+        before = ledger.read_text(encoding="utf-8")
+        head = git(self.wt, "rev-parse", "HEAD").stdout
+        cp = self.pre(root=self.fake_plugin())
+        self.assertEqual(cp.returncode, 1, cp.stdout + cp.stderr)
+        self.assertTrue(self.first(cp).startswith("STOP: S1"), cp.stdout)
+        self.assertIn("`### S1` notes block", cp.stdout)
+        self.assertIn("Done before the stop: nothing", cp.stdout)
+        self.assertEqual(ledger.read_text(encoding="utf-8"), before)
+        self.assertEqual(git(self.wt, "rev-parse", "HEAD").stdout, head)
+        self.assertEqual(git(self.clone, "ls-remote", "origin", STAGE_BRANCH).stdout, "")
+
+    def assert_passes(self, *extra):
+        cp = self.pre(*extra, root=self.fake_plugin())
+        self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+
+    def test_an_empty_block_stops(self):
+        self.assert_stops()
+
+    def test_only_the_bookkeeping_lines_stops(self):
+        self.assert_stops(f"{ACTUALS}\nArtifacts check: match\n")
+
+    def test_only_a_waiver_stops(self):
+        self.assert_stops("Actuals waived: no transcript\n")
+
+    def test_only_an_added_by_line_stops(self):
+        self.assert_stops("Added by S0 — a gap — referee: add\n")
+
+    def test_only_a_parked_list_stops(self):
+        self.assert_stops("#### Parked\n- a CSV reader\n\n- a TSV reader\n")
+
+    def test_only_a_bare_heading_stops(self):
+        self.assert_stops("#### Acceptance\n")
+
+    def test_a_line_of_evidence_passes(self):
+        self.notes("S1", "3 passed.\n")
+        self.assert_passes()
+
+    def test_evidence_under_a_heading_after_the_parked_list_passes(self):
+        self.notes("S1", "#### Parked\n- a CSV reader\n\n#### Acceptance\n3 passed.\n")
+        self.assert_passes()
+
+    def test_an_empty_block_passes_unverified(self):
+        self.assert_passes("--verified", "no")
+
+
 class AfterMerge(FinishCase):
     def test_before_the_merge_stops_and_writes_nothing(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         self.pre(root=self.fake_plugin())
         cp = self.after()
         self.assertEqual(cp.returncode, 1)
@@ -286,6 +340,7 @@ class AfterMerge(FinishCase):
         self.assertEqual(parked, git(self.clone, "show", f"origin/{PLAN_BRANCH}:.plan/PARKED.md").stdout)
 
     def test_no_actuals_line_stops_before_done(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         self.pre(root=self.fake_plugin())
         led = self.wt / ".plan" / "LEDGER.md"
         led.write_text("\n".join(l for l in led.read_text(encoding="utf-8").splitlines()
@@ -299,6 +354,7 @@ class AfterMerge(FinishCase):
         self.assertIn("| doing |", self.row(self.plan_ledger()))
 
     def test_a_sibling_winning_the_push_race_is_replayed(self):
+        self.notes("S1", "Acceptance: 3 passed.\n")
         root = self.fake_plugin()
         self.pre(root=root)
         self.squash_merge()
@@ -323,6 +379,7 @@ class AfterMerge(FinishCase):
     def test_sf_ignores_a_parked_file(self):
         sf = self.root / "repo-sf"
         git(self.clone, "worktree", "add", str(sf), "-b", f"{PLAN_BRANCH}-sf", PLAN_BRANCH)
+        self.notes("SF", "Acceptance: 3 passed.\n", where=sf)
         self.pre(cwd=sf, stage="SF", root=self.fake_plugin())
         git(self.clone, "merge", "--squash", f"{PLAN_BRANCH}-sf")
         git(self.clone, "commit", "-m", "SF (#9)")

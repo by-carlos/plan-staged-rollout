@@ -8,7 +8,7 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
-## [Unreleased]
+## [0.36.1] - 2026-12-27
 
 ### Fixed
 
@@ -2886,7 +2886,8 @@ Initial public release of the `carlos-plugins` marketplace.
     *not* to use it.
 - Marketplace manifest, root and plugin READMEs, and MIT license.
 
-[Unreleased]: https://github.com/by-carlos/plan-staged-rollout/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/by-carlos/plan-staged-rollout/compare/v0.36.1...HEAD
+[0.36.1]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.36.1
 [0.36.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.36.0
 [0.35.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.35.0
 [0.34.0]: https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.34.0

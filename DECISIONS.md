@@ -953,7 +953,7 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   crashed attempt would be run over). Not covered: a run whose driver ended or
   was started again, and a stage in another repository; both stop as before. Not
   measured: a real usage limit (the sessions tested were killed), and Windows.
-  Revisit: if a continued session is seen to fail after a real limit
+  Revisit: if a continued session is seen to fail after a real limit. Source: #569
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status

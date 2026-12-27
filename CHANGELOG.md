@@ -12,6 +12,13 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **`/plan-run-local` picks a stage up again after a usage limit when it had
+  already committed work.** The driver started the repeat in the main clone,
+  where the stage's own check took its branch for a crashed attempt and
+  stopped, so the stage was left for you. The repeat now starts in the stage's
+  worktree and carries on, and so does a stage you name with `--resume`. A
+  crashed attempt nobody named still stops, and so does a stage cut off with
+  uncommitted changes.
 - **A stage can no longer be recorded as verified with no check output.** When
   a stage finishes as verified and nothing has been pasted into its notes in
   `LEDGER.md`, the finish script now stops and asks for the Acceptance output

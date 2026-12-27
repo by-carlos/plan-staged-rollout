@@ -30,10 +30,13 @@ Stages side by side. Every stage whose `depends` are all `done` or `skipped`
 is runnable, and the driver keeps several in flight, in index order. Each
 session starts in the clone, which stays on the plan branch, and makes its
 own stage worktree (the skill's Git model), so they never share a checkout.
+A home stage repeated after a usage limit, or named by `--resume`, starts in
+the worktree it already has, where its preflight resumes the work; a worktree
+that is gone is made again from the stage's branch.
 Under `run: to-end` the session may work only in folders it was given, so the
 driver passes a home stage's worktree with `--add-dir`: the existing one, or
 `../<repo>-s<N>`, made empty before the launch and removed if nothing was put
-in it.
+in it. A session that starts in the worktree is given the clone instead.
 The ramp-up: before any stage's usage is measured, at most START_AT_ONCE run
 at once; after that, one more starts only while, for each usage window, the
 share plus the average measured increase of every stage in flight and of the
@@ -1611,6 +1614,56 @@ def add_dirs(placed: dict) -> list[str]:
     return ["--add-dir", str(placed["clone"]), "--add-dir", str(placed["worktree"])]
 
 
+def registered_trees(repo: Path, plan_branch: str, stage_id: str) -> dict[str, Path]:
+    """The home stage's worktrees git knows, as `{branch: folder}`; a folder
+    may be gone."""
+    want = mr.branch_re(plan_branch.removeprefix("plan-"), stage_id)
+    path, trees = None, {}
+    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
+        if line.startswith("worktree "):
+            path = Path(line[len("worktree "):])
+        elif line.startswith("branch refs/heads/") and want.fullmatch(line[len("branch refs/heads/"):]):
+            trees[line[len("branch refs/heads/"):]] = path
+    return trees
+
+
+def work_branches(repo: Path, plan_branch: str, stage_id: str, heads: dict[str, str]) -> set[str]:
+    """The home stage's branches that hold commits the plan branch lacks: local
+    ones, and those on origin (`heads`, from `stage_heads`)."""
+    want = mr.branch_re(plan_branch.removeprefix("plan-"), stage_id)
+    plan = f"refs/remotes/origin/{plan_branch}"
+    if git(repo, "rev-parse", "--verify", "--quiet", plan).returncode:
+        plan = f"refs/heads/{plan_branch}"
+    local = git(repo, "for-each-ref", "--format=%(refname)\t%(objectname)", "refs/heads").stdout
+    tips = [*heads.items(), *(line.split("\t", 1) for line in local.splitlines())]
+    # A commit this clone has not fetched makes merge-base fail: it is not merged here either.
+    return {ref.removeprefix("refs/heads/") for ref, sha in tips
+            if want.fullmatch(ref.removeprefix("refs/heads/"))
+            and git(repo, "merge-base", "--is-ancestor", sha, plan).returncode}
+
+
+def resume_tree(repo: Path, plan_branch: str, stage_id: str, branches: set[str]) -> Path | None:
+    """The worktree to start a home stage's repeat in, or None to start it in
+    the clone.
+
+    The newest attempt's worktree. A branch in `branches` that has none gets
+    `../<repo>-s<N>` again. When git refuses that (a folder in the way, a
+    worktree registered but gone), the session starts in the clone and its
+    preflight reports what is there."""
+    trees = registered_trees(repo, plan_branch, stage_id)
+    known = {*trees, *branches}
+    if not known:
+        return None
+    branch = landing_branch({f"refs/heads/{b}": "" for b in known},
+                            f"{plan_branch}-s{stage_arg(stage_id).lower()}")
+    if branch in trees:
+        return trees[branch] if trees[branch].is_dir() else None
+    folder = repo.parent / (repo.name + branch.removeprefix(plan_branch))
+    if git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode:
+        git(repo, "fetch", "--quiet", "origin", branch)  # only on origin: git then tracks it
+    return folder if git(repo, "worktree", "add", str(folder), branch).returncode == 0 else None
+
+
 def home_worktrees(repo: Path, plan_branch: str, stage_id: str) -> tuple[list[Path], Path | None]:
     """The folders outside the clone that a home stage's session works in, for
     `--add-dir`, and the one that may be removed if the session leaves it empty.
@@ -1619,17 +1672,9 @@ def home_worktrees(repo: Path, plan_branch: str, stage_id: str) -> tuple[list[Pa
     `../<repo>-s<N>` is made here, empty, for the session's `git worktree add`
     to fill: Claude Code ignores `--add-dir` for a folder that is not there at
     launch. A folder of that name holding anything else is left out."""
-    want = mr.branch_re(plan_branch.removeprefix("plan-"), stage_id)
-    path, registered, found = None, False, []
-    for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines():
-        if line.startswith("worktree "):
-            path = Path(line[len("worktree "):])
-        elif line.startswith("branch refs/heads/") and want.fullmatch(line[len("branch refs/heads/"):]):
-            registered = True
-            if path.is_dir():
-                found.append(path)
-    if registered:
-        return found, None
+    trees = registered_trees(repo, plan_branch, stage_id)
+    if trees:
+        return [path for path in trees.values() if path.is_dir()], None
     new = repo.parent / f"{repo.name}-s{stage_arg(stage_id).lower()}"
     try:
         new.mkdir(exist_ok=True)
@@ -1961,8 +2006,9 @@ def empty_result() -> dict:
 
 def spawn_stage(cmd: list[str], cwd: Path, env: dict | None = None) -> subprocess.Popen:
     """Start one stage session in its own process group. `cwd` is the clone,
-    on the plan branch: the session makes its own stage worktree there. `env`
-    is the session's whole environment (None: this process's)."""
+    on the plan branch, where the session makes its own stage worktree, or that
+    worktree when the stage is resumed (`Driver.tree_for`). `env` is the
+    session's whole environment (None: this process's)."""
     kwargs = {}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -2123,6 +2169,7 @@ class Driver:
         self.source: PlanSource | None = None
         self.view: tuple[list[dict], dict, dict] | None = None
         self.retry: dict[str, float] = {}  # stage id -> when its limit reset is waited out
+        self.resumable: set[str] = set()  # home stages whose earlier work a start may resume (`tree_for`)
         self.ended: set[str] = set()    # stages that ended short of `done` this run
         # `run: to-end` (D-4): the frozen critical list, the units the start
         # notice named unclear, the units parked, the PRs the driver merged.
@@ -2776,6 +2823,7 @@ class Driver:
         if stopped:
             return self.finish("issue-check", stopped)
         first = [sid for sid in first if sid not in self.parked]  # a changed issue holds a named stage too
+        self.resumable.update(first)
         limit_runs: dict[str, int] = {}
         while True:
             self.relay_warning()
@@ -2901,11 +2949,15 @@ class Driver:
             cmd = [*cmd, *add_dirs(placed)]
             record.update({"repo": placed["repo"], "branch": placed["branch"],
                            "worktree": placed["worktree"], "pr": ""})
+        tree = None if stage.get("repo") else self.tree_for(sid, heads, ledger)
         made = None
         if conf.get("to_end") and not stage.get("repo"):
             # The stage's worktree is beside the clone the session starts in, and
             # `dontAsk` refuses a command there unless the folder is added (#524).
+            # A session started in that worktree needs the clone instead.
             dirs, made = home_worktrees(self.repo, self.branch, sid)
+            if tree:
+                dirs = [self.repo, *(d for d in dirs if d != tree)]
             cmd = [*cmd, *(arg for d in dirs for arg in ("--add-dir", str(d)))]
         self.doing = f"starting {sid}'s session"
         log = Path(record["log"])
@@ -2938,7 +2990,7 @@ class Driver:
             self.shares.pop(sid, None)
             self.metering.append(sid)
         try:
-            proc = spawn_stage(cmd, self.repo, env)
+            proc = spawn_stage(cmd, tree or self.repo, env)
         except BaseException:
             with self.lock:
                 self.metering.remove(sid)
@@ -2953,7 +3005,8 @@ class Driver:
                                  "marker": marker}
             self.state["in_flight"].append(record)
         self.last_start = self.clock()
-        self.event(f"{sid} started ({record['model']}, {record['effort']}){where_text(record)}")
+        self.event(f"{sid} started ({record['model']}, {record['effort']}){where_text(record)}"
+                   + (f", resuming in {tree.name}" if tree else ""))
         self.step(self.running_text())
 
         def watch_one():
@@ -2971,6 +3024,24 @@ class Driver:
             self.finished.put((sid, ran))
 
         threading.Thread(target=watch_one, name=f"stage-{sid}", daemon=True).start()
+
+    def tree_for(self, sid: str, heads: dict[str, str], ledger: dict) -> Path | None:
+        """The worktree a home stage's session starts in, or None for the clone.
+
+        A stage's `doing` row is on its own branch, so while the plan branch
+        reads `todo`, preflight in the clone stops at that branch as a crashed
+        attempt; in the stage's worktree it resumes. Which of the two it is,
+        only the driver knows: it resumes a stage named by `--resume`, and one
+        that had no earlier work when this run first started it (a repeat after
+        a usage limit). Anything else is left for preflight to stop at."""
+        if ledger.get(sid, {}).get("status", "todo") != "todo":
+            return None  # preflight in the clone resumes a `doing` row, or records its merge
+        branches = work_branches(self.repo, self.branch, sid, heads)
+        if sid in self.resumable:
+            return resume_tree(self.repo, self.branch, sid, branches)
+        if not branches and not registered_trees(self.repo, self.branch, sid):
+            self.resumable.add(sid)
+        return None
 
     def without_login(self, unit: str, env: dict, policy: gh_proxy.Policy) -> tuple[dict, gh_proxy.Proxy]:
         """The environment a to-end session gets, with no GitHub login, and the

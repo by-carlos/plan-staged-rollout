@@ -91,6 +91,20 @@ class HomeWorktrees(unittest.TestCase):
         self.assertEqual(self.found("S1"), ([], None))
         self.assertFalse(gone.exists())
 
+    def test_a_repeat_starts_in_the_newest_attempts_worktree(self):
+        redo = self.top / "hive-s1-redo-1"
+        self.git("worktree", "add", "-q", str(self.top / "hive-s1"), "-b", "plan-demo-s1")
+        self.git("worktree", "add", "-q", str(redo), "-b", "plan-demo-s1-redo-1")
+        self.assertEqual(prl.resume_tree(self.repo, "plan-demo", "S1", set()).resolve(), redo)
+
+    def test_a_repeat_starts_in_the_clone_when_the_worktree_cannot_be_made(self):
+        self.git("branch", "plan-demo-s1")
+        folder = self.top / "hive-s1"
+        folder.mkdir()
+        (folder / "notes.txt").write_text("mine", encoding="utf-8")
+        self.assertIsNone(prl.resume_tree(self.repo, "plan-demo", "S1", {"plan-demo-s1"}))
+        self.assertEqual([p.name for p in folder.iterdir()], ["notes.txt"])
+
 
 class Launched(LoopBase):
     """What the driver really starts a session with."""

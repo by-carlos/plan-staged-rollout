@@ -647,6 +647,7 @@ class FakeClock:
 FAKE = textwrap.dedent('''\
     """Stands in for `claude -p`: acts on .plan/ as FAKE_MODE says."""
     import json, os, re, sys, time
+    os.chdir(os.environ.get("FAKE_CLONE", "."))  # `done` is written in the clone, wherever a session starts
     args = sys.argv[1:]
     prompt = args[args.index("-p") + 1]
     stage = "SF" if prompt.split()[1] == "f" else "S" + prompt.split()[1]
@@ -830,7 +831,7 @@ class LoopBase(unittest.TestCase):
         the cap defaults high so the machine running the tests decides nothing."""
         config = Path(self.tmp.name).parent / f"fake_config_{os.getpid()}_{id(self)}"
         self.addCleanup(lambda: __import__("shutil").rmtree(config, ignore_errors=True))
-        env = {"FAKE_MODE": "done", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "",
+        env = {"FAKE_MODE": "done", "FAKE_CLONE": str(self.repo), "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "",
                "CLAUDE_CONFIG_DIR": str(config), "FAKE_COUNTER": str(config / "hits"),
                "FAKE_TRACE": str(config / "trace"), "CLAUDE_STAGE_MAX_PARALLEL": "8", **(env or {})}
         config.mkdir(exist_ok=True)

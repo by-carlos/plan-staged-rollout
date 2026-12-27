@@ -205,7 +205,8 @@ there, so the check says so once and carries on), and the per-model weekly
 limits; only the weekly limit across all models is watched.
 
 **Stages side by side.** Each stage session starts in your clone and makes
-its own worktree. Before any stage is measured, at most two run at once.
+its own worktree; one picked up again after a usage limit, or with `--resume`,
+starts in the worktree it has. Before any stage is measured, at most two run at once.
 After that, one more starts only while, for each window, the share used plus
 the average increase of each running stage's model and of the new one's stays
 within the side-by-side line in the table above (90% for the 5-hour window):

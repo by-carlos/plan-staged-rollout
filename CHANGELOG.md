@@ -8,6 +8,16 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **A stage can no longer be recorded as verified with no check output.** When
+  a stage finishes as verified and nothing has been pasted into its notes in
+  `LEDGER.md`, the finish script now stops and asks for the Acceptance output
+  before it writes, pushes or opens anything. Plans you already have carry
+  their own copy of the script, so only new plans get this check.
+
 ## [0.36.0] - 2026-12-25
 
 ### Added

@@ -795,9 +795,16 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   merge (the PR and the re-sync check must come before the question); the
   script writing the parked entries from the notes block's one-liners (an
   entry must stand on its own: the session writes it); confirming the merge
-  through `gh` (absent in the cloud). Revisit: if a permission rule must
-  gate these pushes, or a stage's evidence ever reaches the plan branch
-  without its PR. Source: #430
+  through `gh` (absent in the cloud). `pre-merge --verified yes` also stops,
+  before anything is written, when the stage's notes block holds no text
+  beyond the script's own bookkeeping, `####` headings, parked work and the
+  `Added by` line, so a stage is not recorded as verified with nothing pasted.
+  Rejected: a stop in `after-merge` (the PR has already merged, so it prevents
+  nothing); judging whether the text is real check output (a script cannot do
+  that reliably; the final review does); requiring a fixed `Acceptance`
+  heading (existing plans and the shipped examples write evidence without
+  one). Revisit: if a permission rule must gate these pushes, or a stage's
+  evidence ever reaches the plan branch without its PR. Source: #430, #565
 - **A plan opts in to running to the end with `run: to-end` on its plan flags
   line, which needs `merge: auto`; `run: watch`, or no `run` entry, is today's
   behaviour. One function, `run_to_end()` in `plan_run_local.py`, reads the

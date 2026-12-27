@@ -17,7 +17,10 @@ and each prints one verdict in the preflight script's format:
 pre-merge (from the stage's worktree, after the Acceptance evidence is pasted
 into the stage's notes block, and any frozen-decision amendment is made):
 
-  1. `git fetch origin`.
+  1. With `--verified yes`, a stop when the stage's notes block holds no
+     evidence, meaning no text beyond the script's own bookkeeping, headings,
+     parked work and the `Added by` line: nothing is written, committed,
+     pushed or opened. Then `git fetch origin`.
   2. The `Actuals:` line (`effortlog.py usage`) into the stage's notes block,
      replacing this session's earlier line on a re-run; `Actuals waived:
      <reason>` when usage cannot be measured.
@@ -99,6 +102,7 @@ HERE = Path(__file__).resolve().parent
 ACTUALS_RE = re.compile(r"^\s*Actuals:\s*(\S+)\s*→")
 WAIVER_RE = re.compile(r"^\s*Actuals waived:\s*\S")
 ARTIFACTS_RE = re.compile(r"^\s*Artifacts check:")
+ADDED_RE = re.compile(r"^\s*Added by ")
 PARKED_HEADING = "#### Parked"
 REPO_RE = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 PUSH_TRIES = 3
@@ -216,6 +220,23 @@ class LedgerFile:
         return any(ACTUALS_RE.search(self.lines[i]) or WAIVER_RE.search(self.lines[i])
                    for i in self.block_lines()[1:])
 
+    def has_evidence(self) -> bool:
+        """Whether the notes block holds any text beyond the finish's own
+        bookkeeping: blank lines, `_(empty)_`, the `Actuals:`, waiver,
+        `Artifacts check:` and `Added by` lines, `####` headings and parked
+        work do not count."""
+        parked = False
+        for i in self.block_lines()[1:]:
+            text = self.lines[i]
+            if text.startswith("#### "):
+                parked = text.strip() == PARKED_HEADING
+                continue
+            if parked or text.strip() in ("", "_(empty)_"):
+                continue
+            if not any(r.search(text) for r in (ACTUALS_RE, WAIVER_RE, ARTIFACTS_RE, ADDED_RE)):
+                return True
+        return False
+
     def save(self) -> None:
         end = "\n" if self.text.endswith("\n") or not self.text else ""
         self.path.write_text("\n".join(self.lines) + end, encoding="utf-8")
@@ -328,6 +349,10 @@ class Finish:
             raise Stop(f"{self.stage}'s row on this branch reads `{status}`",
                        "fix: `done` is recorded after the merge, from the plan branch (after-merge); "
                        "a redo runs on its own -redo-<K> branch")
+        if a.verified == "yes" and not ledger.has_evidence():
+            raise Stop(f"{self.stage}'s notes block holds no Acceptance evidence",
+                       f"fix: paste the Acceptance output into its `### {self.stage}` notes block, "
+                       "then run pre-merge again")
         self.fetch(self.top)
 
         self.actuals(ledger)

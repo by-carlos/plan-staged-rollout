@@ -206,7 +206,12 @@ limits; only the weekly limit across all models is watched.
 
 **Stages side by side.** Each stage session starts in your clone and makes
 its own worktree; one picked up again after a usage limit, or with `--resume`,
-starts in the worktree it has. Before any stage is measured, at most two run at once.
+starts in the worktree it has. A stage that the limit cut off with uncommitted
+changes is not started again: the driver continues the same session, once, after
+the reset. It stops for you instead if the stage was blocked, or its worktree or
+the main clone was changed, during the wait, and it does this only while it keeps
+running: started again later, it stops at the uncommitted changes.
+Before any stage is measured, at most two run at once.
 After that, one more starts only while, for each window, the share used plus
 the average increase of each running stage's model and of the new one's stays
 within the side-by-side line in the table above (90% for the 5-hour window):
@@ -271,7 +276,7 @@ default.
 | `stage-stopped` | A stage ended short of `done` with no block, its row `doing` or its stage branch pushed (a stage's `doing` row rides its branch until the merge), most often a `merge: auto` merge that was refused. The orchestrator offers that merge in its own session, where your permission rules ask you, and resumes. |
 | `stage-dead` | A stage ended with its row unmoved and nothing pushed, or went quiet past the idle limit. |
 | `stage-background` | A stage's session ended while a command it had started in the background, such as a test run or a CI watch, was still running. The message names the command. Resume the stage; if it had already opened a pull request, the orchestrator offers the merge as for `stage-stopped`. |
-| `stage-limited` | A stage ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out: no reset time could be read, the reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS` (most often the weekly limit), or the stage hit or wrapped again right after a reset. Carry on after the reset with `--resume S<N>`. |
+| `stage-limited` | A stage ended on the usage limit, or wrapped itself up near the 5-hour or weekly limit, and the driver could not wait it out: no reset time could be read, the reset is past `CLAUDE_STAGE_MAX_WAIT_HOURS` (most often the weekly limit), the stage hit or wrapped again right after a reset, or a stage cut off with uncommitted changes could not be continued. Carry on after the reset with `--resume S<N>`; when the message names uncommitted work, commit it or remove it first. |
 | `usage-held` | The usage gate held the next stage on the 5-hour or weekly limit, and the latest reset among the limits holding it is past `CLAUDE_STAGE_MAX_WAIT_HOURS`. The stage never started; run again after the reset. |
 | `launch-mismatch` | A stage session started in another permission mode, model or effort than asked, such as Manual because auto mode is turned off or `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set, and was stopped before any work. |
 | `stage-location` | A stage in another repository could not be placed safely: its `## Stage locations` row in the ledger failed validation, its sibling clone `../<name>` is missing or has another `origin`, its worktree path is taken, or its location row could not be committed or pushed on the plan branch. The stage never started; the message names the repository and what to fix. |

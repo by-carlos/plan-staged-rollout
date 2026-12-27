@@ -8,6 +8,19 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **`/plan-run-local` carries on with a stage that a usage limit cut off with
+  uncommitted changes.** The stage's own check refuses to start on uncommitted
+  changes, so the stage was left for you. The driver now continues the session
+  that was cut off, once, after the reset, with its uncommitted work as it was.
+  It stops instead when you blocked the stage, or changed its worktree or the
+  main clone, during the wait. A crashed attempt still stops, and so do a stage
+  in another repository and a run whose driver has ended. A stop now also says
+  where the uncommitted work is.
+
 ## [0.36.1] - 2026-12-27
 
 ### Fixed

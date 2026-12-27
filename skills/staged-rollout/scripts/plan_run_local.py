@@ -238,6 +238,12 @@ read, when the reset is more than CLAUDE_STAGE_MAX_WAIT_HOURS away (a weekly
 limit), when the same stage hits the limit again right after a reset, or
 when another stage has already stopped the run.
 
+A home stage cut off with uncommitted changes in its worktree is not started
+again: preflight would stop at the changes. The cut-off session itself is
+continued (`claude --resume <session id>`), once, by the run that saw it end
+(`Driver.cut_off`). A block, a finished row or an edit made during the wait
+stops the stage instead, with the changes left where they are.
+
 A multi-repository plan (#382). A plan whose `PLAN.md` has a
 `## Repositories` table sends some stages, those with a `repo` cell, to the
 sibling clone `../<name>` beside this one. Before any stage starts, the
@@ -313,6 +319,7 @@ Exit codes: 0 a STATUS line was printed (whatever it says), 2 usage/IO failure;
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import queue
@@ -944,28 +951,44 @@ def limit_hit(event: dict) -> dict | None:
     return None
 
 
-def transcript_limit(session_id: str | None, env: dict) -> dict | None:
+def transcripts(session_id: str | None, env: dict) -> list[Path]:
+    """The transcript files Claude Code keeps for a session; empty when none."""
+    if not session_id or not re.fullmatch(r"[A-Za-z0-9-]+", session_id):
+        return []
+    base = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    return list(base.glob(f"*/{session_id}.jsonl"))
+
+
+def written_at(event: dict) -> float:
+    """When a transcript line was written, in epoch seconds; 0 when it does not say."""
+    try:
+        return datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def transcript_limit(session_id: str | None, env: dict, since: float | None = None) -> dict | None:
     """The limit hit recorded in a stage session's own transcript, if any.
 
     The transcript keeps the CLI's limit message with `apiErrorParams`
     (`usage_limit_reached`, the reset in epoch seconds) even when the
-    stream-json line did not carry it. Only the last hit counts.
+    stream-json line did not carry it. Only the last hit counts. A continued
+    session's transcript still holds the hit that cut it off, so `since`, its
+    relaunch in epoch seconds, leaves out what was written before.
     """
-    if not session_id or not re.fullmatch(r"[A-Za-z0-9-]+", session_id):
-        return None
-    base = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
     found = None
-    for path in base.glob(f"*/{session_id}.jsonl"):
+    for path in transcripts(session_id, env):
         try:
             with path.open(encoding="utf-8", errors="replace") as fh:
                 for line in fh:
                     if '"rate_limit"' not in line:
                         continue
                     try:
-                        hit = limit_hit(json.loads(line))
+                        event = json.loads(line)
                     except ValueError:
                         continue
-                    if hit:
+                    hit = limit_hit(event)
+                    if hit and (since is None or written_at(event) >= since):
                         found = hit
         except OSError:
             continue
@@ -1322,6 +1345,13 @@ def stage_command(launcher: list[str], stage: dict, conf: dict, prompt: str | No
     return cmd
 
 
+CONTINUE_PROMPT = (
+    "A usage limit cut this session off in the middle of its stage, and it has reset since. Hours may have "
+    "passed: the background commands, subagents and monitors you had started are gone, so run again what you "
+    "still need. Your uncommitted work was left as it was. Go to your stage worktree by its absolute path, as "
+    "a command of its own, and read `git status` there. Then fetch, and read the plan branch's ledger and "
+    "`.plan/BLOCKED.md` as they stand on origin: on a block for this stage, stop and change nothing. "
+    "Otherwise carry on with the stage from where it stopped, under the same instructions as before.")
 CLOSE_PROMPT = "/plan-staged-rollout:plan-close --unattended"
 CLOSE_HINT_RE = re.compile(r"^> \*\*model `([^`]+)`, effort `([^`]+)`\*\*", re.MULTILINE)
 
@@ -1662,6 +1692,37 @@ def resume_tree(repo: Path, plan_branch: str, stage_id: str, branches: set[str])
     if git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode:
         git(repo, "fetch", "--quiet", "origin", branch)  # only on origin: git then tracks it
     return folder if git(repo, "worktree", "add", str(folder), branch).returncode == 0 else None
+
+
+def uncommitted(tree: Path) -> bool:
+    """Whether a working tree has changes git would report, untracked files
+    included. One git cannot read counts as having some."""
+    cp = git(tree, "status", "--porcelain")
+    return cp.returncode != 0 or bool(cp.stdout.strip())
+
+
+def fingerprint(tree: Path) -> str | None:
+    """A hash of a worktree's HEAD and of its uncommitted changes, the files'
+    contents included: a file edited twice reads the same in `git status`.
+    None when git or a file cannot be read."""
+    head = git(tree, "rev-parse", "HEAD")
+    status = git(tree, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+    if head.returncode or status.returncode:
+        return None
+    digest = hashlib.sha256((head.stdout + status.stdout).encode("utf-8"))
+    for entry in filter(None, status.stdout.split("\0")):
+        path = tree / entry[3:]
+        try:
+            if path.is_symlink():
+                digest.update(os.readlink(path).encode("utf-8", "surrogateescape"))
+            elif path.is_file():
+                with path.open("rb") as fh:
+                    while chunk := fh.read(1 << 20):
+                        digest.update(chunk)
+        except OSError:
+            return None
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def home_worktrees(repo: Path, plan_branch: str, stage_id: str) -> tuple[list[Path], Path | None]:
@@ -2170,6 +2231,7 @@ class Driver:
         self.view: tuple[list[dict], dict, dict] | None = None
         self.retry: dict[str, float] = {}  # stage id -> when its limit reset is waited out
         self.resumable: set[str] = set()  # home stages whose earlier work a start may resume (`tree_for`)
+        self.cutoffs: dict[str, dict] = {}  # stage id -> the cut-off session to continue (`cut_off`)
         self.ended: set[str] = set()    # stages that ended short of `done` this run
         # `run: to-end` (D-4): the frozen critical list, the units the start
         # notice named unclear, the units parked, the PRs the driver merged.
@@ -2445,7 +2507,8 @@ class Driver:
         for sid, until in list(self.retry.items()):  # a wait the stopping run will not make
             self.halt("stage-limited", f"{sid} hit the usage limit, which resets "
                       f"{clock_text(until - RESET_MARGIN_SECONDS)}; the run stopped "
-                      f"instead of waiting, so after the reset run {resume_hint(sid)}", stage=sid)
+                      f"instead of waiting, so after the reset run {resume_hint(sid)}"
+                      + self.left_behind(sid, self.cutoffs.pop(sid, {}).get("session")), stage=sid)
         self.retry.clear()
         first, rest = self.stops[0], self.stops[1:]
         ran = self.ran_text() if first["status"] == STOP_REQUESTED else ""
@@ -2918,11 +2981,21 @@ class Driver:
                 self.past_gate.append(stage["id"])
             first = [sid for sid in first if sid != stage["id"]]
             self.retry.pop(stage["id"], None)
-            self.start(stage, cmd, conf, ledger, source)
+            cut = self.cutoffs.pop(stage["id"], None)
+            if cut:
+                changed = self.changed_since(stage["id"], cut, ledger, blocked)
+                if changed:
+                    status, message = changed
+                    self.stop_stage(status, message + self.left_behind(stage["id"], cut["session"]), stage["id"])
+                    continue
+                cmd = [*stage_command(self.cmd_prefix, stage, conf, CONTINUE_PROMPT), "--resume", cut["session"]]
+            self.start(stage, cmd, conf, ledger, source, cut)
 
     def start(self, stage: dict, cmd: list[str], conf: dict, ledger: dict,
-              source: PlanSource | None = None) -> None:
-        """Start one stage session and hand its stream to a watching thread."""
+              source: PlanSource | None = None, cut: dict | None = None) -> None:
+        """Start one stage session and hand its stream to a watching thread.
+        `cut` is the cut-off session `cmd` continues: it starts in the folder
+        it was first started in, which is where Claude Code files it."""
         sid = stage["id"]
         start = self.now_readings()
         record = {"id": sid, "model": model_key(stage),
@@ -2949,7 +3022,10 @@ class Driver:
             cmd = [*cmd, *add_dirs(placed)]
             record.update({"repo": placed["repo"], "branch": placed["branch"],
                            "worktree": placed["worktree"], "pr": ""})
-        tree = None if stage.get("repo") else self.tree_for(sid, heads, ledger)
+        if cut:
+            tree = cut["cwd"] if cut["cwd"] != self.repo else None
+        else:
+            tree = None if stage.get("repo") else self.tree_for(sid, heads, ledger)
         made = None
         if conf.get("to_end") and not stage.get("repo"):
             # The stage's worktree is beside the clone the session starts in, and
@@ -2989,6 +3065,8 @@ class Driver:
         with self.lock:  # from here, each new reading's change is shared with this stage too
             self.shares.pop(sid, None)
             self.metering.append(sid)
+        clean = not stage.get("repo") and not self.changed_trees(sid)
+        launched = time.time()  # real time, to compare with the transcript's stamps
         try:
             proc = spawn_stage(cmd, tree or self.repo, env)
         except BaseException:
@@ -3002,11 +3080,13 @@ class Driver:
         with self.lock:
             self.running[sid] = {"stage": stage, "record": record, "proc": proc, "heads": heads, "where": where,
                                  "before": ledger.get(sid, {}).get("status", "todo"), "start": start,
-                                 "marker": marker}
+                                 "marker": marker, "cwd": tree or self.repo, "clean": clean,
+                                 "since": launched if cut else None}
             self.state["in_flight"].append(record)
         self.last_start = self.clock()
         self.event(f"{sid} started ({record['model']}, {record['effort']}){where_text(record)}"
-                   + (f", resuming in {tree.name}" if tree else ""))
+                   + (f", continuing session {cut['session']}, which the usage limit cut off" if cut
+                      else f", resuming in {tree.name}" if tree else ""))
         self.step(self.running_text())
 
         def watch_one():
@@ -3042,6 +3122,55 @@ class Driver:
         if not branches and not registered_trees(self.repo, self.branch, sid):
             self.resumable.add(sid)
         return None
+
+    def cut_off(self, sid: str, ran: dict, entry: dict) -> dict | None:
+        """The session to continue once the limit resets, or None to start the
+        stage again as usual.
+
+        Only a session that left uncommitted changes in the stage's worktree
+        is continued, since preflight would stop a new one there. The changes
+        are its own only when it started with none there (`entry["clean"]`):
+        a crashed attempt's stay for a person, even if the limit came before
+        this session's preflight could report them. With the clone changed
+        too, or no transcript to continue from, a new session starts and its
+        preflight reports it."""
+        session = ran.get("session_id")
+        if not entry["clean"] or not transcripts(session, self.env) or uncommitted(self.repo):
+            return None
+        changed = self.changed_trees(sid)
+        mark = fingerprint(changed[0]) if len(changed) == 1 else None
+        if mark is None:
+            return None
+        return {"session": session, "cwd": entry["cwd"], "tree": changed[0], "mark": mark}
+
+    def changed_since(self, sid: str, cut: dict, ledger: dict, blocked: dict) -> tuple[str, str] | None:
+        """Why a cut-off session must not be continued after all, as a status
+        and its message: what a person did during the wait comes first."""
+        row = ledger.get(sid, {}).get("status", "todo")
+        if sid in blocked or row == "blocked":
+            reason = blocked.get(sid) or ledger.get(sid, {}).get("result", "")
+            return "stage-blocked", f"{sid} was blocked during the wait for its reset: {reason or 'see .plan/BLOCKED.md'}"
+        if row != "todo":
+            return "stage-limited", f"{sid} reads `{row}` on the plan branch since the wait for its reset"
+        if uncommitted(self.repo):
+            return "stage-limited", f"{sid} was not continued after its reset: the main clone has uncommitted changes"
+        if fingerprint(cut["tree"]) != cut["mark"]:
+            return "stage-limited", f"{sid} was not continued after its reset: its worktree changed during the wait"
+        return None
+
+    def changed_trees(self, sid: str) -> list[Path]:
+        """The home stage's worktrees that hold uncommitted changes."""
+        return [t for t in registered_trees(self.repo, self.branch, sid).values() if t.is_dir() and uncommitted(t)]
+
+    def left_behind(self, sid: str, session: str | None) -> str:
+        """Where a home stage's uncommitted work stands, for a halt text, so
+        that nobody takes it for a leftover to remove. '' when there is none."""
+        trees = self.changed_trees(sid)
+        if not trees:
+            return ""
+        return (f"; its uncommitted work is in {', '.join(map(str, trees))}"
+                + (f" (session {session})" if session else "")
+                + ": commit it, or remove it, yourself before the stage runs again")
 
     def without_login(self, unit: str, env: dict, policy: gh_proxy.Policy) -> tuple[dict, gh_proxy.Proxy]:
         """The environment a to-end session gets, with no GitHub login, and the
@@ -3180,7 +3309,7 @@ class Driver:
         self.step(f"reading {sid}'s result from the pushed plan")
         self.measure(record, entry["start"], ran)
         if ran["limit"] is None or ran["limit"].get("resets_at") is None:
-            logged = transcript_limit(ran.get("session_id"), self.env)
+            logged = transcript_limit(ran.get("session_id"), self.env, entry.get("since"))
             if logged:
                 ran["limit"] = {k: (ran["limit"] or {}).get(k) or logged[k] for k in logged}
                 record["limit"] = ran["limit"]
@@ -3247,7 +3376,14 @@ class Driver:
         if result == "stage-limited":
             stopped = self.limited(stage, ran["limit"], conf, limit_runs, bool(wrapped))
             if stopped:
-                self.halt("stage-limited", stopped + self.where_halt(record, source), stage=sid)
+                self.halt("stage-limited", stopped + self.where_halt(record, source)
+                          + ("" if record.get("repo") else self.left_behind(sid, ran.get("session_id"))), stage=sid)
+            elif not wrapped:
+                cut = self.cut_off(sid, ran, entry)
+                if cut:
+                    self.cutoffs[sid] = cut
+                    self.event(f"{sid} left uncommitted work in {cut['tree'].name}; "
+                               "its session is continued after the reset")
             return
         _, ledger, blocked = source.load()
         reason = blocked.get(sid) or ledger.get(sid, {}).get("result", "")
@@ -3266,6 +3402,8 @@ class Driver:
                                 + f"; its row is `{after}`"
                                 + (" and its stage branch is pushed" if pushed else " and nothing was pushed"),
         }[result] + self.where_halt(record, source)
+        if entry.get("since") is not None:
+            msg += self.left_behind(sid, ran.get("session_id"))
         if result != "stage-blocked":  # a block has its runbook; a stop or a dead run has only these
             msg += last_words(ran.get("result"))
         self.stop_stage(result, msg, sid)

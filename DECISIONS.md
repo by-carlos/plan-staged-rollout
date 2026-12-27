@@ -926,10 +926,34 @@ Paths: `commands/stage-run.md`, `skills/staged-rollout/references/next-stage-car
   worktree resumes. Rejected: loosening that stop in preflight (a crashed
   attempt would be run over); starting every stage that has a worktree there (a
   crashed attempt would be resumed with nobody having asked). A stage in
-  another repository still starts in the home clone. Not covered: a cut-off
-  stage with uncommitted changes, which preflight stops at in the worktree too.
+  another repository still starts in the home clone. A cut-off stage with
+  uncommitted changes: the next entry.
   Revisit: if a stage's `doing` row is ever written on the plan branch.
   Source: #567
+- **A home stage that a usage limit cut off with uncommitted changes in its
+  worktree is not started again: the local driver continues the cut-off session
+  itself (`claude --resume <session id>`), once, from the folder it was first
+  started in.** — preflight stops a new session at the changes, and must, since
+  it cannot tell a limit from a crash; the cut-off session passed its own
+  preflight, and only the driver saw what ended it. It is the one exception to
+  a fresh session per stage. The driver continues only a session it launched and
+  saw end on the limit in the same run, whose worktree had no uncommitted changes
+  when it launched it (else they may be a crashed attempt's), and only if the
+  plan branch still reads `todo` with no block, the clone is clean and the
+  worktree is byte for byte as the limit left it; otherwise it stops and says
+  where the work is. Limit
+  messages in the transcript from before the relaunch are ignored, or a crash
+  would read as a second limit. Rejected: the driver committing the leftovers to
+  the stage branch (a stray secret would be pushed with a later commit, and
+  deleting it afterwards does not unpublish it); preflight accepting changes the
+  driver vouches for (existing plans carry their own copy of the script);
+  committing just before the repeat (sweeps in edits made during the wait);
+  changing only the session's instructions (it cannot tell a limit from a
+  crash); a stash (the plan rules forbid it); relaxing the clean-tree check (a
+  crashed attempt would be run over). Not covered: a run whose driver ended or
+  was started again, and a stage in another repository; both stop as before. Not
+  measured: a real usage limit (the sessions tested were killed), and Windows.
+  Revisit: if a continued session is seen to fail after a real limit
 - **Under `run: to-end`, a session has no GitHub login: it gets a dummy
   `GH_TOKEN` and a stand-in `gh` that asks the driver, which keeps the login
   and runs reads, the unit's own pull request and its own issue's status

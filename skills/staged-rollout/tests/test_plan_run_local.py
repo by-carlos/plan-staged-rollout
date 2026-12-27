@@ -450,6 +450,21 @@ class UsageReadings(unittest.TestCase):
             self.assertIsNone(prl.transcript_limit("../x", env))
             self.assertIsNone(prl.transcript_limit(None, env))
 
+    def test_transcript_limit_skips_hits_from_before_a_continued_sessions_start(self):
+        def hit(stamp, reset):
+            return json.dumps({"type": "assistant", "error": "rate_limit", "timestamp": stamp,
+                               "apiErrorParams": {"rate_limit_info": {"resetsAt": reset}}}) + "\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            kept = Path(tmp) / "projects" / "p" / "abc.jsonl"
+            kept.parent.mkdir(parents=True)
+            env, start = {"CLAUDE_CONFIG_DIR": tmp}, 1_800_000_000.0  # 2027-01-15T08:00:00Z
+            kept.write_text(hit("2027-01-15T03:00:00.000Z", 1), encoding="utf-8")
+            self.assertEqual(prl.transcript_limit("abc", env)["resets_at"], 1.0)
+            self.assertIsNone(prl.transcript_limit("abc", env, since=start))
+            with kept.open("a", encoding="utf-8") as fh:
+                fh.write(hit("2027-01-15T09:00:00.000Z", 2))
+            self.assertEqual(prl.transcript_limit("abc", env, since=start)["resets_at"], 2.0)
+
 
 class UsageGate(unittest.TestCase):
     def test_jump(self):

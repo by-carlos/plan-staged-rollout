@@ -22,6 +22,7 @@ import test_preflight as pre
 SESSION = textwrap.dedent('''\
     """Stands in for `claude -p`: preflight for real, then a limit or the work."""
     import json, os, re, subprocess, sys
+    from datetime import datetime, timezone
     from pathlib import Path
 
     args = sys.argv[1:]
@@ -39,6 +40,30 @@ SESSION = textwrap.dedent('''\
     model = args[args.index("--model") + 1]
     say(type="system", subtype="init", session_id="fake", model="claude-" + model + "-5-5",
         permissionMode=args[args.index("--permission-mode") + 1])
+    def hit_limit():
+        say(type="rate_limit_event", rate_limit_info={
+            "status": "rejected", "rateLimitType": "five_hour", "isUsingOverage": False,
+            "resetsAt": int(os.environ["TEST_RESET"])})
+        say(type="result", subtype="success", is_error=True, result="You've hit your session limit",
+            session_id="fake")
+        sys.exit(1)
+    if "--resume" in args:  # the cut-off session itself, continued
+        clone, stage = Path(os.environ["TEST_CLONE"]), "S1"
+        tree, how = clone.parent / "repo-s1", os.environ.get("TEST_CONTINUE", "")
+        with open(os.environ["TEST_LOG"], "a") as fh:
+            fh.write(json.dumps({"stage": stage, "cwd": os.getcwd(), "prompt": prompt, "verdict": "", "out": "",
+                                 "continued": args[args.index("--resume") + 1],
+                                 "dirs": [args[i + 1] for i, a in enumerate(args) if a == "--add-dir"]}) + "\\n")
+        if how == "limit":
+            hit_limit()
+        if how == "crash":
+            sys.exit(1)
+        git(tree, "commit", "-am", "the rest of the stage")
+        row(clone, "done")
+        git(clone, "commit", "-am", "S1 done")
+        git(clone, "push")
+        say(type="result", subtype="success", is_error=False, result="finished", session_id="fake")
+        sys.exit(0)
     if "stage-run" not in prompt:  # closeout
         say(type="result", subtype="success", is_error=False, result="closed", session_id="fake")
         sys.exit(0)
@@ -72,12 +97,14 @@ SESSION = textwrap.dedent('''\
                 git(clone, "worktree", "remove", str(tree))
             if how == "origin-only":
                 git(clone, "branch", "-D", branch)
-        say(type="rate_limit_event", rate_limit_info={
-            "status": "rejected", "rateLimitType": "five_hour", "isUsingOverage": False,
-            "resetsAt": int(os.environ["TEST_RESET"])})
-        say(type="result", subtype="success", is_error=True, result="You've hit your session limit",
-            session_id="fake")
-        sys.exit(1)
+        if "TEST_NO_TRANSCRIPT" not in os.environ:  # as Claude Code keeps it, the limit message included
+            kept = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "fake.jsonl"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_text(json.dumps({
+                "type": "assistant", "error": "rate_limit", "timestamp": datetime.now(timezone.utc).isoformat(),
+                "apiErrorParams": {"rate_limit_info": {"resetsAt": int(os.environ["TEST_RESET"]),
+                                                       "rateLimitType": "five_hour"}}}) + "\\n")
+        hit_limit()
     if entry["verdict"].startswith(("OK", "REPORT")):
         row(clone, "done")
         git(clone, "commit", "-am", stage + " done")
@@ -102,12 +129,16 @@ class RepeatCase(pre.PreflightCase):
             pre.git(self.clone, "commit", "-am", "flags")
             pre.git(self.clone, "push")
 
-    def run_driver(self, limit="", resume=None):
+    def run_driver(self, limit="", resume=None, during=None, **more):
+        """`during` runs once, while the driver waits for the reset."""
         clock = loop.FakeClock()
+        if during:
+            sleep, todo = clock.sleep, [during]
+            clock.sleep = lambda seconds: (todo and todo.pop()(), sleep(seconds))
         log = self.root / "sessions.jsonl"
         env = {"PATH": self.env["PATH"], "FAKE_GH_PRS": str(self.prs_file), "TEST_LOG": str(log),
                "TEST_CLONE": str(self.clone), "TEST_PREFLIGHT": str(pre.SCRIPT), "TEST_LIMIT": limit,
-               "TEST_RESET": str(int(clock.now + 3600)), "CLAUDE_STAGE_MAX_PARALLEL": "1"}
+               "TEST_RESET": str(int(clock.now + 3600)), "CLAUDE_STAGE_MAX_PARALLEL": "1", **more}
         line, state = loop.LoopBase.drive(self, env, resume=resume, clock=clock)
         self.sessions = [json.loads(entry) for entry in log.read_text().splitlines()]
         return line, [(s["id"], s["outcome"]) for s in state["stages"]]
@@ -155,12 +186,77 @@ class AfterALimit(RepeatCase):
         self.assert_in(repeat, self.clone)
         self.assertEqual(outcomes[1], ("S1", "done"))
 
-    def test_uncommitted_work_still_stops_and_is_left_as_it_is(self):
-        self.run_driver("uncommitted")
+
+class WithUncommittedWork(RepeatCase):
+    """A cut-off session that left uncommitted work is continued itself, once."""
+
+    def work(self):
+        return (self.tree / "work.txt").read_text(encoding="utf-8")
+
+    def assert_left_alone(self, line):
+        """No second session, the work still there, and a stop that says where it is."""
+        self.assertEqual(len(self.starts()), 1)
+        self.assertEqual(self.work(), "more\n")
+        self.assertIn("repo-s1", line)
+        self.assertIn("uncommitted", line)
+
+    def test_the_same_session_is_continued_where_it_was_started(self):
+        line, outcomes = self.run_driver("uncommitted")
+        first, repeat = self.starts()
+        self.assertEqual(repeat["continued"], "fake")
+        self.assertNotIn("stage-run", repeat["prompt"])
+        self.assert_in(repeat, self.clone)
+        self.assertEqual(repeat["dirs"], first["dirs"])
+        self.assertEqual(outcomes[:2], [("S1", "stage-limited"), ("S1", "done")], line)
+        self.assertTrue(line.startswith("STATUS: plan-complete"), line)
+        self.assertEqual(self.work(), "more\n")
+
+    def test_a_crash_after_continuing_stops_and_is_not_read_as_the_old_limit(self):
+        line, outcomes = self.run_driver("uncommitted", TEST_CONTINUE="crash")
+        self.assertEqual(outcomes, [("S1", "stage-limited"), ("S1", "stage-dead")], line)
+        self.assertEqual(len(self.starts()), 2)
+        self.assertEqual(self.work(), "more\n")
+        self.assertIn("repo-s1", line)
+        self.assertIn("session fake", line)
+
+    def test_a_second_limit_stops(self):
+        line, outcomes = self.run_driver("uncommitted", TEST_CONTINUE="limit")
+        self.assertEqual(outcomes, [("S1", "stage-limited"), ("S1", "stage-limited")], line)
+        self.assertEqual(len(self.starts()), 2)
+        self.assertIn("uncommitted", line)
+
+    def test_a_block_recorded_during_the_wait_stops_it(self):
+        def block():
+            (self.clone / ".plan" / "BLOCKED.md").write_text("# Blocked\n\n### S1 Parser\n\nStop here.\n",
+                                                             encoding="utf-8")
+            pre.git(self.clone, "add", ".plan")
+            pre.git(self.clone, "commit", "-m", "block")
+            pre.git(self.clone, "push")
+        line, _ = self.run_driver("uncommitted", during=block)
+        self.assertTrue(line.startswith("STATUS: stage-blocked"), line)
+        self.assert_left_alone(line)
+
+    def test_a_worktree_edited_during_the_wait_stops_it(self):
+        def edit():  # the same file stays modified, so only its content tells
+            (self.tree / "work.txt").write_text("mine\n", encoding="utf-8")
+        line, _ = self.run_driver("uncommitted", during=edit)
+        self.assertTrue(line.startswith("STATUS: stage-limited"), line)
+        self.assertIn("changed during the wait", line)
+        self.assertEqual((len(self.starts()), self.work()), (1, "mine\n"))
+
+    def test_a_clone_edited_during_the_wait_stops_it(self):
+        def edit():
+            (self.clone / "README.md").write_text("mine\n", encoding="utf-8")
+        line, _ = self.run_driver("uncommitted", during=edit)
+        self.assertIn("main clone", line)
+        self.assert_left_alone(line)
+
+    def test_without_a_transcript_preflight_still_stops(self):
+        self.run_driver("uncommitted", TEST_NO_TRANSCRIPT="1")
         repeat = self.starts()[1]
+        self.assertNotIn("continued", repeat)
         self.assertIn("has uncommitted changes", repeat["verdict"])
-        self.assertIn("work.txt", repeat["out"])
-        self.assertEqual((self.tree / "work.txt").read_text(encoding="utf-8"), "more\n")
+        self.assertEqual(self.work(), "more\n")
 
 
 class ACrashedAttempt(RepeatCase):
@@ -179,6 +275,15 @@ class ACrashedAttempt(RepeatCase):
         repeat = self.starts()[1]
         self.assertTrue(repeat["verdict"].startswith("STOP: drift: this session's stage S1"), repeat["out"])
         self.assert_in(repeat, self.clone)
+
+    def test_a_limit_before_its_preflight_does_not_continue_over_its_uncommitted_work(self):
+        self.stage_branch("1", worktree=True)
+        (self.tree / "left.txt").write_text("from the crash\n", encoding="utf-8")
+        self.run_driver("before-preflight")
+        repeat = self.starts()[1]
+        self.assertNotIn("continued", repeat)
+        self.assertTrue(repeat["verdict"].startswith("STOP"), repeat["out"])
+        self.assertEqual((self.tree / "left.txt").read_text(encoding="utf-8"), "from the crash\n")
 
     def test_naming_it_with_resume_resumes_it(self):
         self.stage_branch("1", worktree=True)
@@ -202,6 +307,13 @@ class ToTheEnd(RepeatCase):
         self.assertEqual([Path(d).resolve() for d in first["dirs"]], [self.tree.resolve()])
         self.assert_resumed(repeat)
         self.assertEqual([Path(d).resolve() for d in repeat["dirs"]], [self.clone.resolve()])
+
+    def test_a_continued_session_keeps_the_folders_it_had(self):
+        self.run_driver("uncommitted")
+        repeat = self.starts()[1]
+        self.assertEqual(repeat["continued"], "fake")
+        self.assert_in(repeat, self.clone)
+        self.assertEqual([Path(d).resolve() for d in repeat["dirs"]], [self.tree.resolve()])
 
 
 if __name__ == "__main__":

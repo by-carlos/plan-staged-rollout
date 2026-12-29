@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# PostToolUse: show work-issue's ticket header to the person, so it does not
+# depend on the model posting it. The rules live in
+# tickets/scripts/header_hook.py. Fail-open: no Python means no header.
+
+set -uo pipefail
+
+# No forks on the pass-through path: this runs after every Bash call.
+IFS= read -r -d '' input || true
+case "$input" in
+  *work_core.py*start*) ;;
+  *) exit 0 ;;
+esac
+
+script="$(cd "$(dirname "$0")/.." && pwd)/tickets/scripts/header_hook.py"
+for py in python3 python; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    printf '%s' "$input" | "$py" "$script"
+    exit 0
+  fi
+done
+exit 0

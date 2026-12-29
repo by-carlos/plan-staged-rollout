@@ -12,8 +12,9 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
-- **`work-issue`'s header is less likely to be skipped:** the start step's
-  output now says to send it right away, directly above the header itself.
+- **`work-issue`'s header no longer depends on the session posting it:** a new
+  hook shows it as a `PostToolUse:Bash says:` message when the start step
+  finishes. The step's output also says to send it right away.
 
 ## [0.38.0] - 2026-12-29
 

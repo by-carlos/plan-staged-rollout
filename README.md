@@ -142,7 +142,7 @@ There is nothing to configure. Other routes, full requirements and updating:
 
 ## What this plugin installs
 
-Besides its commands and skills, the plugin registers three hooks (small
+Besides its commands and skills, the plugin registers these hooks (small
 scripts that Claude Code runs on its own at set moments) and one
 [mod](https://code.claude.com/docs/en/plugins/mods/overview) (code that runs
 inside Claude Code). They are listed here so nothing runs in your session
@@ -152,6 +152,7 @@ without your knowing.
 |---|---|---|
 | **Session start** | When a session starts, or after `/clear` or a compaction | If the repo root has a `.plan/` folder holding both `LEDGER.md` and `PLAN.md`, it adds one short plain-text note to the session: which stages can run now, each with its recommended model and effort and the command to run it. The note tells Claude to *offer* the next step and wait for you, never to start it. With no such `.plan/` it prints nothing. It reads only your own plan files (and asks git for the repo root), makes no network call, and always exits quietly. |
 | **`gh-body-guard`** | Before each `Bash` command | Denies `gh issue` or `gh pr` `create`, `comment` and `edit` when the body comes from `--body-file`, `-F` or `--body "@path"`, which post a garbled or literal-path body. The denial says why and names the plugin's adapter as the alternative. Any other command is left alone. |
+| **`work-header`** | After each `Bash` command | Does nothing unless the command was `work-issue`'s start step. Then it shows you the ticket's number, title, plain-language summary and link. It only displays; Claude does not receive it. Needs Python 3.11 or later. |
 | **`tracker-write-guard`** | Before each `Bash` command and each Jira create or write tool call | Does nothing unless you set `guard_tracker_creates = true` in `plan-staged-rollout.toml`. With it on, it denies a ticket create that did not come through `create-issue`. |
 
 Both guards only ever *deny* or stay silent; they never approve a command, so

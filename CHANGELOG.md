@@ -10,6 +10,11 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **`work-issue` opens with a header saying what it is working on:** the ticket
+  as a link, its title and its "In plain terms" text.
+
 ### Changed
 
 - **This is the minor release for the model guide.** New plans, reviews and

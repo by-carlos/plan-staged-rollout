@@ -12,6 +12,7 @@ elsewhere. See 0.4.0 for the split.
 
 ### Fixed
 
+- **`work-issue` no longer pushes work whose verification failed.** The push and pull request still open without asking, but only once verification passed and each gap-check finding is fixed or named; otherwise the commits stay on the local branch.
 - **`/plan-run-local` carries on with a stage that a usage limit cut off with
   uncommitted changes.** The stage's own check refuses to start on uncommitted
   changes, so the stage was left for you. The driver now continues the session

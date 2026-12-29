@@ -75,9 +75,9 @@ and no `[work]` key can switch one off.
   about: they change nothing for anyone until a merge. The explicit request
   naming the ticket is the authority for them, the template's status writes,
   the empty linked branch of section 5 and the `--after` dependency link, and
-  for nothing else. No commit leaves the clone before section 7's checks
-  have run on it. Watching the pull request's checks writes nothing and is
-  never asked.
+  for nothing else. No commit leaves the clone before section 7's verification
+  has passed and its gap check has run on it. Watching the pull request's
+  checks writes nothing and is never asked.
 - **The merge question is never plain text, and a run never arms
   keep-alive.** This skill never invokes a keep-alive skill
   (`tensei:keep-alive`), and never turns the `Merge?` dialog into plain text
@@ -448,8 +448,12 @@ pull request. Continue from them:
   result is what was read and what was not found there. A subagent may do
   the mechanical half; its output is findings to judge, never a green light.
 
-Fix what the gap check finds, or name it in the merge ask. Once both checks
-have run, go straight on to section 8 without asking.
+Go on to section 8, without asking, only when step 3's verification passed and
+every gap-check finding is fixed or named for the merge ask (in a run nobody is
+watching, named in the pull request body). Otherwise fix, commit, and run steps
+3 and 4 again. If verification cannot be made to pass, push nothing, attended
+or not: the commits stay on the local branch, and the run ends by saying which
+command failed and where the branch is.
 
 ## 8. Push, open, wait for green
 
@@ -832,7 +836,8 @@ plan is the whole answer.
 | Status write `skip`, or not `VERIFIED` | One line; the work continues. |
 | Unrouted repo and the template says to stop | One question for the board number, then `status --board N`. |
 | Adapter exit code 3 (write denied) | Show the message as is; that step stops; no fallback. |
-| A check fails | Restore the effort, fix, run section 7's checks again, then push the fix. |
+| Verification fails before the push | Fix and run section 7's steps 3 and 4 again; if it cannot pass, nothing is pushed (section 7). |
+| A pull request check fails | Restore the effort, fix, run section 7's checks again, then push the fix. |
 | The push or `gh pr create` fails, or is denied | Show the error; that step stops. The commits stay on the local branch. Never forced, never sent another way. |
 | The pull request's head moved while waiting | Read and check the new commits, wait for the checks again, then ask. |
 | No checks on the pull request | The wait ends after 3 minutes; the merge ask carries a warning. |

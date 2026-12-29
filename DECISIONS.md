@@ -1736,6 +1736,18 @@ Paths: `skills/staged-rollout/references/decisions-format.md`
   with one version must match. Revisit: never. Source: #226,
   by-carlos/daikenja#292
 
+## Releases
+
+Paths: `.github/workflows/release-*.yml`, `scripts/prepare_release.py`, `scripts/close_stale_release.py`
+
+- **A release pull request is closed as soon as `main` moves past the commit it
+  was prepared from, and is prepared again.** — its version and notes are fixed
+  at preparation, so a feature merged afterwards shipped inside a patch
+  (0.36.2). Refusing at publish time was rejected: `main` would already carry
+  an unpublished version. A required up-to-date branch was rejected: it holds
+  every pull request back, and updating a release branch keeps its old number.
+  Revisit: if releases keep being closed by unrelated merges. Source: #576
+
 ## Session titles
 
 Paths: `skills/staged-rollout/references/session-title.md`

@@ -22,6 +22,10 @@ by moving `release` without bumping the version.
    `vx.y.z`, cuts the GitHub release with that version's changelog section as
    the notes, and fast-forwards `release` to the tagged commit.
 
+- **`release-stale.yml` closes an open release pull request once `main` moves
+  past the commit it was prepared from**, and deletes its branch. Run
+  `release-prepare.yml` again. It takes a few seconds after the push, so don't
+  merge a release pull request straight after another merge.
 - **`release-publish.yml` runs on a push to `main` that changes
   `.claude-plugin/plugin.json`, and does nothing unless the version changed**,
   so ordinary merges are unaffected.

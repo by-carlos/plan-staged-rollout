@@ -117,6 +117,14 @@ Read <that absolute path> and pick up the next step it names.
 
 "Read", never "Execute".
 
+**Next session's title.** Read this session's title
+(`mcp__ccd_session_mgmt__get_session`, `"self"`) and add ` · part 2`, or raise
+the number a title already ends in (`· part 2` becomes `· part 3`). Put
+`Session title: <title>` in the record under the Next step block, followed by:
+*name your session this with `mcp__ccd_session_mgmt__set_session_title`,
+`session_id: "self"`; skip it silently where that fails.* Without those tools,
+leave the line out.
+
 ## 6. Stop
 
 The user is already inside Claude, so the prompt is printed **without** a
@@ -125,7 +133,8 @@ prompt, one line gives the recommended model and effort from the record
 (e.g. *Run it in Opus, medium effort — likely*). Then, when
 `mcp__ccd_session__start_session` is available (load it with ToolSearch if
 deferred), offer the same prompt as a session card: `initiation`
-`own_initiative`, `fresh` context, model and effort set to that
+`own_initiative`, `title` the next session's title from §5 (when there is
+one), `fresh` context, model and effort set to that
 recommendation (the card cannot raise the model above the current
 session's, so if the recommendation is higher, say so in the model line and
 leave `model` unset). Without that tool, stop after the model/effort line. The card

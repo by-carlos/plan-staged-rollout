@@ -100,6 +100,9 @@ step 8, only when something is still open, the one list of what the plan needs
 from them. A `run: to-end` plan that needs commands beyond the run's fixed list
 also gets that list approved there, in a turn of its own.
 
+**Session title.** Once the plan's slug is chosen, name this session as `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+says.
+
 1. **Weight gate (first, before anything else).** Bootstrap is the
    highest-leverage session of a plan. Verify from your own system prompt that
    the session model is **Opus-class or better**, checked mechanically against

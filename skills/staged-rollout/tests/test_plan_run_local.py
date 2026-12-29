@@ -256,6 +256,14 @@ class Flags(unittest.TestCase):
             "--permission-prompts", "none", "--permission-mode", "auto",
             "--max-budget-usd", "5"])
 
+    def test_stage_command_names_the_session(self):
+        conf = {**prl.settings({}), "slug": "demo"}
+        stage = {"id": "S3", "name": "`Wire` it", "model": "", "effort": "", "gate": "auto"}
+        cmd = prl.stage_command(["claude"], stage, conf)
+        self.assertEqual(cmd[cmd.index("-n") + 1], "demo S3: Wire it")
+        cmd = prl.stage_command(["claude"], {**stage, "id": "closeout", "name": "closeout"}, conf)
+        self.assertEqual(cmd[cmd.index("-n") + 1], "demo: closing")
+
     def test_stage_without_model_or_effort_omits_the_flags(self):
         stage = {"id": "SF", "model": "", "effort": "", "gate": "auto"}
         cmd = prl.stage_command(["claude"], stage, prl.settings({}))

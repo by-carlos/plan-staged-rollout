@@ -12,6 +12,10 @@ elsewhere. See 0.4.0 for the split.
 
 ### Added
 
+- **Sessions get names that say what they are doing.** `work-issue`,
+  `work-nightshift`, the plan commands and `/plan-run-local`'s own stage
+  sessions name their session (the issue, the plan and stage, or the date), and
+  a handoff passes a `· part 2` name on to the next session.
 - **`work-issue` opens with a header saying what it is working on:** the ticket
   as a link, its title and its "In plain terms" text.
 

@@ -1747,3 +1747,15 @@ Paths: `.github/workflows/release-*.yml`, `scripts/prepare_release.py`, `scripts
   an unpublished version. A required up-to-date branch was rejected: it holds
   every pull request back, and updating a release branch keeps its old number.
   Revisit: if releases keep being closed by unrelated merges. Source: #576
+
+## Session titles
+
+Paths: `skills/staged-rollout/references/session-title.md`
+
+- **A skill or command that starts a piece of work names its session, with the
+  title listed in `session-title.md`; a launched stage is named with
+  `claude -n`.** — automatic names ("Work issues") made sessions
+  indistinguishable. A missing or declined rename tool is ignored. Rejected:
+  a title-setting hook (it sees the prompt, not the issue title or the stage
+  name, and it is untested). Revisit: if terminal sessions need names. Source:
+  the pull request that added this entry

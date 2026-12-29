@@ -93,6 +93,9 @@ setups refuse a dialog that carries a bare code.
 
 Work through these steps **in order**:
 
+**Session title.** As soon as the stage to run is known, name this session as `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+says.
+
 1. **Locate `.plan/`.** Find the `.plan/` directory at the repo root. If it
    is absent from the working tree, do **not** conclude there is no plan —
    you may simply be on `main` while the plan lives on its branch. Run

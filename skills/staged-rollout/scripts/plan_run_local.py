@@ -1326,9 +1326,19 @@ def check_launcher(conf: dict, env: dict, launcher_argv: list[str] | None = None
     return ("not-logged-in", NOT_LOGGED_IN), launcher, env, "none"
 
 
+def session_title(slug: str, stage: dict) -> str:
+    """The name a launched session gets (`references/session-title.md`)."""
+    if stage["id"] == "closeout":
+        return f"{slug}: closing"
+    name = re.sub(r"[`*]", "", stage.get("name") or "").strip()
+    return f"{slug} {stage['id']}: {name}" if name else f"{slug} {stage['id']}"
+
+
 def stage_command(launcher: list[str], stage: dict, conf: dict, prompt: str | None = None) -> list[str]:
     prompt = prompt or f"/plan-staged-rollout:stage-run {stage_arg(stage['id'])} --unattended --runner local"
     cmd = [*launcher, "-p", prompt]
+    if conf.get("slug"):
+        cmd += ["-n", session_title(conf["slug"], stage)]
     if stage["model"]:
         cmd += ["--model", stage["model"]]
     effort = effort_flag(stage["effort"])
@@ -2866,6 +2876,7 @@ class Driver:
                 self.state["tools"] = self.approval
                 self.event(f"extra commands approved {self.approval['approved']}: "
                            + ", ".join(e["command"] for e in entries))
+            conf = {**conf, "slug": self.slug}
             self.conf = conf
             self.state["settings"]["mode"] = conf["mode"]
             self.step("freezing the critical list")
@@ -3963,7 +3974,8 @@ def cmd_next(args: argparse.Namespace) -> int:
            "tools": tools}
     if pick["stage"]:
         out["stage"] = pick["stage"]
-        out["command"] = stage_command([conf["launcher"]], pick["stage"], conf)
+        out["command"] = stage_command([conf["launcher"]], pick["stage"],
+                                       {**conf, "slug": branch.removeprefix("plan-")})
         holding = [w for w in WINDOWS if ul.holds_alone(w, percent_of(usage.get(w)), None, None)]
         hold = bool(holding)
         out["usage_gate"] = {"hold": hold, "line": gate_line(pick["stage"]["id"], usage, {}, holding)}

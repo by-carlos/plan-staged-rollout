@@ -164,6 +164,7 @@ class StartTests(StartCase):
         self.assertNotIn("Since the last release.", out)
         self.assertNotIn("Seen it too.", out)
         self.assertIn("The report is slow.", out)  # the header is always there
+        self.assertNotIn("do this now", out)  # it was sent on the first run
 
     def test_the_digest_carries_a_ready_header(self):
         self.gh_routes(view(title="Speed up [the] report"))
@@ -171,6 +172,7 @@ class StartTests(StartCase):
         header = out.split("<<< header [", 1)[1].split(">>> end header", 1)[0]
         self.assertIn(f"**[{REPO}#42](https://github.com/{REPO}/issues/42) · "
                       "Speed up \\[the\\] report**\n> The report is slow.\n", header)
+        self.assertRegex(out, r"do this now, before any other tool call: [^\n]+\n<<< header \[")
 
     def test_the_header_says_when_there_is_no_plain_summary(self):
         self.gh_routes(view(body="## Context\n\nwhy"))

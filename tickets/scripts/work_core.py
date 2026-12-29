@@ -1137,7 +1137,11 @@ def start(args) -> tuple[int, str | dict]:
         head.append("thread: no comments")
 
     nonce = secrets.token_hex(4)
-    head += ["", f"<<< header [{nonce}] (ticket text; show it verbatim)",
+    head.append("")
+    if not args.brief:  # a rerun's header is already on screen
+        head.append("do this now, before any other tool call: send the header block below as a "
+                    "message, verbatim, without its marker lines")
+    head += [f"<<< header [{nonce}] (ticket text; show it verbatim)",
              ticket_header(a, f"{home}#{key}" if tracker == "github" else key),
              f">>> end header [{nonce}]"]
     if not args.brief and not mismatch:

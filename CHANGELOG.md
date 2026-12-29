@@ -8,6 +8,13 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Fixed
+
+- **`work-issue`'s header is less likely to be skipped:** the start step's
+  output now says to send it right away, directly above the header itself.
+
 ## [0.38.0] - 2026-12-29
 
 ### Added

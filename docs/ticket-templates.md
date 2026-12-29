@@ -118,7 +118,11 @@ repository of an account. You don't need them, but `work-issue` works better
 with them, Effort above all. Effort names the model and effort a ticket needs,
 for example `sonnet-high`. `create-issue` proposes it, and `work-issue` checks
 it before starting, so a hard ticket doesn't start on a light model. Without
-the field, that check relies on a line in the ticket's AI prompt.
+the field, that check relies on a line in the ticket's AI prompt. Which tier a
+ticket takes is in the
+[model guide](../skills/staged-rollout/references/model-guide.md). It gives no
+job `sonnet-high` and no building work `haiku`; both stay as options for
+tickets that already carry them.
 
 1. **Create the fields** in your account or organization, as single-select
    fields ([GitHub's guide](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-fields-in-your-organization)):
@@ -127,7 +131,7 @@ the field, that check relies on a line in the ticket's AI prompt.
    |---|---|
    | Priority | `P0`, `P1`, `P2`, `P3`, `P4` |
    | Size | `XS`, `S`, `M`, `L`, `XL` |
-   | Effort | `haiku`, `sonnet-medium`, `sonnet-high`, `opus-medium`, `opus-high` |
+   | Effort | `haiku`, `sonnet-medium`, `sonnet-high`, `sonnet-xhigh`, `opus-medium`, `opus-high` |
 
    The option names must match the template's values exactly. An organization
    already has a Priority and an Effort field with other options: change those

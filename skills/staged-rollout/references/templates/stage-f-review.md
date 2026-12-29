@@ -134,8 +134,7 @@ and it never adds a stage — the one exception is a capped, user-approved
      means no fix is made: more fixable findings than the rework limit ("needs
      rework"), or no `run: to-end`.
   3. **One fix round.** Note the commit (`git rev-parse HEAD`), then dispatch
-     one subagent on a cheaper model than this stage's, given only the fixable
-     findings, to fix them, one commit each. One round: what it leaves unfixed
+     one `sonnet` subagent, given only the fixable findings, to fix them, one commit each. One round: what it leaves unfixed
      is raised, never retried.
   4. **Check the round.** Run `run_review.py fix-check --plan-dir .plan --base
      <run base> --since <that commit>`. Exit `3` voids the round: `git reset

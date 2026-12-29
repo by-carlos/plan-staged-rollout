@@ -310,42 +310,16 @@ GitHub only.
   effort level from `CLAUDE_EFFORT` in the environment — so state what is
   actually set rather than restating the flag as a reminder. When that variable
   is absent, say the effort could not be read instead of assuming it matched.
-  Pick the tier that would
-  carry the stage to its **exit criteria without the session having to
-  escalate** — not the cheapest tier that could plausibly start it. A stage
-  that stalls and gets re-run costs more than the tier it saved, and because
-  the re-run happens in a fresh session the plan never records that it
-  happened. **Where two tiers are arguable, take the higher one.** Reserve the
-  top model for the keystone and the one or two design-heavy stages; much
-  staged work still lands at `low`/`med` effort, but that is an observation
-  about past plans, not a target this one should hit.
-
-  **The tier rubric: what makes two tiers arguable.** First pick the tier the
-  stage would get on its own. Then move it **up one tier** when any one of
-  these holds (one is enough, and several still move it only one tier):
-
-  1. it spans several modules or systems;
-  2. the root cause or the design is not known yet;
-  3. it changes a shared contract: authentication, a data schema, a public
-     API, shared configuration;
-  4. a wrong result is costly or hard to reverse: data, migrations, security;
-  5. its `## Artifacts` name a **risk path**, as defined once in
-     [`references/risk-paths.md`](references/risk-paths.md) (plus any the
-     plan adds on its own `Risk paths:` line).
-
-  One tier up means the next model tier in *Model weight tiers* (Haiku-class
-  to Sonnet-class, Sonnet-class to Opus-class), with the same effort. When the
-  model is already top tier, raise `effort` one level instead (`low`,
-  `medium`, `high`, `xhigh`, `max`, in that order). At the top model and maximum effort, nothing
-  changes. The rubric only ever moves a stage up: there is no matching rule
-  that moves a lookup down to the lightest tier, because that brings back the
-  stall-and-rerun cost this rule exists to avoid. The result is written in the
-  stage index's `model`/`effort` cells, as any other value, and the trigger is
-  named on one `Tier raised:` line under the index (for example
-  `Tier raised: S2 sonnet → opus — trigger 5, deploy/ in its Artifacts`), so
-  a reader can tell a rubric move from a judgement call. That line is prose,
-  not a flag: no tool reads it, and stage files still never restate the
-  flags.
+  Which model and effort a stage gets, and why, is defined once, in
+  [`references/model-guide.md`](references/model-guide.md): fill the cells from
+  it. The aim is the tier that carries the stage to its **exit criteria without
+  the session having to escalate** — not the cheapest tier that could plausibly
+  start it. A stage that stalls and gets re-run costs more than the tier it
+  saved, and because the re-run happens in a fresh session the plan never
+  records that it happened. Name each stage one of the guide's triggers moved
+  on one `Tier raised:` line under the index, so a reader can tell a rule's
+  move from a judgement call. That line is prose, not a flag: no tool reads it,
+  and stage files still never restate the flags.
 - `gate: auto` by default. `gate` says whether a stage may be **launched
   unattended** — by an orchestrator session that fires stages back-to-back
   with nobody watching them run (see `references/remote-driver.md`); this flag
@@ -1088,8 +1062,8 @@ exactly one outcome:
   `.plan/findings.md`; `run_review.py fix-round` sorts them: **fixable** (a
   clear defect inside the run's own files) or **raise-only** (anything
   predating the plan, design or taste, a changed default, a critical area, a
-  file the run did not change). The fixable ones go to one round by a cheaper
-  model; more of them than the rework limit (5) means no fix at all and a
+  file the run did not change). The fixable ones go to one round by a Sonnet
+  subagent; more of them than the rework limit (5) means no fix at all and a
   "needs rework" raise. After the round, `run_review.py fix-check` voids it —
   revert it and raise "needs rework" — when its diff touches a file outside
   the run or a frozen critical path. A second review then reads the fixes and

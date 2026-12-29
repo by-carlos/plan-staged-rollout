@@ -107,9 +107,9 @@ relates = { id = "relates", name = "Relates" }
 #[fields.effort]
 #id = "Effort"
 #kind = "select"
-#values = { haiku = "haiku", sonnet-medium = "sonnet-medium", sonnet-high = "sonnet-high", opus-medium = "opus-medium", opus-high = "opus-high" }
+#values = { haiku = "haiku", sonnet-medium = "sonnet-medium", sonnet-high = "sonnet-high", sonnet-xhigh = "sonnet-xhigh", opus-medium = "opus-medium", opus-high = "opus-high" }
 #set_only_if = "investigated"
-#guidance = "The model and effort that finish the AI prompt without stalling. Judge by how hard the work is, not by its size. In doubt, take the higher."
+#guidance = "The model and effort that finish the AI prompt without stalling. Judge by how hard the work is, not by its size, as the plugin's skills/staged-rollout/references/model-guide.md says. In doubt, take the higher."
 #
 #[routing]
 #owner = "<your account or organization>"

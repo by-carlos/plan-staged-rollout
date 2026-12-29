@@ -31,10 +31,13 @@ record (`LEDGER.md`) stays at home for every stage.
 
 | Stage | File | Depends | mode | exec | model | effort | gate | estimate | repo |
 |---|---|---|---|---|---|---|---|---|---|
-| S0 Payload type in the client | `stage-0-payload-type.md` | — | direct | inline | sonnet | medium | auto | 0.5–1h | notify-client |
+| S0 Payload type in the client | `stage-0-payload-type.md` | — | direct | inline | opus | medium | auto | 0.5–1h | notify-client |
 | S1 Webhook sender in the hub | `stage-1-webhook-sender.md` | S0 | direct | inline | sonnet | medium | auto | 1–2h | |
-| SF Plan review | `stage-f-review.md` | S1 | direct | inline | sonnet | medium | auto | 0.5–1h | |
+| SF Plan review | `stage-f-review.md` | S1 | direct | inline | opus | medium | auto | 0.5–1h | |
 
 Plan flags: `merge: manual` · `plan-dir: delete` · `final-merge: merge`
 
 Plan estimate: summed 2–4h · elapsed 2–4h
+
+Tier raised: S0 sonnet medium → opus medium — model guide trigger 3: the
+payload type the hub imports.

@@ -57,6 +57,13 @@ only a little longer than a small one. The `model` and `effort`
 columns do not set the estimate: effort is reasoning depth, not amount of
 work.
 
+One caveat, from early evidence (December 2026, rebuilds of a few single
+tickets, several running at once): Sonnet at `xhigh` took about 1.2 times as long as Sonnet
+`high`, 1.5 times as long as Opus `high` and a little over twice as long as
+Opus `medium`. Ranges learned from stages built on Opus are therefore likely
+too short for stages moved to Sonnet `xhigh`. No multiplier is added for it:
+*Calibration* corrects for it once actuals exist.
+
 ## Actuals
 
 Each session that works on a stage, whether it finishes, stops `doing` or

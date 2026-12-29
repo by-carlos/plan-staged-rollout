@@ -28,9 +28,6 @@ in its own worktree, so they never collide. `PLAN.md`'s *Runnable set & waves*
 defines the set and shows how waves and the critical path are derived from the
 `Depends` column — they are never stored as a column of their own.
 
-3 of 4 stages recommend `sonnet` — setting it as your session default means
-the weight gate only prompts on the exceptions.
-
 ## Files
 
 - `PLAN.md` — architecture, **frozen decisions**, stage index, and the

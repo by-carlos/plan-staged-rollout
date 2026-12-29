@@ -104,7 +104,7 @@ also gets that list approved there, in a turn of its own.
    highest-leverage session of a plan. Verify from your own system prompt that
    the session model is **Opus-class or better**, checked mechanically against
    the skill's **Model weight tiers** rubric — not the model's own guess about
-   itself. State the effort recommendation (**medium or higher**) next to the
+   itself. State the effort recommendation (**high or higher**) next to the
    effort actually set, read from `CLAUDE_EFFORT`; if that variable is absent,
    say it could not be read rather than assuming it matched. If
    the model is lighter than Opus-class, warn and **offer to abort** so the
@@ -112,7 +112,7 @@ also gets that list approved there, in a turn of its own.
    scaffolding work. Where the desktop app's switch tools load, offer to
    switch in place instead, as
    [`references/self-switch.md`](../skills/staged-rollout/references/self-switch.md)
-   says: the target is Opus at the current effort, or medium if the current
+   says: the target is Opus at the current effort, or high if the current
    one is lower; "Stop" is the abort. If the disclosed model doesn't recognizably match a tier
    in the rubric, don't guess — state the exact model ID/name and ask the
    user which tier applies.
@@ -398,11 +398,11 @@ also gets that list approved there, in a turn of its own.
    `depends`, the keystone as **S0**, deliberately cheap process flags
    (`direct`, `inline` — escalate only where a stage genuinely warrants it),
    and a `model`/`effort` sized to finish the stage rather than minimised.
-   Fill `model`/`effort` by the skill's **tier rubric** (*Flag heuristics*):
-   the tier the stage gets on its own, moved up one tier when any of its five
-   triggers holds, the risk paths among them read from
-   `references/risk-paths.md`; name each move on the index's `Tier raised:`
-   line. Then **append the standing `SF: plan review` stage** as the
+   Fill `model`/`effort` for every row, `SF` included, from the skill's
+   `references/model-guide.md`, the risk paths it names read from
+   `references/risk-paths.md`; an issue batch's generated rows keep the tier
+   their ticket proposes. Name each stage a trigger moved on the index's
+   `Tier raised:` line. Then **append the standing `SF: plan review` stage** as the
    last row (it catalogs loose ends and never implements), scaffolded from
    `stage-f-review.md` — not a copy of `stage-N.md` — since it already bakes
    in the three-outcome checklist and acceptance check.
@@ -772,7 +772,7 @@ also gets that list approved there, in a turn of its own.
    the stage index is filled, compute the **modal `model`** across all stage
    rows (including SF); if one model is recommended by a strict majority, note
    it in `.plan/README.md`'s "How to run a stage" section as a one-line hint
-   (e.g. *"6 of 8 stages recommend `opus` — setting it as your session default
+   (e.g. *"6 of 8 stages recommend `sonnet` — setting it as your session default
    means the weight gate only prompts on the exceptions."*) — a
    bootstrap-time convenience only, it never changes the per-stage
    `model`/`effort` values, which stay authoritative and are still checked
@@ -1017,7 +1017,7 @@ also gets that list approved there, in a turn of its own.
       a stage needs a person.
 
     If step 6 found a modal-model majority, repeat
-    that recommendation here too (e.g. *"consider `/model opus` as your
+    that recommendation here too (e.g. *"consider `/model sonnet` as your
     session default — it covers 6 of 8 stages"*). Repeat the plan flags line.
     When a programme was accepted, also say that this scaffolds the first plan
     only and name the remaining plans from `PROGRAMME.md`; each is bootstrapped

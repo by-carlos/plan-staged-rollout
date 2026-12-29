@@ -300,7 +300,10 @@ never rendered or posted.
   from data). Leave it out when it cannot (an approval, a negotiation), or the
   user says not to. It must be self-contained, name
   what `body.ai_prompt.requires` lists (`effort`: open with a
-  `Proposed model/effort: <tier>` line; `repo`, `base_branch`) and end with
+  `Proposed model/effort: <tier>` line, picked from
+  `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/model-guide.md`,
+  whose absolute path a delegated drafter's brief gives; `repo`,
+  `base_branch`) and end with
   how to verify the change. Name the repository and base branch whenever
   the work lands in one, required or not. It is the one place where
   repetition is required: restate every guardrail the description carries

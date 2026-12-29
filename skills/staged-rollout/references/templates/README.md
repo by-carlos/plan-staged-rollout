@@ -44,7 +44,7 @@ defines the set and shows how waves and the critical path are derived from the
 `Depends` column — they are never stored as a column of their own.
 
 <!-- If a strict majority of stages in PLAN.md's stage index share a `model`,
-bootstrap fills in a line here, e.g.: "6 of 8 stages recommend `opus` —
+bootstrap fills in a line here, e.g.: "6 of 8 stages recommend `sonnet` —
 setting it as your session default means the weight gate only prompts on the
 exceptions." Delete this comment (and the line above, if bootstrap didn't add
 one) once filled. -->

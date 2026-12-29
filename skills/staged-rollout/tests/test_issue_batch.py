@@ -362,5 +362,12 @@ class SeveralRepositories(unittest.TestCase):
         self.assertIn(str(home.parent / "example-client"), str(cm.exception))
 
 
+class TierWords(unittest.TestCase):
+    def test_extra_books_the_same_effort_as_xhigh(self):
+        for written in ("sonnet-extra", "sonnet-xhigh"):
+            self.assertEqual(ib.tier_of(f"Proposed model/effort: {written}\n"),
+                             ("sonnet", "xhigh"), written)
+
+
 if __name__ == "__main__":
     unittest.main()

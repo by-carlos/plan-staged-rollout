@@ -1,0 +1,21 @@
+name: release-stale
+
+# A release pull request is only right for the main it was prepared from.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: close a release pull request that main has moved past
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/close_stale_release.py --repo "${{ github.repository }}"

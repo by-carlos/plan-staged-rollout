@@ -10,6 +10,12 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`work-issue` sessions are less likely to keep a default name.** Once the
+  ticket is read and the run may go on, the header hook hands the model the
+  exact rename call with the title filled in.
+
 ### Changed
 
 - **Small tickets and stages are no longer booked on a heavier model than they

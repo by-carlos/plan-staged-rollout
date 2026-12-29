@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PostToolUse: show work-issue's ticket header to the person, so it does not
-# depend on the model posting it. The rules live in
+# depend on the model posting it, and hand the model the session rename call. The rules live in
 # tickets/scripts/header_hook.py. Fail-open: no Python means no header.
 
 set -uo pipefail

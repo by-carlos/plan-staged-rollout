@@ -1759,12 +1759,15 @@ Paths: `.github/workflows/release-*.yml`, `scripts/prepare_release.py`, `scripts
 
 ## Session titles
 
-Paths: `skills/staged-rollout/references/session-title.md`
+Paths: `skills/staged-rollout/references/session-title.md`, `tickets/scripts/header_hook.py`, `hooks/work-header`
 
 - **A skill or command that starts a piece of work names its session, with the
   title listed in `session-title.md`; a launched stage is named with
   `claude -n`.** — automatic names ("Work issues") made sessions
   indistinguishable. A missing or declined rename tool is ignored. Rejected:
   a title-setting hook (it sees the prompt, not the issue title or the stage
-  name, and it is untested). Revisit: if terminal sessions need names. Source:
-  the pull request that added this entry
+  name; a `PostToolUse` hook cannot set a title, verified headless). Because the
+  skill text alone was skipped, `hooks/work-header` hands the model the exact
+  `work-issue` rename call once `start` lets the run go on. Revisit: if
+  terminal sessions need names, or runs still go unnamed. Source: the pull
+  request that added this entry

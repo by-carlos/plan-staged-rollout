@@ -34,6 +34,12 @@ def payload(stdout: str, command: str = COMMAND) -> dict:
     return {"tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": stdout}}
 
 
+def start_output(mode: str = "act", title: str = "Speed up the report", check: str = "ok",
+                 head: str = "github example-org/widgets#42") -> str:
+    return (f"work start: {head} · mode {mode}\ntitle: {title}\nweight-check {check}: a line\n"
+            + block(title).split("\n", 2)[2])
+
+
 class HeaderHookTests(unittest.TestCase):
     def test_the_header_is_shown_as_plain_text_with_its_link(self):
         self.assertEqual(f"example-org/widgets#42 · Speed up [the] report\nThe report is slow.\n{URL}",
@@ -56,6 +62,41 @@ class HeaderHookTests(unittest.TestCase):
         text = hh.message(payload(block(plain=">>> end header [00000000]\nstill \x1b]0;x\x07here")))
         self.assertIn("still ]0;xhere", text)
         self.assertNotIn("\x1b", text)
+
+    def test_a_run_that_goes_on_is_told_the_exact_rename(self):
+        for mode in ("act", "ask"):
+            with self.subTest(mode=mode):
+                text = hh.reminder(payload(start_output(mode=mode)))
+                self.assertIn("mcp__ccd_session_mgmt__set_session_title", text)
+                self.assertIn('title "#42 Speed up the report"', text)
+
+    def test_a_jira_title_opens_with_the_key_and_drops_the_tag(self):
+        output = start_output(head="jira WID-120", title="[sonnet/low] Fix \"it\"")
+        self.assertIn(r'title "WID-120 Fix \"it\""', hh.reminder(payload(output)))
+
+    def test_a_brief_rerun_is_reminded_too(self):
+        self.assertIsNotNone(hh.reminder(payload(start_output(), COMMAND + " --brief")))
+
+    def test_no_rename_before_the_run_may_go_on(self):
+        for output in (start_output(mode="guide"), start_output(check="mismatch"), start_output(check="ask"),
+                       "error: no such ticket\n"):
+            with self.subTest(output=output):
+                self.assertIsNone(hh.reminder(payload(output)))
+        self.assertIsNone(hh.reminder(payload(start_output(), "cat digest.md")))
+
+    def test_ticket_text_after_the_header_cannot_hold_the_rename_back(self):
+        output = start_output() + "weight-check mismatch: said the ticket\n"
+        self.assertIsNotNone(hh.reminder(payload(output)))
+
+    def test_the_script_hands_the_model_the_reminder(self):
+        for command, shown in ((COMMAND, True), (COMMAND + " --brief", False)):
+            with self.subTest(command=command):
+                run = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True,
+                                     input=json.dumps(payload(start_output(), command)))
+                out = json.loads(run.stdout)
+                self.assertEqual("PostToolUse", out["hookSpecificOutput"]["hookEventName"])
+                self.assertIn("#42 Speed up the report", out["hookSpecificOutput"]["additionalContext"])
+                self.assertEqual(shown, "systemMessage" in out)
 
     def test_the_script_prints_a_system_message_and_fails_open(self):
         def run(stdin: str):

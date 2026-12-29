@@ -84,7 +84,7 @@ finding with `- Kind:` (`defect`, `design`, `taste`, `default`), `- Paths:`
 for one the second review found, `- Round: second`. `sort_finding()` puts a
 clear defect inside the run's own files under fixable and everything else
 under raise-only; `plan_fix_round()` sends the fixable ones to one round by a
-cheaper model, or none when they number more than `REWORK_LIMIT` ("needs
+Sonnet subagent, or none when they number more than `REWORK_LIMIT` ("needs
 rework"); `check_fix_diff()` voids the round when its diff leaves the run's
 files or touches the frozen list; `second_review_edits()` refuses a second
 review that changed anything but the findings file. After the round each
@@ -387,7 +387,7 @@ def sort_finding(finding: dict, run_files: set[str], frozen: dict | None) -> tup
 def plan_fix_round(findings: list[dict], run_files: set[str], frozen: dict | None,
                    to_end: bool) -> dict:
     """What the one fix round may do. `verdict`: `fix` (the `fix` titles go to
-    the cheaper model), `none` (nothing fixable), `rework` (more fixable
+    the Sonnet subagent), `none` (nothing fixable), `rework` (more fixable
     findings than `REWORK_LIMIT`: no fixes, every one raised under a "needs
     rework" line) or `refused` (no `run: to-end`: today's rule, the final
     review fixes nothing unattended). `raise` holds (title, why) pairs."""
@@ -406,7 +406,7 @@ def plan_fix_round(findings: list[dict], run_files: set[str], frozen: dict | Non
                 "raise": [(t, NEEDS_REWORK) for t in fix] + raised, "line": line}
     verdict = "fix" if fix else "none"
     return {"verdict": verdict, "fix": fix, "raise": raised,
-            "line": f"{len(fix)} fix(es) for the cheaper model, {len(raised)} raised"
+            "line": f"{len(fix)} fix(es) for the Sonnet subagent, {len(raised)} raised"
                     f" (rework limit {REWORK_LIMIT})"}
 
 

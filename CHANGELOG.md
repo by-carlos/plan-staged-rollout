@@ -10,8 +10,38 @@ elsewhere. See 0.4.0 for the split.
 
 ## [Unreleased]
 
+### Added
+
+- **A model guide** (`skills/staged-rollout/references/model-guide.md`) says
+  which model and effort a plan stage, a plan's reviews and a single ticket get,
+  the criterion for each, and how strong the evidence is. `create-issue` and
+  `handoff` pick their recommendation from it.
+- **`sonnet-xhigh` in the suggested Effort values** for GitHub tickets. Add the
+  option to your Effort field; if you copied the block from the default template
+  before, add the value to your template too.
+
+### Changed
+
+- **New plans book different models.** A simple stage gets Sonnet at medium
+  effort and a harder one Sonnet at extra-high effort. A clearly described
+  stage that spans several modules now stays on Sonnet at extra-high instead of
+  moving to Opus. An unknown cause or design, a shared contract, a costly
+  mistake or a risk path still moves it to Opus, at high effort at most.
+  Work with an open design question is booked on Opus at high effort.
+  Troubleshooting an unknown fault starts on Opus at medium effort, and goes to
+  high if it stalls. A keystone is no longer booked
+  on Opus for being the keystone. The final review is booked on Opus, at high
+  effort when a stage names a risk path, and `/plan-stages` now recommends high
+  effort for planning. Plans already scaffolded keep their flags.
+- **The final review's fix round runs on Sonnet**, where it was left to the
+  session to pick a cheaper model.
+- **The estimate method notes that Sonnet at extra-high effort is slower**, on
+  early evidence. No range or multiplier changes.
+
 ### Fixed
 
+- **A batch of issues reads `sonnet-extra` as extra-high effort.** It booked
+  such a ticket at medium.
 - **`work-issue` no longer pushes work whose verification failed.** The push and pull request still open without asking, but only once verification passed and each gap-check finding is fixed or named; otherwise the commits stay on the local branch.
 - **`/plan-run-local` carries on with a stage that a usage limit cut off with
   uncommitted changes.** The stage's own check refuses to start on uncommitted

@@ -39,8 +39,9 @@ Fill this template, top to bottom. The first field decides every other one.
 - **Files touched** — the files the step reads or edits. Not the branch's
   `git diff --stat`.
 - **Recommended model/effort** — always present, flagged certain / likely /
-  guessing. Design or open-tradeoff continuation wants more effort than a
-  mechanical one.
+  guessing, picked from
+  `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/model-guide.md`.
+  Design or open-tradeoff continuation wants more effort than a mechanical one.
 
 Admission test for every candidate line: *does the next session act
 differently for knowing this?* No → dropped, not summarized. A field left

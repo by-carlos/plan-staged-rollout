@@ -174,9 +174,11 @@ Plan flags: `merge: manual` · `plan-dir: delete`
 
 Plan estimate: summed 4–8h · elapsed 3–6h
 
-Tier raised: S2 sonnet → opus — tier rubric trigger 5: its `## Artifacts`
-name `deploy/feed-digest.service` and `deploy/feed-digest.timer`, a deploy and
-infrastructure risk path, and a scheduler (concurrency) besides.
+Tier raised: S0 sonnet xhigh → opus high — model guide trigger 3: the state
+schema S1 and S2 rely on; S2 sonnet medium → opus medium — trigger 5: its
+`## Artifacts` name `deploy/feed-digest.service` and
+`deploy/feed-digest.timer`, a deploy and infrastructure risk path, and a
+scheduler (concurrency) besides.
 
 This table is the **single authoritative home** for every stage's `depends` /
 `mode` / `exec` / `model` / `effort` / `gate` / `estimate`, and the **plan

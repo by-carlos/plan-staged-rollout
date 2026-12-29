@@ -7,7 +7,7 @@ future work must respect.
 
 ## Planning flow
 
-Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`, `skills/staged-rollout/scripts/issue_batch.py`
+Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollout/SKILL.md`, `skills/staged-rollout/references/plan-review.md`, `skills/staged-rollout/references/programme-format.md`, `skills/staged-rollout/references/risk-paths.md`, `skills/staged-rollout/references/model-guide.md`, `skills/staged-rollout/references/templates/`, `skills/staged-rollout/scripts/renumber_stages.py`, `skills/staged-rollout/scripts/final_merge.py`, `skills/staged-rollout/scripts/issue_batch.py`
 
 - **The plan review runs inside `/plan-stages`, on the uncommitted scaffold,
   never as a standing stage before S1; the close-time decision triage runs in
@@ -86,7 +86,7 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   instead runs one fix round, unattended included, and adds no stage: it
   sorts its findings into fixable (a clear defect inside the run's own
   files) and raise-only (anything predating the plan, design or taste, a
-  changed default, a critical area); one cheaper-model round fixes the
+  changed default, a critical area); one Sonnet round fixes the
   fixable ones, none at all when they number more than the rework limit
   (5) or the round's diff leaves the run's files or touches the frozen
   critical list ("needs rework"); a second review only raises. Cold-read
@@ -238,16 +238,40 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   sessions compacted, fill level made no difference to interventions, and a
   fresh session per stage already bounds context. Revisit: if stage sessions
   begin to compact. Source: #301
-- **A stage's `model`/`effort` moves only up, one tier, when any of five
-  written triggers holds; the risk paths are defined only in
-  `references/risk-paths.md`; and the move is named on a prose `Tier raised:`
-  line under the stage index, never in a new flag column.** — "take the
-  higher tier where two are arguable" left "arguable" to judgement, and a
-  matching move-down rule for lookups would bring back the stall-and-rerun
-  cost the higher-tier rule exists to avoid. The drift was expected from how
-  the rule was written, not measured. Revisit: if effort-log data shows
-  rubric-raised stages finishing well under their tier. Source: #297
-
+- **Which model and effort a plan stage, a plan's reviews and a single ticket
+  get is defined only in `skills/staged-rollout/references/model-guide.md`, and
+  the risk paths only in `references/risk-paths.md`; closeout, the local
+  runner's session, a nightshift and the plan-review lenses keep their own
+  homes. Trigger 1 (several modules, clearly described) makes work harder and
+  keeps it on Sonnet, at `xhigh`; triggers 2 to 5 (unknown cause or design,
+  shared contract, costly mistake, risk path) move it to Opus, never above
+  `high`; an open design question is Opus `high`; troubleshooting an unknown
+  cause starts at Opus `medium` and goes to `high` if it stalls; and each
+  moved stage is named on a prose `Tier raised:` line under the stage index,
+  never in a new flag column.** — on rebuilds of
+  finished tickets Sonnet `xhigh` tied Opus `high` at about a third less cost,
+  and risky work was not tested, so it stays on Opus. Troubleshooting stays
+  there on the maintainer's experience (decided 29 Dec 2026), not on a test. A
+  second copy of the assignments would drift. Some places repeat one line of
+  the guide on purpose, and change with it: `/plan-stages`' own weight check
+  and `docs/staged-rollout.md` (planning at `high`), `references/risk-paths.md`
+  (a risk path goes to Opus), the fix round's Sonnet in `SKILL.md`,
+  `scripts/run_review.py` and `references/templates/stage-f-review.md` (a cloud
+  run cannot read the plugin's files), and the default tier
+  `scripts/issue_batch.py` gives a ticket that names none. Revisit: if
+  effort-log data shows stages failing at their booked tier, a test covers
+  risky work or troubleshooting, or a new model generation ships. Source: #297, #471
+- **The model tier ladder (start a stage on a cheap model, climb when its
+  checks fail) is on hold.** — the savings sit in the risky stages, nothing
+  shows Sonnet passes them, and builds with serious faults still passed their
+  checks, so checks are a weak signal for when to climb. Its design and reasons:
+  [the dated note](docs/designs/2026-12-29-model-tier-ladder.md). The
+  `PROGRAMME.md` line for its plan was removed by hand, with the file, because
+  the plan was never created and no closeout would remove it. Revisit: when at
+  least 15 of 20 stages raised for a shared contract or a costly mistake, built
+  on Sonnet in attended plans (booked by hand, against the model guide), pass
+  their checks and final review with no person fixing the code; never risk-path
+  stages. Source: #471
 - **A plan that changes existing code records its starting state in S0,
   before S0's first change, as a `#### Starting state` block in S0's ledger
   notes; bootstrap only asks the yes/no question and lists the repo's own

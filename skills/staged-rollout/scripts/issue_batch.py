@@ -101,7 +101,7 @@ UNBATCHABLE = {
     KIND_TAGS["spike"].strip("[]").lower(): "a spike's code is never merged",
 }
 EFFORTS = {"low": "low", "med": "medium", "medium": "medium", "high": "high",
-           "xhigh": "xhigh", "max": "max"}
+           "extra": "xhigh", "xhigh": "xhigh", "max": "max"}
 STAGE_COMMENT = """<!-- This stage's flags (depends / mode / exec / model / effort / gate /
 estimate) live ONLY in the PLAN.md stage index — the single authoritative home. Do not restate them
 here; a copy is what drifts. -->"""

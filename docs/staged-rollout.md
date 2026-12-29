@@ -106,7 +106,7 @@ In order, it:
 
 - **checks the session's weight first** (weight = model plus effort level).
   Planning is the session that matters most, so it requires at least an
-  Opus-class model (read from the session) and recommends medium or higher
+  Opus-class model (read from the session) and recommends high or higher
   effort (read from `CLAUDE_EFFORT`). It offers to stop so you can relaunch
   with the right settings;
 - **captures requirements and plays them back.** It draws out the outcome you
@@ -709,9 +709,9 @@ Everything that answers "what's next" reports the whole **runnable set**
 3 stages are runnable right now — none depends on another, so they can be
 run concurrently, one per fresh session:
 
-- S1 — Parser       /plan-staged-rollout:stage-run 1   (model sonnet, effort low)
+- S1 — Parser       /plan-staged-rollout:stage-run 1   (model sonnet, effort med)
 - S2 — Renderer     /plan-staged-rollout:stage-run 2   (model sonnet, effort med)
-- S3 — CLI flags    /plan-staged-rollout:stage-run 3   (model haiku,  effort low)
+- S3 — CLI flags    /plan-staged-rollout:stage-run 3   (model sonnet, effort med)
 ```
 
 The number of waves is the fewest rounds the plan can take, and the critical

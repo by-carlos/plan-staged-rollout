@@ -57,7 +57,8 @@ running right now still reads `todo` there.
 
 Each stage declares its own weight (model plus effort) and process in the
 stage index in `PLAN.md`, so you don't pay heavy process on trivial work, and
-don't skimp on the hard parts:
+don't skimp on the hard parts. Which model and effort a job gets, and why, is
+in the [model guide](../skills/staged-rollout/references/model-guide.md).
 
 | Flag | Values | Meaning |
 |---|---|---|

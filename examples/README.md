@@ -45,8 +45,9 @@ The discipline the [plugin README](../README.md) describes, in practice:
   *point at* `PLAN.md` (see S1's handoff referencing S0's no-raise contract);
   nothing restates a choice.
 - **Defaults stay cheap.** Every stage here is `direct` / `inline`, and only
-  the keystone (S0) recommends the top-tier model. Escalate a flag only where
-  a stage genuinely warrants it.
+  the keystone (S0), which fixes a contract the others build on, and the final
+  review recommend the top-tier model. Escalate a flag only where a stage
+  genuinely warrants it.
 
 ### Two honest caveats
 

@@ -47,11 +47,15 @@ asked in one message. An open item blocks only the stages it names.
 |---|---|---|---|---|---|---|---|---|---|
 | S0 Migration script | `stage-0-migration.md` | — | direct | inline | opus | medium | auto | 0.4–0.8h | |
 | S1 Report by region | `stage-1-report.md` | S0 | direct | inline | sonnet | medium | auto | 0.3–0.6h | |
-| S2 Carry decisions out of `.plan/` | `stage-2-carry-decisions.md` | S0, S1 | direct | inline | sonnet | low | auto | 0.1–0.2h | |
+| S2 Carry decisions out of `.plan/` | `stage-2-carry-decisions.md` | S0, S1 | direct | inline | sonnet | medium | auto | 0.1–0.2h | |
 | S3 Add the region to the live database | `stage-3-live-migration.md` | S0, S1, S2 | direct | inline | opus | medium | live | 0.3–0.5h | |
-| SF Plan review | `stage-f-review.md` | S2, S3 | direct | inline | sonnet | medium | auto | 0.2–0.4h | |
+| SF Plan review | `stage-f-review.md` | S2, S3 | direct | inline | opus | high | auto | 0.2–0.4h | |
 
 Plan flags: `run: watch` · `merge: auto` · `plan-dir: delete` · `final-merge: merge`
+
+Tier raised: S0 sonnet medium → opus medium — model guide trigger 5:
+`migrations/` in its `## Artifacts`; S3 sonnet medium → opus medium — trigger
+4: it changes the live database.
 
 Plan estimate: summed 1.3–2.5h · elapsed 1.3–2.5h
 

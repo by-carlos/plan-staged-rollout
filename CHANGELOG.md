@@ -14,7 +14,7 @@ elsewhere. See 0.4.0 for the split.
 
 - **`work-issue`'s header no longer depends on the session posting it:** a new
   hook shows it as a `PostToolUse:Bash says:` message when the start step
-  finishes. The step's output also says to send it right away.
+  finishes, and the session no longer posts it.
 
 ## [0.38.0] - 2026-12-29
 

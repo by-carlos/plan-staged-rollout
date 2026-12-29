@@ -1333,7 +1333,8 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   skipped. Rejected for now: a band pinned above the prompt (not verified to
   draw in an SSH session). A `PostToolUse` hook (`hooks/work-header`) shows the
   same header as a `systemMessage`, which the model does not receive, because
-  asking the model to post it was not enough: 1 of 6 headless runs did.
+  asking the model to post it was not enough: 1 of 6 headless runs did. The
+  model is told not to send it, so it does not appear twice.
   Revisit: if the header scrolling out of view is a problem in use.
 
 - **`work-issue` does its setup in one `work_core.py start` call, which only

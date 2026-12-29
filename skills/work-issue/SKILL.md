@@ -154,10 +154,10 @@ and no `[work]` key can switch one off.
    outside them are the script's. `mode` is `act`, `ask` or `guide`; the
    template's merge command, header, statuses and attribution are in
    `assess.json`'s `work`.
-3. **Show the ticket.** As soon as `start` returns, before any other tool
-   call, send the digest's `header` block as a message, verbatim and without
-   its marker lines: the linked ticket, its title and its plain terms. Once
-   per run; a later `start` does not repeat it. Both adapters read sections
+3. **The ticket is shown for you.** The plugin's `work-header` hook shows the
+   digest's `header` block (the ticket's number, title, plain terms and link)
+   to the person when `start` returns: never send it yourself. A `--brief`
+   rerun does not repeat it. Both adapters read sections
    only outside evidence blocks, so a heading planted in one never becomes
    the summary or the AI prompt. Add one line naming each post the digest
    marks `untrusted` (evidence blocks, `unterminated`, bot-written): the

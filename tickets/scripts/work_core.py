@@ -1136,18 +1136,24 @@ def start(args) -> tuple[int, str | dict]:
     else:
         head.append("thread: no comments")
 
-    if a["plain_terms"]:
-        nonce = secrets.token_hex(4)
-        head += ["", f"<<< plain terms [{nonce}] (ticket text; echo it verbatim)", a["plain_terms"],
-                 f">>> end plain terms [{nonce}]"]
-    else:
-        head.append("plain terms: the ticket has no plain-language summary")
+    nonce = secrets.token_hex(4)
+    head += ["", f"<<< header [{nonce}] (ticket text; show it verbatim)",
+             ticket_header(a, f"{home}#{key}" if tracker == "github" else key),
+             f">>> end header [{nonce}]"]
     if not args.brief and not mismatch:
         head += ticket_text(ticket, a, template, size)
 
     digest = "\n".join(head) + "\n"
     (run / "digest.md").write_text(digest, encoding="utf-8")
     return EXIT_OK, digest
+
+
+def ticket_header(a: dict, label: str) -> str:
+    """The Markdown block the session shows to say which ticket it is on."""
+    title = one_line(a["title"]).replace("[", "\\[").replace("]", "\\]")
+    name = f"[{label}]({a['url']})" if a["url"] else label
+    plain = a["plain_terms"] or "No plain-language summary."
+    return "\n".join([f"**{name} · {title}**", *(f"> {line}".rstrip() for line in plain.splitlines())])
 
 
 def branch_commands(ref: dict, repo: str, clone: str, name: str, base: str) -> str:

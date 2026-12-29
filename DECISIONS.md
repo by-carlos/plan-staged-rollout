@@ -1327,6 +1327,13 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   tools rely on. Revisit: if the app keeps a closed session's question
   answerable. Source: #518
 
+- **`work-issue` opens with a header the script builds: the linked ticket, its
+  title and its plain terms.** — a person with many sessions open has to see
+  what each one is working on, and a layout left to the model drifts or gets
+  skipped. Rejected for now: a band pinned above the prompt (not verified to
+  draw in an SSH session). Revisit: if the header scrolling out of view is a
+  problem in use.
+
 - **`work-issue` does its setup in one `work_core.py start` call, which only
   reads; the claim stays the adapter's own `--confirm` call. The digest prints
   each piece of ticket text once, inside markers carrying a random tag.** —

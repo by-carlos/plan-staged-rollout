@@ -163,7 +163,19 @@ class StartTests(StartCase):
         self.assertIn(f"gh issue develop 42 --repo {REPO} --branch-repo example-org/other --name", out)
         self.assertNotIn("Since the last release.", out)
         self.assertNotIn("Seen it too.", out)
-        self.assertIn("The report is slow.", out)  # plain terms are always echoed
+        self.assertIn("The report is slow.", out)  # the header is always there
+
+    def test_the_digest_carries_a_ready_header(self):
+        self.gh_routes(view(title="Speed up [the] report"))
+        _, out = self.start()
+        header = out.split("<<< header [", 1)[1].split(">>> end header", 1)[0]
+        self.assertIn(f"**[{REPO}#42](https://github.com/{REPO}/issues/42) · "
+                      "Speed up \\[the\\] report**\n> The report is slow.\n", header)
+
+    def test_the_header_says_when_there_is_no_plain_summary(self):
+        self.gh_routes(view(body="## Context\n\nwhy"))
+        _, out = self.start()
+        self.assertIn("**\n> No plain-language summary.\n>>> end header", out)
 
     def test_a_base_with_shell_syntax_is_never_put_in_a_command(self):
         self.gh_routes(view(body=body(prompt="> Verify it.\n> Base branch: main$(id)")))

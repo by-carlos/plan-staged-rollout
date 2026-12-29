@@ -8,6 +8,13 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Added
+
+- **`work-issue` opens with a header saying what it is working on:** the ticket
+  as a link, its title and its "In plain terms" text.
+
 ## [0.37.0] - 2026-12-29
 
 ### Changed

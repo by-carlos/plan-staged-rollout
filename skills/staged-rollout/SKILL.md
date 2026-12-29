@@ -314,9 +314,9 @@ GitHub only.
   [`references/model-guide.md`](references/model-guide.md): fill the cells from
   it. The aim is the tier that carries the stage to its **exit criteria without
   the session having to escalate** — not the cheapest tier that could plausibly
-  start it. A stage that stalls and gets re-run costs more than the tier it
-  saved, and because the re-run happens in a fresh session the plan never
-  records that it happened. Name each stage one of the guide's triggers moved
+  start it, with the guide deciding which way a close call goes. A stage that
+  stalls gets re-run in a fresh session, and the plan never records that it
+  happened. Name each stage one of the guide's triggers moved
   on one `Tier raised:` line under the index, so a reader can tell a rule's
   move from a judgement call. That line is prose, not a flag: no tool reads it,
   and stage files still never restate the flags.

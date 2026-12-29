@@ -8,6 +8,19 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **Small tickets and stages are no longer booked on a heavier model than they
+  need.** In the model guide, a list of separate simple changes stays on Sonnet /
+  `medium` however long it is; a shared contract or a risk path moves work to
+  Opus only when a mistake would be costly, hard to undo or harmful before anyone
+  noticed; small but subtle work gets Sonnet / `high`; and a close call takes
+  the lighter tier unless the doubt is about risk, cause or design.
+  Authentication, secrets, money, migrations and data that cannot be rebuilt
+  always stay on Opus.
+
 ## [0.38.1] - 2026-12-29
 
 ### Fixed

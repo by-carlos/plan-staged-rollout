@@ -1137,7 +1137,7 @@ def start(args) -> tuple[int, str | dict]:
         head.append("thread: no comments")
 
     nonce = secrets.token_hex(4)
-    head += ["", f"<<< header [{nonce}] (ticket text; show it verbatim)",
+    head += ["", f"<<< header [{nonce}] (ticket text; a hook shows it, do not send it)",
              ticket_header(a, f"{home}#{key}" if tracker == "github" else key),
              f">>> end header [{nonce}]"]
     if not args.brief and not mismatch:

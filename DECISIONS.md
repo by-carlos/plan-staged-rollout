@@ -1188,7 +1188,7 @@ Paths: `skills/staged-rollout/scripts/multi_repo.py`, `skills/staged-rollout/scr
 
 ## Tickets
 
-Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/work-nightshift/SKILL.md`, `skills/work-nightshift/references/review.md`, `skills/staged-rollout/scripts/nightshift.py`, `skills/staged-rollout/scripts/nightshift_review.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
+Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/question-check.md`, `skills/staged-rollout/references/question-check-samples.md`, `commands/plan-stages.md`, `skills/work-issue/SKILL.md`, `skills/work-nightshift/SKILL.md`, `skills/work-nightshift/references/review.md`, `skills/staged-rollout/scripts/nightshift.py`, `skills/staged-rollout/scripts/nightshift_review.py`, `tickets/references/gap-rubric.md`, `tickets/references/thread-digest.md`, `tickets/references/adapter-contract.md`, `tickets/scripts/ticket_core.py`, `tickets/scripts/header_hook.py`, `hooks/work-header`, `tickets/scripts/github_adapter.py`, `tickets/scripts/jira_adapter.py`, `tickets/scripts/work_core.py`, `skills/staged-rollout/scripts/effortlog.py`, `.github/workflows/parent-status.yml`
 
 - **The gap review trims as well as asks, through nits only, and never by a
   word count.** — every earlier check could only add text, which inflated
@@ -1331,8 +1331,11 @@ Paths: `skills/create-issue/SKILL.md`, `skills/staged-rollout/references/questio
   title and its plain terms.** — a person with many sessions open has to see
   what each one is working on, and a layout left to the model drifts or gets
   skipped. Rejected for now: a band pinned above the prompt (not verified to
-  draw in an SSH session). Revisit: if the header scrolling out of view is a
-  problem in use.
+  draw in an SSH session). A `PostToolUse` hook (`hooks/work-header`) shows the
+  same header as a `systemMessage`, which the model does not receive, because
+  asking the model to post it was not enough: 1 of 6 headless runs did. The
+  model is told not to send it, so it does not appear twice.
+  Revisit: if the header scrolling out of view is a problem in use.
 
 - **`work-issue` does its setup in one `work_core.py start` call, which only
   reads; the claim stays the adapter's own `--confirm` call. The digest prints

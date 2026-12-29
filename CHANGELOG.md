@@ -12,9 +12,14 @@ elsewhere. See 0.4.0 for the split.
 
 ### Changed
 
-- **The model guide and the new model booking now have their minor release.**
-  They first went out in 0.36.2, which was numbered as a patch by mistake.
-  Nothing else differs from 0.36.2; its entry below says what changed.
+- **This is the minor release for the model guide.** New plans, reviews and
+  tickets get their model and effort from
+  `skills/staged-rollout/references/model-guide.md`, and GitHub tickets can use
+  a `sonnet-xhigh` Effort value (add the option to your Effort field). All of it
+  first went out in 0.36.2, which was numbered as a patch by mistake, and
+  nothing else differs from that version. The
+  [0.36.2 notes](https://github.com/by-carlos/plan-staged-rollout/releases/tag/v0.36.2)
+  list every change.
 
 ## [0.36.2] - 2026-12-29
 

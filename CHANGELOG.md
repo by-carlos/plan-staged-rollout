@@ -8,6 +8,14 @@ Entries before 0.4.0 were made while this repository was the `carlos-plugins`
 marketplace and therefore also cover the standalone skills that have since moved
 elsewhere. See 0.4.0 for the split.
 
+## [Unreleased]
+
+### Changed
+
+- **The model guide and the new model booking now have their minor release.**
+  They first went out in 0.36.2, which was numbered as a patch by mistake.
+  Nothing else differs from 0.36.2; its entry below says what changed.
+
 ## [0.36.2] - 2026-12-29
 
 ### Added

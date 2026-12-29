@@ -1739,4 +1739,4 @@ Paths: `.github/workflows/release-*.yml`, `scripts/prepare_release.py`, `scripts
   (0.36.2). Refusing at publish time was rejected: `main` would already carry
   an unpublished version. A required up-to-date branch was rejected: it holds
   every pull request back, and updating a release branch keeps its old number.
-  Revisit: if releases keep being closed by unrelated merges. Source: #574
+  Revisit: if releases keep being closed by unrelated merges. Source: #576

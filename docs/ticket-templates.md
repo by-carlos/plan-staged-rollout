@@ -121,8 +121,8 @@ it before starting, so a hard ticket doesn't start on a light model. Without
 the field, that check relies on a line in the ticket's AI prompt. Which tier a
 ticket takes is in the
 [model guide](../skills/staged-rollout/references/model-guide.md). It gives no
-job `sonnet-high` and no building work `haiku`; both stay as options for
-tickets that already carry them.
+building work `haiku`, which stays as an option for tickets that already carry
+it.
 
 1. **Create the fields** in your account or organization, as single-select
    fields ([GitHub's guide](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/managing-issue-fields-in-your-organization)):

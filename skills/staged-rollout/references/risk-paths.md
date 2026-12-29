@@ -3,8 +3,9 @@
 A **risk path** is a file area where a wrong change is costly, hard to spot, or
 hard to reverse. This file is the only place the list is defined. The
 [model guide](model-guide.md) reads it: a stage whose `## Artifacts` name a
-risk path is built on an Opus-class model. Other readers (the plan review, for
-one) point here rather than keeping their own copy.
+risk path is built on an Opus-class model when the change passes that guide's
+consequence test. Other readers (the plan review, for one) point here rather
+than keeping their own copy.
 
 ## How a stage is matched
 

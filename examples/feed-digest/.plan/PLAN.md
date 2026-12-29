@@ -178,7 +178,8 @@ Tier raised: S0 sonnet xhigh → opus high — model guide trigger 3: the state
 schema S1 and S2 rely on; S2 sonnet medium → opus medium — trigger 5: its
 `## Artifacts` name `deploy/feed-digest.service` and
 `deploy/feed-digest.timer`, a deploy and infrastructure risk path, and a
-scheduler (concurrency) besides.
+scheduler (concurrency) besides, and readers would miss digests before
+anyone noticed a mistake.
 
 This table is the **single authoritative home** for every stage's `depends` /
 `mode` / `exec` / `model` / `effort` / `gate` / `estimate`, and the **plan

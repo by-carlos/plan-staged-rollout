@@ -242,20 +242,26 @@ Paths: `commands/plan-stages.md`, `commands/plan-close.md`, `skills/staged-rollo
   get is defined only in `skills/staged-rollout/references/model-guide.md`, and
   the risk paths only in `references/risk-paths.md`; closeout, the local
   runner's session, a nightshift and the plan-review lenses keep their own
-  homes. Trigger 1 (several modules, clearly described) makes work harder and
-  keeps it on Sonnet, at `xhigh`; triggers 2 to 5 (unknown cause or design,
-  shared contract, costly mistake, risk path) move it to Opus, never above
-  `high`; an open design question is Opus `high`; troubleshooting an unknown
-  cause starts at Opus `medium` and goes to `high` if it stalls; and each
+  homes. Trigger 1 (parts that depend on each other, clearly described) makes
+  work harder and keeps it on Sonnet, at `xhigh`; triggers 2 and 4 (unknown
+  cause or design, costly mistake) move it to Opus, never above `high`;
+  triggers 3 and 5 (shared contract, risk path) do so only when a mistake would
+  be costly, hard to undo or harmful before anyone noticed, and otherwise a
+  small change is Sonnet `high`; a close call takes the lighter row unless the
+  doubt is about risk, cause or design; an open design question is Opus
+  `high`; troubleshooting an unknown cause starts at Opus `medium` and goes to `high` if it stalls; and each
   moved stage is named on a prose `Tier raised:` line under the stage index,
   never in a new flag column.** — on rebuilds of
   finished tickets Sonnet `xhigh` tied Opus `high` at about a third less cost,
   and risky work was not tested, so it stays on Opus. Troubleshooting stays
-  there on the maintainer's experience (decided 29 Dec 2026), not on a test. A
+  there on the maintainer's experience (decided 29 Dec 2026), not on a test. The
+  consequence test and the lighter close call (30 Dec 2026) replace "any area
+  match is Opus" and "take the stronger one", which booked two of three
+  clearly described tickets too high. A
   second copy of the assignments would drift. Some places repeat one line of
   the guide on purpose, and change with it: `/plan-stages`' own weight check
   and `docs/staged-rollout.md` (planning at `high`), `references/risk-paths.md`
-  (a risk path goes to Opus), the fix round's Sonnet in `SKILL.md`,
+  (a risk path that passes the test goes to Opus), the fix round's Sonnet in `SKILL.md`,
   `scripts/run_review.py` and `references/templates/stage-f-review.md` (a cloud
   run cannot read the plugin's files), and the default tier
   `scripts/issue_batch.py` gives a ticket that names none. Revisit: if

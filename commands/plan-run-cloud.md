@@ -51,6 +51,10 @@ loop and reporting below.
 Work through these steps **in order**, after the notice above is confirmed (step 1's root check has already run
 once, ahead of the notice):
 
+**Session title.** As soon as the plan and its remaining stages are
+known, name this session as `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+says.
+
 1. **Locate `.plan/`.** Find the `.plan/` directory at the repo root. If it is
    absent from the working tree, do **not** conclude there is no plan — you may
    simply be on `main` while the plan lives on its branch. Run

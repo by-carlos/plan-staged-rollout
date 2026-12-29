@@ -204,6 +204,10 @@ and no `[work]` key can switch one off.
    with the same line.
    An effort an earlier run in this session lowered for its close, and has
    not restored, is restored first (section 8), then checked.
+   **Session title** (modes `act` and `ask`): once the check lets the run go
+   on, name this session as `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+   says. Not before: a card's title carries the tier the ticket needs until
+   then.
 5. **Route on `mode`:** `guide` goes to section 2, `ask` to section 3,
    `act` to section 4.
 

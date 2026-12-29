@@ -151,6 +151,10 @@ that apply on this machine, the dead-run rule, and its settings; its
 docstring is the authority on them. This command adds the orchestration
 only. Work through these steps **in order**:
 
+**Session title.** As soon as the plan and its remaining stages are
+known, name this session as `${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+says.
+
 1. **Locate `.plan/`.** Find the `.plan/` directory at the repo root. If it
    is absent from the working tree, you may simply be on `main` while the
    plan lives on its branch: run `git fetch origin`, then look for `plan-*`

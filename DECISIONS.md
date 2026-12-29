@@ -1735,3 +1735,15 @@ Paths: `skills/staged-rollout/references/decisions-format.md`
   by-carlos/daikenja.** — Daikenja carries an identical copy, and two copies
   with one version must match. Revisit: never. Source: #226,
   by-carlos/daikenja#292
+
+## Session titles
+
+Paths: `skills/staged-rollout/references/session-title.md`
+
+- **A skill or command that starts a piece of work names its session, with the
+  title listed in `session-title.md`; a launched stage is named with
+  `claude -n`.** — automatic names ("Work issues") made sessions
+  indistinguishable. A missing or declined rename tool is ignored. Rejected:
+  a title-setting hook (it sees the prompt, not the issue title or the stage
+  name, and it is untested). Revisit: if terminal sessions need names. Source:
+  the pull request that added this entry

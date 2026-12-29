@@ -72,6 +72,10 @@ After it, fix the call once; if it fails again, stop the run (section 4).
 
 ## 1. Before the run
 
+**Session title.** Name this session as
+`${CLAUDE_PLUGIN_ROOT}/skills/staged-rollout/references/session-title.md`
+says.
+
 **First, this session's model and effort.** The main session decides which
 issues still hold an open choice, judges every diff and commits it, so the run
 sets its own level, Opus at medium effort, instead of taking whatever the

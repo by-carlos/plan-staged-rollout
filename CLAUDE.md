@@ -35,6 +35,12 @@ installable standalone with
 
 - **`release` is a permanent branch and is never deleted.**
 
+## Public identity
+
+**This repository's only public identity is Carlos Eng (`by-carlos`).** Write no
+other personal name or handle into commits, docs, issues or metadata, and never
+commit `_audit/`.
+
 ## Filing issues — this repo is public
 
 - An issue body is published the moment it is filed, and stays indexed even if
